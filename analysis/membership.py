@@ -2,8 +2,8 @@
 report's issue A: L4 and D1).
 
 Members are a hospital's training split, non-members its test split. The score
-is a loss-threshold attack's (Yeom et al. 2018) in the server's position (Nasr
-et al. 2019): how much a woman's loss drops between the model the startup sent
+follows the loss attack that Carlini et al. (2022) attribute to Yeom et al.
+(2018), from the central server's position (Nasr et al. 2019): how much a woman's loss drops between the model the startup sent
 and the one it received, summed over the rounds.
 
 Varied: what the hospitals train with (no noise, as before the fix; no noise
@@ -13,6 +13,10 @@ average), what the attacker knows (her label and the hospital's
 standardization, or neither: then both labels are tried and the
 standardization comes from public data, NHANES 2021–2023), and whom it tests
 (every woman, or those with the most unusual values in her hospital's cohort).
+
+This is the weakest kind of attack: Nasr et al. train an attack model on
+gradients and activations, which leak more than a loss does. A low number here
+says that this attack fails, not that none would.
 
 AUC: 0.5 is guessing. Mean ± standard error over 20 seeds, each with its own
 split; a seed whose split leaves a group without members or without non-members
