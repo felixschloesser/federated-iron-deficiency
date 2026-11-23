@@ -159,6 +159,14 @@ def lines_of(*patterns: str) -> Iterator[tuple[str, int, str]]:
 # Split so that this file does not match its own patterns.
 UNSAFE = ("|sa" + "fe", "mark" + "_safe(", "csrf" + "_exempt")
 SUPPRESSIONS = ("# no" + "qa", "# type" + ": ignore", "filter" + "warnings")
+# The one suppression allowed (.claude/CLAUDE.md, Gates), named by its file and
+# its whole line so that no other hides behind it: Opacus warns that its noise
+# comes from PyTorch's generator, as the cryptographic one it asks for has no
+# build for Python 3.13.
+ALLOWED_SUPPRESSION = (
+    "ml/training.py",
+    "warnings.filter" + 'warnings("ignore", message="Secure RNG turned off")',
+)
 
 
 def test_no_output_escapes_escaping_and_no_view_skips_csrf() -> None:
@@ -174,11 +182,12 @@ def test_no_output_escapes_escaping_and_no_view_skips_csrf() -> None:
 
 def test_no_warning_or_type_error_is_suppressed() -> None:
     """A suppressed warning hides the condition it warns of. Pass: no module or
-    config file suppresses a lint, type or Python warning."""
+    config file suppresses a lint, type or Python warning, but for the one line
+    of ALLOWED_SUPPRESSION."""
     found = [
         f"{rel}:{number}: {marker}"
         for rel, number, line in lines_of("*.py", "*.toml", "*.cfg", "*.ini")
         for marker in SUPPRESSIONS
-        if marker in line
+        if marker in line and (rel, line.strip()) != ALLOWED_SUPPRESSION
     ]
     assert found == []

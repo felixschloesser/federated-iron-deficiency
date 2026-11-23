@@ -13,6 +13,9 @@ dependencies = [
     # Downloads the pinned NHANES file (ml/dataset.py).
     "huggingface-hub",
     "numpy>=2.0.0",
+    # Clips each record's gradient and adds noise while a hospital trains
+    # (ml/training.py); pinned, as its warning is silenced by its wording.
+    "opacus==1.6.0",
     "pandas>=2.2.0",
     # The training cohort on disk, and the pinned NHANES file: Parquet.
     "pyarrow",

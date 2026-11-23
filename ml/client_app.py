@@ -23,9 +23,6 @@ from ml.dataset import cohorts
 from ml.final_model import Net
 from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
 
-# TODO(issue A, L4, D1): train with each record's gradient clipped and noise
-# added (ml/training.py), so no update tells the startup whether one woman's
-# record was trained on; tests/quality/privacy/test_planted_record.py.
 app = ClientApp()
 
 simulated: list[pd.DataFrame] | None = None  # Cached across calls in a simulation
@@ -78,11 +75,14 @@ def config_float(msg: Message, key: str) -> float:
 
 @app.train()
 def train(msg: Message, context: Context) -> Message:
-    """Train the global model on the training split of this node's cohort. Runs
-    on the CPU: for a network this small a GPU is slower, and its results are
-    not deterministic."""
-    # Seed dropout so that a run with the same configuration gives the same model.
+    """Train the global model on the training split of this node's cohort, with
+    noise per record, so the update tells the startup little about any one woman
+    (ml/training.py). Runs on the CPU: for a network this small a GPU is slower."""
+    # Seed dropout from the run. The batches and the noise are not the run's to
+    # seed: their generator takes its seed from this hospital's operating system.
     torch.manual_seed(int(context.run_config["model-seed"]))
+    randomness = torch.Generator()
+    randomness.seed()
     model = Net()
     model.load_state_dict(msg.content.array_records["arrays"].to_torch_state_dict())
     batch_size = int(context.run_config["batch-size"])
@@ -91,17 +91,18 @@ def train(msg: Message, context: Context) -> Message:
     except TrainingCohortUnavailable as error:
         return no_training_cohort(msg, error)
     trainloader = validation.load_data(cohort, batch_size).train
-    train_loss = training.train(
+    training.train(
         model,
         trainloader,
+        randomness,
         epochs=int(context.run_config["local-epochs"]),
         lr=config_float(msg, "lr"),
         weight_decay=float(context.run_config["weight-decay"]),
     )
     model_record = ArrayRecord(model.state_dict())
-    metric_record = MetricRecord(
-        {"train_loss": train_loss, "num-examples": training.dataset_size(trainloader)}
-    )
+    # No training loss: it would be an exact figure about the records the noise
+    # is there to hide. The count stays, as FedAvg weights the hospitals by it.
+    metric_record = MetricRecord({"num-examples": training.dataset_size(trainloader)})
     content = RecordDict({"arrays": model_record, "metrics": metric_record})
     return Message(content=content, reply_to=msg)
 

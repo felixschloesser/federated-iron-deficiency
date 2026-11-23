@@ -11,9 +11,10 @@ drops between the model it sent and the one it received, summed over the
 rounds. It knows her values, her label and the hospital's standardization, more
 than the startup has.
 
-Measured on the pinned NHANES revision (2026-11-23), 20 seeds: the startup puts
-every run with her above every run without (AUC 1.00). With 20 runs a side, an
-AUC within about 0.09 of 0.5 is what guessing gives."""
+Measured on the pinned NHANES revision (2026-11-23): without noise the startup
+put every run with her above every run without (AUC 1.00). With the noise per
+record of ml/training.py, AUC 0.665 on this test's 20 seeds and 0.57 over 200.
+With 20 runs a side, an AUC within about 0.09 of 0.5 is what guessing gives."""
 
 import copy
 
@@ -78,6 +79,7 @@ def suspicion(
     seed: int,
     features: torch.Tensor,
     label: torch.Tensor,
+    randomness: torch.Generator,
 ) -> float:
     """The startup's score that the record was trained on at `hospital`: its
     loss drop between the model sent and that hospital's update, summed over a
@@ -87,7 +89,10 @@ def suspicion(
     examples = [dataset_size(load_data(cohort).train) for cohort in cohorts]
     total = 0.0
     for _ in range(CONFIG["num-server-rounds"]):
-        updates = [trained(copy.deepcopy(model), cohort, seed) for cohort in cohorts]
+        updates = [
+            trained(copy.deepcopy(model), cohort, seed, randomness)
+            for cohort in cohorts
+        ]
         received = Net()
         received.load_state_dict(updates[hospital])
         total += loss_drop(model, received, features, label)
@@ -96,9 +101,7 @@ def suspicion(
     return total
 
 
-# Once the issue is fixed and this mark comes off, mark the test `nhanes`: it
-# trains on the pinned NHANES revision, 40 runs.
-@pytest.mark.privacy_issue
+@pytest.mark.nhanes
 def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
     """Threats L4 and D1 (issue A). Pass: over 20 seeds, the startup puts a run
     with the planted woman above a run without her in at most 7 of 10 pairs (AUC
@@ -117,6 +120,8 @@ def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
         for seed in SEEDS:
             run = [*cohorts[:smallest], cohort, *cohorts[smallest + 1 :]]
             trained_on.append(planted)
-            scores.append(suspicion(run, smallest, seed, features, label))
+            # Each run draws its own batches and noise, with her or without.
+            randomness = torch.Generator().manual_seed(2 * seed + planted)
+            scores.append(suspicion(run, smallest, seed, features, label, randomness))
     detected = float(roc_auc_score(trained_on, scores))
     assert detected <= DETECTED_AT_MOST, detected

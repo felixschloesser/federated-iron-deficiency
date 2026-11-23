@@ -19,8 +19,8 @@ class SubmitRunForm(forms.Form):
         label="Learning rate", min_value=0.0001, max_value=1.0
     )
     weight_decay = forms.FloatField(label="Weight decay", min_value=0.0, max_value=0.1)
-    # At least 32, because a batch of one record would make each gradient a
-    # single patient's.
+    # At least 32: every batch gets the same noise whatever its size
+    # (ml/training.py), which drowns the gradient of a small one.
     batch_size = forms.IntegerField(label="Batch size", min_value=32, max_value=1024)
     model_seed = forms.IntegerField(label="Seed", min_value=0, max_value=2**32 - 1)
 
