@@ -1,0 +1,9 @@
+from typing import Self
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+class LogisticRegression:
+    def __init__(self, *, max_iter: int = ...) -> None: ...
+    def fit(self, X: ArrayLike, y: ArrayLike) -> Self: ...
+    def predict_proba(self, X: ArrayLike) -> NDArray[np.float64]: ...

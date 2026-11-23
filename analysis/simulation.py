@@ -104,14 +104,15 @@ def rounds(
     randomness: torch.Generator | None,
     *,
     epochs: int = CONFIG["local-epochs"],
+    number: int = CONFIG["num-server-rounds"],
     split: int = SEED,
 ) -> Iterator[Round]:
-    """FedAvg over the hospitals for the configured rounds, one Round at a time;
+    """FedAvg over the hospitals for `number` rounds, one Round at a time;
     without `randomness`, without the noise."""
     torch.manual_seed(seed)
     model = Net()
     examples = [dataset_size(load_data(cohort, seed=split).train) for cohort in cohorts]
-    for _ in range(CONFIG["num-server-rounds"]):
+    for _ in range(number):
         updates = [
             trained(
                 copy.deepcopy(model),
@@ -134,3 +135,13 @@ def federated(
     """The model a run ends with."""
     *_, last = rounds(cohorts, seed, randomness)
     return last.average
+
+
+def alone(cohort: pd.DataFrame, seed: int) -> Net:
+    """The same network, configuration and seeds, on one hospital's cohort,
+    without the noise: a hospital that trains alone sends its weights to no one."""
+    torch.manual_seed(seed)
+    model = Net()
+    for _ in range(CONFIG["num-server-rounds"]):
+        trained(model, cohort, seed, None)
+    return model

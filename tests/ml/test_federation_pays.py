@@ -22,13 +22,11 @@ and +0.029; seeds 5–14: +0.021, +0.003 and +0.022. Without the noise
 (2026-11-07), seeds 0–4: +0.016, +0.004 and +0.062: the protection costs the
 smallest hospital about half of what it gains."""
 
-import pandas as pd
 import pytest
 import torch
 
-from analysis.simulation import CONFIG, federated, trained
+from analysis.simulation import alone, federated
 from ml.dataset import cohorts as cycle_cohorts
-from ml.final_model import Net
 from ml.training import dataset_size
 from ml.validation import evaluate, load_data
 
@@ -41,16 +39,6 @@ pytestmark = pytest.mark.nhanes
 NO_WORSE_BY = 0.01
 SMALLEST_GAINS = 0.02
 SEEDS = range(5)
-
-
-def alone(cohort: pd.DataFrame, seed: int) -> Net:
-    """The same network, configuration and seeds, on one hospital's cohort,
-    without the noise."""
-    torch.manual_seed(seed)
-    model = Net()
-    for _ in range(CONFIG["num-server-rounds"]):
-        trained(model, cohort, seed, None)
-    return model
 
 
 def test_no_hospital_loses_by_federating_and_the_smallest_gains() -> None:
