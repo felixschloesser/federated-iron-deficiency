@@ -17,14 +17,13 @@ import torch
 from opacus.accountants import RDPAccountant
 from sklearn.metrics import roc_auc_score
 
-from analysis.planted import detected
+from analysis.planted import DELTA, detected
 from analysis.simulation import CONFIG, alone, federated
 from ml import training
 from ml.dataset import cohorts
 from ml.validation import evaluate, load_data
 
 LEVELS = (None, 0.0, 0.5, 0.7, 1.0, 2.0, 4.0)
-DELTA = 1e-5
 # 200 runs a side: at the test's 20 the levels cannot be told apart.
 PLANTED_SEEDS = range(200)
 SEEDS = range(5)
@@ -63,7 +62,7 @@ def main() -> None:
         for level in LEVELS:
             if level is not None:
                 training.NOISE_MULTIPLIER = level
-            found = detected(all_cohorts, PLANTED_SEEDS, noisy=level is not None)
+            found = detected(PLANTED_SEEDS, noisy=level is not None)
             pooled, gains = [], []
             for seed in SEEDS:
                 randomness = (

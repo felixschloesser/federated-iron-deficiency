@@ -4,7 +4,8 @@ with a practice's records.
 
 Members are every hospital's training split, non-members every hospital's test
 split. The attacker has no model from before the training and no single
-hospital's update, so the score is the plain loss threshold (Yeom et al. 2018):
+hospital's update, so the score is the loss attack's (Yeom et al. 2018, as Carlini et al. 2022
+describe it):
 minus the woman's loss under the final model. It knows her label or not (then
 the smaller of the two labels' losses), and standardizes her values as her
 hospital does or, as an outsider, from public data (NHANES 2021–2023).

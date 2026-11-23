@@ -4,8 +4,10 @@ to the model and to how much it overfits.
 Per setting, for the large, medium and small hospital: the federated model's
 AUROC on the validation and on the test split, and the gap between the
 validation loss and the training loss of the hospital's last update, both
-without dropout. A gap near 0 means no overfitting; membership inference lives
-on that gap (Yeom et al. 2018; analysis/membership.py shows it at 50 epochs).
+without dropout. A gap near 0 means no overfitting. Membership inference grows
+with that gap (Yeom et al. 2018; analysis/membership.py shows it at 50 epochs),
+but a small gap does not rule it out: models with the same gap can differ a
+hundredfold in what they leak (Carlini et al. 2022).
 
 Every setting trains without the noise per record, as before the fix, but for
 the last row, which is the product. Mean over 5 seeds."""
