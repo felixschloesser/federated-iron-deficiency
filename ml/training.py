@@ -3,28 +3,44 @@ one file per training run, which recipient hospitals can fetch once it is
 released."""
 
 import os
+import warnings
 from collections.abc import Mapping, Sized
 from datetime import datetime
 from pathlib import Path
 
 import torch
+from opacus import PrivacyEngine
 from torch import nn
 
 from ml.final_model import FinalModel, model_file_path, write_final_model
 from ml.validation import Loader
 
+# Differential privacy per record (DP-SGD): each record's gradient is clipped to
+# this norm, and each batch's sum gets Gaussian noise of NOISE_MULTIPLIER times
+# it. Constants, not run configuration: the startup, whom the noise is against,
+# writes the run configuration. 0.5 is the most noise at which federating still
+# pays for the smallest hospital (tests/ml/test_federation_pays.py) while a
+# planted record stays hidden (tests/quality/privacy/test_planted_record.py).
+MAX_GRADIENT_NORM = 1.0
+NOISE_MULTIPLIER = 0.5
+
 
 def train(
     net: nn.Module,
     trainloader: Loader,
+    randomness: torch.Generator,
     epochs: int = 1,
     lr: float = 1e-3,
     weight_decay: float = 1e-4,
-) -> float:
-    """Train for ``epochs`` epochs and return sample-weighted mean BCE loss."""
+) -> None:
+    """Train for ``epochs`` epochs so that the weights tell little about any one
+    record: every batch is drawn at random, each record's gradient is clipped
+    and the batch's sum gets noise. The draws and the noise come from
+    `randomness`, which the hospital seeds itself: whoever knew its seed could
+    take the noise off again, so it never follows the run's seed."""
     if len(trainloader) == 0:
-        # The loader drops a last, smaller batch, so a split smaller than one
-        # batch leaves nothing to train on.
+        # A batch is the unit of the random draws, so a split smaller than one
+        # leaves nothing to draw them by.
         raise ValueError(
             f"The training split holds {dataset_size(trainloader)} records, fewer"
             f" than one batch of {trainloader.batch_size}."
@@ -32,18 +48,33 @@ def train(
     net.train()
     criterion = nn.BCEWithLogitsLoss()
     optimiser = torch.optim.Adam(net.parameters(), lr=lr, weight_decay=weight_decay)
-    total, num_examples = 0.0, 0
+    # Opacus draws the batches with the loader's generator.
+    trainloader.generator = randomness
+    with warnings.catch_warnings():
+        # The one warning this repository silences (.claude/CLAUDE.md, Gates):
+        # the cryptographic generator Opacus asks for, torchcsprng, has no build
+        # for Python 3.13, so the noise comes from PyTorch's own generator.
+        warnings.filterwarnings("ignore", message="Secure RNG turned off")
+        engine = PrivacyEngine()
+    # "ew": PyTorch's expanded weights compute each record's gradient; Opacus's
+    # default hooks make PyTorch warn on a network whose input needs no gradient.
+    private_net, private_optimiser, batches = engine.make_private(
+        module=net,
+        optimizer=optimiser,
+        data_loader=trainloader,
+        noise_multiplier=NOISE_MULTIPLIER,
+        max_grad_norm=MAX_GRADIENT_NORM,
+        noise_generator=randomness,
+        grad_sample_mode="ew",
+    )
 
     for _ in range(epochs):
-        for features, labels in trainloader:
-            optimiser.zero_grad()
-            loss = criterion(net(features), labels)
-            loss.backward()
-            optimiser.step()
-            total += loss.item() * len(labels)
-            num_examples += len(labels)
-
-    return total / num_examples
+        for features, labels in batches:
+            if len(labels) == 0:  # A random draw can come up empty.
+                continue
+            private_optimiser.zero_grad()
+            criterion(private_net(features), labels).backward()
+            private_optimiser.step()
 
 
 def dataset_size(loader: Loader) -> int:

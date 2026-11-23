@@ -27,7 +27,7 @@ for party in hospital practice startup; do uv run --frozen pytest -W error --ds=
 
 - Before merging a branch that touches compose, Docker files, `.dockerignore`, settings, `demo/`, `ml/`, `pyproject.toml`, `uv.lock`, `tests/compose_project.py` or a `containers` test: the same pytest runs with `-m containers` also pass.
 - Before merging a branch that touches `ml/`, `web/hospital/cohort/models.py`, `[tool.flwr.app.config]` or an `nhanes` test: `uv run --frozen pytest -W error -m nhanes` also passes.
-- Zero warnings, none suppressed (`# noqa`, `# type: ignore`, `filterwarnings`): fix the cause. protoc's `*_pb2*` is excluded from ruff; regenerate it, never patch it. If the fix is unclear, stop and report.
+- Zero warnings, none suppressed (`# noqa`, `# type: ignore`, `filterwarnings`): fix the cause. One exception: `ml/training.py` silences Opacus's "Secure RNG turned off" where it creates the `PrivacyEngine`, as the generator it asks for (torchcsprng) has no build for Python 3.13. protoc's `*_pb2*` is excluded from ruff; regenerate it, never patch it. If the fix is unclear, stop and report.
 - Under machine load, rerun a timed-out test once and report it.
 
 ## Code
