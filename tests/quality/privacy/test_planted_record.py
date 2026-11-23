@@ -11,9 +11,9 @@ drops between the model it sent and the one it received, summed over the
 rounds. It knows her values, her label and the hospital's standardization, more
 than the startup has.
 
-Measured on the pinned NHANES revision (2026-11-23), 20 seeds: from the
-hospital's own update the startup ranks every run with her above every run
-without (AUC 1.00); from the hospitals' average alone, AUC 0.67."""
+Measured on the pinned NHANES revision (2026-11-23), 20 seeds: the startup puts
+every run with her above every run without (AUC 1.00). With 20 runs a side, an
+AUC within about 0.09 of 0.5 is what guessing gives."""
 
 import copy
 
@@ -30,12 +30,12 @@ from ml.final_model import Net
 from ml.training import dataset_size
 from ml.validation import load_data, standardization
 from tests.ml.test_federation_pays import CONFIG, averaged, trained
-from tests.quality.privacy.test_updates import names_in
 
 SEEDS = range(20)
 # The share of pairs, a run with her and a run without, that the startup may
-# put in the right order: 0.5 is guessing, 1.0 is telling every time.
-DETECTED_AT_MOST = 0.8
+# put in the right order: 0.5 is guessing, 1.0 is telling every time. 0.7 is two
+# standard errors of this test above guessing, the least it can tell from it.
+DETECTED_AT_MOST = 0.7
 
 
 def standardized(values: pd.Series, cohort: pd.DataFrame) -> torch.Tensor:
@@ -78,24 +78,21 @@ def suspicion(
     seed: int,
     features: torch.Tensor,
     label: torch.Tensor,
-    *,
-    masked: bool,
 ) -> float:
     """The startup's score that the record was trained on at `hospital`: its
-    loss drop summed over a run's rounds, in that hospital's own update, or in
-    the hospitals' average if the updates are masked."""
+    loss drop between the model sent and that hospital's update, summed over a
+    run's rounds."""
     torch.manual_seed(seed)
     model = Net()
     examples = [dataset_size(load_data(cohort).train) for cohort in cohorts]
     total = 0.0
     for _ in range(CONFIG["num-server-rounds"]):
         updates = [trained(copy.deepcopy(model), cohort, seed) for cohort in cohorts]
-        average = averaged(updates, examples)
         received = Net()
-        received.load_state_dict(average if masked else updates[hospital])
+        received.load_state_dict(updates[hospital])
         total += loss_drop(model, received, features, label)
         model = Net()
-        model.load_state_dict(average)
+        model.load_state_dict(averaged(updates, examples))
     return total
 
 
@@ -104,11 +101,9 @@ def suspicion(
 @pytest.mark.privacy_issue
 def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
     """Threats L4 and D1 (issue A). Pass: over 20 seeds, the startup puts a run
-    with the planted woman above a run without her in at most 4 of 5 pairs (AUC
-    0.8), from what the code lets it receive: each hospital's own update, or
-    only the hospitals' average once both apps use SecAgg+. Which of the two is
-    read from the source, as test_updates.py reads it; the runs are simulated
-    without Flower."""
+    with the planted woman above a run without her in at most 7 of 10 pairs (AUC
+    0.7), from the hospital's own update. The runs are simulated without Flower,
+    with the training the ClientApp runs."""
     cohorts = cycle_cohorts()
     smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
     ordinary = cohorts[smallest]
@@ -116,17 +111,12 @@ def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
     worlds = {True: with_planted(ordinary, values), False: ordinary}
     features = standardized(values, ordinary).unsqueeze(0)
     label = torch.ones(1)
-    masked = "secaggplus_mod" in names_in(
-        "client_app.py"
-    ) and "SecAggPlusWorkflow" in names_in("server_app.py")
 
     trained_on, scores = [], []
     for planted, cohort in worlds.items():
         for seed in SEEDS:
             run = [*cohorts[:smallest], cohort, *cohorts[smallest + 1 :]]
             trained_on.append(planted)
-            scores.append(
-                suspicion(run, smallest, seed, features, label, masked=masked)
-            )
+            scores.append(suspicion(run, smallest, seed, features, label))
     detected = float(roc_auc_score(trained_on, scores))
     assert detected <= DETECTED_AT_MOST, detected
