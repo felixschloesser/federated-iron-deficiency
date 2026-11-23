@@ -59,6 +59,10 @@ suggests ferritin.
 - `features/`: the requirements as Gherkin scenarios, one folder per party, the
   ones crossing parties at the top.
 - `tests/`: the scenarios' steps and the other tests (see [Tests](#tests)).
+- `analysis/`: the measurements behind the report's numbers, one module per
+  table: `uv run python -m analysis.<module>` prints it (`membership`,
+  `final_model`, `planted`, `noise`, `overfitting`, `tuning`, `central`,
+  `inflammation`).
 - `GLOSSARY.md`: each party's words, what each means and where it comes from.
 
 ## Run the demo
