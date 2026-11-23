@@ -20,6 +20,7 @@ Measured on the pinned NHANES revision (2026-11-07), seeds 0–4: +0.016,
 
 import copy
 import tomllib
+from functools import reduce
 from pathlib import Path
 
 import pandas as pd
@@ -58,6 +59,24 @@ def trained(net: Net, cohort: pd.DataFrame, seed: int) -> dict[str, torch.Tensor
     return net.state_dict()
 
 
+def averaged(
+    weights: list[dict[str, torch.Tensor]], examples: list[int]
+) -> dict[str, torch.Tensor]:
+    """The hospitals' weights averaged by their training examples, as FedAvg
+    averages them."""
+    return {
+        name: reduce(
+            torch.add,
+            [
+                state[name] * count
+                for state, count in zip(weights, examples, strict=True)
+            ],
+        )
+        / sum(examples)
+        for name in weights[0]
+    }
+
+
 def federated(cohorts: list[pd.DataFrame], seed: int) -> Net:
     """FedAvg over the hospitals for the configured rounds."""
     torch.manual_seed(seed)
@@ -65,16 +84,7 @@ def federated(cohorts: list[pd.DataFrame], seed: int) -> Net:
     examples = [dataset_size(load_data(cohort).train) for cohort in cohorts]
     for _ in range(CONFIG["num-server-rounds"]):
         weights = [trained(copy.deepcopy(model), cohort, seed) for cohort in cohorts]
-        model.load_state_dict(
-            {
-                name: sum(
-                    state[name] * count
-                    for state, count in zip(weights, examples, strict=True)
-                )
-                / sum(examples)
-                for name in weights[0]
-            }
-        )
+        model.load_state_dict(averaged(weights, examples))
     return model
 
 
