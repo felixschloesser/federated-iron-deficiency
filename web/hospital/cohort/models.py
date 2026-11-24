@@ -20,6 +20,7 @@ from ml.cohort import (
     FERRITIN_CUTOFF,
     INFLAMED_FERRITIN_CUTOFF,
     INFLAMMATION_CRP,
+    MIN_PAST_PATIENTS,
     iron_deficient,
 )
 from ml.training_cohort import remove_training_cohort, sha256, write_training_cohort
@@ -27,9 +28,9 @@ from web.hospital.lab.models import SCREENED_INDICATIONS
 from web.shared.accounts.models import User
 from web.shared.vocabulary import ClinicalIndication, RegisteredSex
 
-# Below these counts the startup's code cannot train and validate on the cohort,
-# and each past patient would weigh too much in what the model learns.
-MIN_PAST_PATIENTS = 100
+# Below this count of either class the startup's code cannot train and validate
+# on the cohort. ml.cohort.MIN_PAST_PATIENTS is the fewest past patients, below
+# which each would weigh too much in what the model learns.
 MIN_PER_CLASS = 10
 
 
@@ -135,7 +136,8 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
                 _too_few(
                     len(rows),
                     MIN_PAST_PATIENTS,
-                    "eligible past patients",
+                    "eligible past patients for the noise added in training to"
+                    " protect each of them",
                     "too_few_past_patients",
                 ),
                 _too_few(

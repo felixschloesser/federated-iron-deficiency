@@ -18,11 +18,12 @@ from ml.validation import Loader
 # Differential privacy per record (DP-SGD): each record's gradient is clipped to
 # this norm, and each batch's sum gets Gaussian noise of NOISE_MULTIPLIER times
 # it. Constants, not run configuration: the startup, whom the noise is against,
-# writes the run configuration. 0.5 is the most noise at which federating still
-# pays for the smallest hospital (tests/ml/test_federation_pays.py) while a
-# planted record stays hidden (tests/quality/privacy/test_planted_record.py).
+# writes the run configuration. 1.0 is the most noise at which no hospital does
+# worse by federating than by training alone (tests/ml/test_against_training_alone.py);
+# one run at the default configuration then spends an epsilon of 4 to 8 per
+# hospital (analysis/noise.py).
 MAX_GRADIENT_NORM = 1.0
-NOISE_MULTIPLIER = 0.5
+NOISE_MULTIPLIER = 1.0
 
 
 def train(

@@ -123,10 +123,10 @@ def test_a_hospital_seeding_with_provide_provides_its_training_cohort(
     from web.hospital.cohort.models import TrainingCohort
 
     settings.TRAINING_COHORT_DIR = tmp_path / "cohort"
-    path = lab_records_file(tmp_path, deficient=20, sound=100)
+    path = lab_records_file(tmp_path, deficient=20, sound=500)
     for _ in range(2):
         main([*seeding(extract, path), "--provide"])
     provided = TrainingCohort.objects.provided()
     assert provided is not None
-    assert (provided.past_patients, provided.iron_deficient) == (120, 20)
+    assert (provided.past_patients, provided.iron_deficient) == (520, 20)
     assert provided.provided_by.username == "director"

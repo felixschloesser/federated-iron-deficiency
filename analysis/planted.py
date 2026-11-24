@@ -3,8 +3,8 @@ about one woman (the report's issue A: L4 and D1), and what
 tests/quality/privacy/test_planted_record.py asserts.
 
 The design is the privacy audit's (Jagielski et al. 2020): one artificial
-record, a canary, takes the place of an ordinary woman in the smallest
-hospital's training split, the run is trained many times with her and many
+record, a canary, takes the place of an ordinary woman in the training split
+of the smallest hospital that trains, the run is trained many times with her and many
 times without, and an attacker in the startup's place computes a statistic of
 her record from each run. The two worlds differ by replacing one record, as
 theirs do.
@@ -34,12 +34,12 @@ half of the runs and the bound computed on the second (Jagielski et al., Sec.
 3). An epsilon for adding or removing a record allows up to twice as much for
 replacing one, which is what is measured.
 
-Measured on the pinned NHANES revision (2026-11-23): the strongest pair, the
-least-varying direction labelled iron deficient with the gradient statistic,
-reaches AUC 0.611; the largest epsilon certified is 0.26, where one run may
-spend 26 on the smallest hospital. The audit trains the honest model: a model
-the startup built to single a record out is not tried, and could come much
-closer to what that epsilon allows.
+Measured on the pinned NHANES revision (2026-11-24), at the smallest hospital
+that trains (712 past patients): the strongest pair, the highest values labelled
+iron deficient with the gradient statistic, reaches AUC 0.553, and no pair
+certifies an epsilon above 0, where one run may spend 5.8. The audit trains the
+honest model: a model the startup built to single a record out is not tried,
+and could come much closer to what that epsilon allows.
 
 1,000 runs a side: about eleven minutes on eight cores."""
 
@@ -58,7 +58,7 @@ from scipy.stats import beta
 from sklearn.metrics import roc_auc_score
 from torch import nn
 
-from analysis.simulation import CONFIG, rounds
+from analysis.simulation import CONFIG, rounds, training
 from ml.cohort import FEATURES
 from ml.dataset import cohorts as cycle_cohorts
 from ml.final_model import Net
@@ -160,9 +160,10 @@ def step_along_gradient(
 
 @functools.cache
 def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]:
-    """The smallest hospital's place among the hospitals, a canary, and the
-    hospitals' cohorts with her and without her."""
-    cohorts = cycle_cohorts()
+    """Among the hospitals that train, the smallest one's place, a canary, and
+    their cohorts with her and without her."""
+    everyone = cycle_cohorts()
+    cohorts = [everyone[at] for at in training(everyone)]
     smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
     canary = canaries(cohorts[smallest])[canary_at]
     planted = with_planted(cohorts[smallest], canary)
@@ -198,8 +199,8 @@ def statistics(run: tuple[int, bool, int, bool]) -> tuple[float, float, float]:
 
 def detected(seeds: Iterable[int], *, noisy: bool) -> float:
     """The share of pairs, a run with the first canary and a run without her,
-    that the startup puts in the right order by her loss drop in the smallest
-    hospital's update: 0.5 is guessing, 1.0 is telling every time."""
+    that the startup puts in the right order by her loss drop in the update of
+    the smallest hospital that trains: 0.5 is guessing, 1.0 is telling every time."""
     trained_on, drops = [], []
     for planted in (True, False):
         for seed in seeds:
@@ -257,9 +258,7 @@ def audited(with_her: Numbers, without: Numbers) -> float:
 
 
 def main() -> None:
-    cohorts = cycle_cohorts()
-    smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
-    names = [canary.name for canary in canaries(cohorts[smallest])]
+    names = [canary.name for canary in canaries(worlds(0)[2][False][worlds(0)[0]])]
     with Pool(min(8, os.cpu_count() or 1)) as pool:
         results = {
             (at, planted): np.array(

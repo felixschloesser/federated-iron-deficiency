@@ -12,34 +12,34 @@ Feature: Providing the training cohort
 
   Background:
     Given laboratory director "Director One"
-    And lab records of 120 eligible past patients, 20 of them iron deficient
+    And lab records of 520 eligible past patients, 20 of them iron deficient
     And lab records of 30 patients who are not eligible
     And lab records of 5 eligible past patients without a ferritin result
 
   Scenario: Before providing, the director sees how many past patients it would hold
     Then no training cohort is provided
-    And providing would hold 120 past patients, 20 of them iron deficient
+    And providing would hold 520 past patients, 20 of them iron deficient
 
   Scenario: A CBC ordered at the start of pregnancy stays out of the training cohort
     Given lab records of 5 eligible past patients whose CBC was ordered at the start of pregnancy
-    Then providing would hold 120 past patients, 20 of them iron deficient
+    Then providing would hold 520 past patients, 20 of them iron deficient
 
   Scenario: With inflammation, ferritin below 70 counts as iron deficient
     Given lab records of 4 eligible past patients with inflammation and ferritin 40
     When the laboratory director provides the training cohort
-    Then the startup's code at this hospital finds 124 rows, 24 of them labelled iron deficient
-    And providing would hold 124 past patients, 24 of them iron deficient
+    Then the startup's code at this hospital finds 524 rows, 24 of them labelled iron deficient
+    And providing would hold 524 past patients, 24 of them iron deficient
 
   Scenario: A past patient without a CRP result stays out, and is counted
     Given lab records of 3 eligible past patients without a CRP result
     When the laboratory director provides the training cohort
-    Then the startup's code at this hospital finds 120 rows of the 13 CBC values, age and the label, and nothing else
-    And providing would hold 120 past patients, 20 of them iron deficient
+    Then the startup's code at this hospital finds 520 rows of the 13 CBC values, age and the label, and nothing else
+    And providing would hold 520 past patients, 20 of them iron deficient
     And providing would leave out 3 eligible past patients without a CRP result
 
   Scenario: Providing the training cohort
     When the laboratory director provides the training cohort
-    Then the startup's code at this hospital finds 120 rows of the 13 CBC values, age and the label, and nothing else
+    Then the startup's code at this hospital finds 520 rows of the 13 CBC values, age and the label, and nothing else
     And the training cohort is provided by "Director One", with its SHA-256
 
   Scenario: Withdrawing the training cohort
@@ -56,7 +56,7 @@ Feature: Providing the training cohort
     Given the laboratory director provided the training cohort
     And lab records of 5 more eligible past patients, none of them iron deficient
     When the laboratory director provides the training cohort
-    Then the startup's code at this hospital finds 125 rows of the 13 CBC values, age and the label, and nothing else
+    Then the startup's code at this hospital finds 525 rows of the 13 CBC values, age and the label, and nothing else
     And the earlier training cohort is recorded as withdrawn by "Director One"
 
   Scenario: Providing an unchanged training cohort is refused
@@ -72,9 +72,9 @@ Feature: Providing the training cohort
 
     Examples:
       | past patients | deficient | code                       |
-      | 99            | 20        | too_few_past_patients      |
-      | 120           | 9         | too_few_iron_deficient     |
-      | 120           | 111       | too_few_not_iron_deficient |
+      | 499            | 20        | too_few_past_patients      |
+      | 520           | 9         | too_few_iron_deficient     |
+      | 520           | 511       | too_few_not_iron_deficient |
 
   Scenario: Only the laboratory director provides the training cohort
     Given laboratory staff member "Lab One"
