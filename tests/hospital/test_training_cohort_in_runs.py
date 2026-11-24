@@ -30,7 +30,7 @@ def provided(world: World, db: None, cohort_dir: Path) -> None:
     from web.hospital.cohort.models import TrainingCohort
 
     world["director"] = make_laboratory_director("Director One")
-    make_lab_records(120, iron_deficient=20)
+    make_lab_records(520, iron_deficient=20)
     TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
 
 

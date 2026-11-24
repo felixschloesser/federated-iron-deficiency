@@ -42,7 +42,7 @@ def test_the_page_before_providing(
     cohort_dir: Path,
     django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
-    make_lab_records(120, iron_deficient=20)
+    make_lab_records(520, iron_deficient=20)
     # Session, user with role, the provided cohort, the summary, the decisions.
     with django_assert_num_queries(5):
         response = client.get(reverse("cohort:training_cohort"))
@@ -51,7 +51,7 @@ def test_the_page_before_providing(
     assert (
         response.context["summary"].past_patients,
         response.context["summary"].iron_deficient,
-    ) == (120, 20)
+    ) == (520, 20)
     assertContains(response, reverse("cohort:provide"))
     assert reverse("cohort:withdraw") not in response.content.decode()
     assertContains(response, "<button>Provide the training cohort</button>", html=True)
@@ -66,7 +66,7 @@ def test_the_page_before_providing(
 def test_the_page_once_provided_offers_withdrawing(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    make_lab_records(120, iron_deficient=20)
+    make_lab_records(520, iron_deficient=20)
     client.post(reverse("cohort:provide"))
     response = client.get(reverse("cohort:training_cohort"))
     provided = response.context["provided"]
@@ -90,27 +90,27 @@ def test_the_page_once_provided_offers_withdrawing(
 def test_providing_redirects_with_a_message(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    make_lab_records(120, iron_deficient=20)
+    make_lab_records(520, iron_deficient=20)
     response = client.post(reverse("cohort:provide"), follow=True)
     assert response.redirect_chain == [(reverse("cohort:training_cohort"), 302)]
-    assertContains(response, "Training cohort provided: 120 past patients.")
+    assertContains(response, "Training cohort provided: 520 past patients.")
     assert TrainingCohort.objects.provided() is not None
 
 
 def test_a_refused_provision_says_why(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    make_lab_records(99, iron_deficient=20)
+    make_lab_records(499, iron_deficient=20)
     response = client.post(reverse("cohort:provide"), follow=True)
     assert response.redirect_chain == [(reverse("cohort:training_cohort"), 302)]
-    assertContains(response, "at least 100 eligible past patients")
+    assertContains(response, "at least 500 eligible past patients")
     assert TrainingCohort.objects.provided() is None
 
 
 def test_withdrawing_redirects_with_a_message(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    make_lab_records(120, iron_deficient=20)
+    make_lab_records(520, iron_deficient=20)
     client.post(reverse("cohort:provide"))
     response = client.post(reverse("cohort:withdraw"), follow=True)
     assert response.redirect_chain == [(reverse("cohort:training_cohort"), 302)]

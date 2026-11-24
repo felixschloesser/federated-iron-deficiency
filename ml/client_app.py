@@ -19,6 +19,7 @@ from flwr.clientapp import ClientApp
 from flwr.common.logger import log
 
 from ml import training, validation
+from ml.cohort import MIN_PAST_PATIENTS
 from ml.dataset import cohorts
 from ml.final_model import Net
 from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
@@ -48,11 +49,19 @@ def load_cohort(context: Context) -> pd.DataFrame:
         context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest})
         return rows
 
-    # Simulation Runtime: download the cohorts once, split by cycle.
+    # Simulation Runtime: download the cohorts once, split by cycle. No web app
+    # stands before a simulated hospital, so its rule is applied here: a cohort
+    # with too few past patients takes no part in training.
     global simulated
     if simulated is None:
         simulated = cohorts()
-    return simulated[int(context.node_config["partition-id"])]
+    cohort = simulated[int(context.node_config["partition-id"])]
+    if len(cohort) < MIN_PAST_PATIENTS:
+        raise TrainingCohortUnavailable(
+            f"The cohort holds {len(cohort)} past patients, fewer than the"
+            f" {MIN_PAST_PATIENTS} a training cohort needs."
+        )
+    return cohort
 
 
 def no_training_cohort(msg: Message, error: TrainingCohortUnavailable) -> Message:
