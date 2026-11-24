@@ -61,7 +61,7 @@ suggests ferritin.
 - `tests/`: the scenarios' steps and the other tests (see [Tests](#tests)).
 - `analysis/`: the measurements behind the report's numbers, one module per
   table: `uv run python -m analysis.<module>` prints it (`membership`,
-  `final_model`, `planted`, `noise`, `alone`, `overfitting`, `tuning`, `central`,
+  `final_model`, `planted`, `noise`, `alone`, `model_size`, `overfitting`, `tuning`, `central`,
   `inflammation`).
 - `GLOSSARY.md`: each party's words, what each means and where it comes from.
 

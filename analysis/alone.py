@@ -20,6 +20,7 @@ import numpy.typing as npt
 import pandas as pd
 import torch
 from sklearn.metrics import roc_auc_score
+from torch import nn
 
 from analysis.simulation import CONFIG, rounds, trained, training
 from ml import training as product
@@ -33,7 +34,7 @@ LEVELS = (None, 0.5, 1.0, 2.0)
 Numbers = npt.NDArray[np.float64]
 
 
-def held_out_auroc(model: Net, cohort: pd.DataFrame, seed: int) -> float:
+def held_out_auroc(model: nn.Module, cohort: pd.DataFrame, seed: int) -> float:
     """The model's AUROC on the rows the hospital did not train on."""
     splits = load_data(cohort, seed=seed)
     results = [evaluate(model, splits.test), evaluate(model, splits.validation)]
