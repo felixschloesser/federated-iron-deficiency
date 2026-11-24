@@ -1,0 +1,194 @@
+"""Would a smaller model buy more privacy? The noise per record disturbs every
+weight, so its harm grows with the number of weights while the signal does not:
+the product's network has 3,073, a logistic regression on the same 14 values
+has 15. If the small model takes more noise for the same harm, the budget of a
+run can come down without the hospitals' models getting worse.
+
+Three models, each trained as the product trains (ml/training.py: the same
+clipping, batches and rounds) by the hospitals with enough past patients, at
+several learning rates, as a small model needs larger steps, and several noise
+levels. Per row: each hospital's AUROC on the rows it held out, minus that of
+the product's network trained on its cohort alone without noise, which is what
+the hospital could have instead (analysis/alone.py); mean over 20 redrawn
+splits. And the budget epsilon one run spends on each training hospital
+(analysis/noise.py).
+
+The learning rate is chosen by looking at these same rows, so the best row of a
+model flatters it a little. The product's model does not change.
+
+Measured on the pinned NHANES revision (2026-11-24), large, medium and small
+hospital, the small one only fetching. The logistic regression at a learning
+rate of 0.03: +0.010, +0.011 and +0.021 without noise; +0.007, +0.006 and
++0.014 at a noise of 2.0 (epsilon 1.3 and 1.8); +0.004, +0.003 and +0.011 at
+4.0 (epsilon 0.5 and 0.7). The product's network at its learning rate of 0.01:
+-0.004, -0.003 and -0.001 at 1.0, -0.048, -0.047 and -0.053 at 4.0; at a
+learning rate of 0.03 it holds up to a noise of 2.0 (-0.004, -0.003, +0.001).
+So the arithmetic holds: the small model keeps its accuracy under eight times
+the noise that the network bears."""
+
+import copy
+from collections.abc import Callable
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+
+from analysis.alone import SEEDS, alone, held_out_auroc
+from analysis.noise import budget
+from analysis.simulation import CONFIG, averaged, training
+from ml import training as product
+from ml.cohort import FEATURES
+from ml.dataset import CYCLES, cohorts
+from ml.final_model import Net
+from ml.training import dataset_size, train
+from ml.validation import load_data
+
+LEARNING_RATES = (0.01, 0.03, 0.1)
+LEVELS = (None, 1.0, 2.0, 4.0)
+
+
+class Logistic(nn.Module):
+    """A logistic regression on the model's inputs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.linear = nn.Linear(len(FEATURES), 1)
+
+    def forward(self, features: torch.Tensor) -> torch.Tensor:
+        logits: torch.Tensor = self.linear(features)
+        return logits.squeeze(-1)
+
+
+class Small(nn.Module):
+    """One hidden layer of 8."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(len(FEATURES), 8), nn.ReLU(), nn.Linear(8, 1)
+        )
+
+    def forward(self, features: torch.Tensor) -> torch.Tensor:
+        logits: torch.Tensor = self.net(features)
+        return logits.squeeze(-1)
+
+
+MODELS: dict[str, Callable[[], nn.Module]] = {
+    "logistic regression": Logistic,
+    "one hidden layer of 8": Small,
+    "the product's network": Net,
+}
+
+
+def federated(
+    make: Callable[[], nn.Module],
+    trainers: list[pd.DataFrame],
+    seed: int,
+    learning_rate: float,
+    *,
+    noisy: bool,
+) -> nn.Module:
+    """The model a run of the training hospitals ends with."""
+    randomness = torch.Generator().manual_seed(seed)
+    torch.manual_seed(seed)
+    model = make()
+    examples = [dataset_size(load_data(cohort, seed=seed).train) for cohort in trainers]
+    for _ in range(CONFIG["num-server-rounds"]):
+        updates = []
+        for cohort in trainers:
+            local = copy.deepcopy(model)
+            torch.manual_seed(seed)
+            batches = load_data(cohort, CONFIG["batch-size"], seed).train
+            if noisy:
+                train(
+                    local,
+                    batches,
+                    randomness,
+                    epochs=CONFIG["local-epochs"],
+                    lr=learning_rate,
+                    weight_decay=CONFIG["weight-decay"],
+                )
+            else:
+                local.train()
+                criterion = nn.BCEWithLogitsLoss()
+                optimiser = torch.optim.Adam(
+                    local.parameters(),
+                    lr=learning_rate,
+                    weight_decay=CONFIG["weight-decay"],
+                )
+                for _ in range(CONFIG["local-epochs"]):
+                    for features, labels in batches:
+                        optimiser.zero_grad()
+                        criterion(local(features), labels).backward()
+                        optimiser.step()
+            updates.append(local.state_dict())
+        model.load_state_dict(averaged(updates, examples))
+    return model
+
+
+def main() -> None:
+    all_cohorts = cohorts()
+    trainers = [all_cohorts[at] for at in training(all_cohorts)]
+    own = np.array(
+        [
+            [
+                held_out_auroc(alone(cohort, seed), cohort, seed)
+                for cohort in all_cohorts
+            ]
+            for seed in SEEDS
+        ]
+    )
+    configured = product.NOISE_MULTIPLIER
+    print(
+        f"difference to the product's network trained alone, mean over {len(SEEDS)}"
+        f" splits ({', '.join(CYCLES)}); epsilon for the training hospitals"
+    )
+    try:
+        for name, make in MODELS.items():
+            weights = sum(parameter.numel() for parameter in make().parameters())
+            print(f"\n{name}, {weights} weights")
+            for learning_rate in LEARNING_RATES:
+                for level in LEVELS:
+                    if level is not None:
+                        product.NOISE_MULTIPLIER = level
+                    scores = np.array(
+                        [
+                            [
+                                held_out_auroc(
+                                    federated(
+                                        make,
+                                        trainers,
+                                        seed,
+                                        learning_rate,
+                                        noisy=level is not None,
+                                    ),
+                                    cohort,
+                                    seed,
+                                )
+                                for cohort in all_cohorts
+                            ]
+                            for seed in SEEDS
+                        ]
+                    )
+                    spent = (
+                        "none"
+                        if level is None
+                        else ", ".join(
+                            f"{budget(level, len(cohort)):.1f}" for cohort in trainers
+                        )
+                    )
+                    print(
+                        f"  learning rate {learning_rate:<5} noise"
+                        f" {'none' if level is None else level:<4} | "
+                        + ", ".join(
+                            f"{value:+.3f}" for value in (scores - own).mean(axis=0)
+                        )
+                        + f" | {spent}"
+                    )
+    finally:
+        product.NOISE_MULTIPLIER = configured
+
+
+if __name__ == "__main__":
+    main()
