@@ -11,7 +11,9 @@ theirs do.
 
 Canaries: every value at the highest, or at the lowest, her hospital's cohort
 holds; and the direction in which the cohort varies least, scaled to the
-largest row (Jagielski et al.'s ClipBKD). Each with either label.
+largest row (Jagielski et al.'s ClipBKD). Each with either label. These a
+laboratory could hold. Two more lie ten times as far out, which none could:
+they ask how much of the budget an attack can use.
 
 Statistics, of each round's model sent and update received:
 - loss drop: how much her loss drops from the model sent to the update, summed
@@ -20,7 +22,10 @@ Statistics, of each round's model sent and update received:
   al. (2022) attribute to Yeom et al. (2018);
 - gradient: the inner product of her clipped gradient at the model sent with
   the step the update took, summed over the rounds, as white-box audits score
-  (Nasr et al. 2023).
+  (Nasr et al. 2023);
+- learned: the steps of every round projected on the direction in which runs
+  with her differ from runs without, which half of the runs teach and the
+  other half judges.
 The attacker knows her values, her label and the hospital's standardization,
 more than the startup has.
 
@@ -35,19 +40,28 @@ half of the runs and the bound computed on the second (Jagielski et al., Sec.
 replacing one, which is what is measured.
 
 Measured on the pinned NHANES revision (2026-11-24), at the smallest hospital
-that trains (712 past patients): the strongest pair, the highest values labelled
-iron deficient with the gradient statistic, reaches AUC 0.553, and no pair
-certifies an epsilon above 0, where one run may spend 5.8. The audit trains the
-honest model: a model the startup built to single a record out is not tried,
-and could come much closer to what that epsilon allows.
+that trains (712 past patients, one run's epsilon 5.8):
+- the six records a laboratory could hold: at most AUC 0.57, by the loss drop
+  or the gradient; the learned statistic stays at 0.50, as 500 runs teach too
+  little about a shift this small in 9,000 weights; no epsilon certified;
+- the two far-out records: AUC 0.70 by the learned statistic alone, certifying
+  an epsilon of 0.4. One of them the model is sure of, so she has no gradient
+  for the noise to hide. She shows through the hospital's standardization: its
+  mean and std come from the training split without noise, and she inflates a
+  std to more than three times. With the standardization frozen to the cohort
+  without her, both drop to AUC 0.50.
+So the noise does not cover everything a record touches: the standardization
+lies outside the budget. And the audit trains the honest model: a model the
+startup built to single a record out is not tried.
 
-1,000 runs a side: about eleven minutes on eight cores."""
+1,000 runs a side: about ten minutes on eight cores."""
 
 import functools
 import math
 import os
 from collections.abc import Iterable
 from multiprocessing import Pool
+from multiprocessing.pool import Pool as PoolType
 from typing import NamedTuple
 
 import numpy as np
@@ -59,19 +73,23 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 
 from analysis.simulation import CONFIG, rounds, training
+from ml import validation
 from ml.cohort import FEATURES
 from ml.dataset import cohorts as cycle_cohorts
 from ml.final_model import Net
 from ml.training import MAX_GRADIENT_NORM
 from ml.validation import load_data, standardization
 
-STATISTICS = ("loss drop", "loss", "gradient")
+STATISTICS = ("loss drop", "loss", "gradient", "learned")
+# How many times as far from the cohort's mean the far-out canaries lie.
+FAR = 10
 # The delta of every epsilon in this folder.
 DELTA = 1e-5
 RUNS = 1000
 CONFIDENCE = 0.95
 
 Numbers = npt.NDArray[np.float64]
+Steps = npt.NDArray[np.float32]
 
 
 class Canary(NamedTuple):
@@ -93,12 +111,17 @@ def least_varying(cohort: pd.DataFrame) -> pd.Series:
 
 
 def canaries(cohort: pd.DataFrame) -> list[Canary]:
-    """The planted records tried; the first is the one the test plants."""
+    """The planted records tried; the first is the one the test plants. The
+    first six are records a laboratory could hold. The last two are not: they
+    lie ten times as far out along the least-varying direction, to ask how much
+    of the budget an attack can use, not how exposed a real woman is."""
+    direction = least_varying(cohort)
     shapes = {
         "highest values": cohort[FEATURES].max(),
         "lowest values": cohort[FEATURES].min(),
-        "least-varying direction": least_varying(cohort),
+        "least-varying direction": direction,
     }
+    far = cohort[FEATURES].mean() + FAR * (direction - cohort[FEATURES].mean())
     return [
         Canary(
             f"{name}, {'iron deficient' if label else 'not iron deficient'}",
@@ -107,6 +130,13 @@ def canaries(cohort: pd.DataFrame) -> list[Canary]:
         )
         for label in (1, 0)
         for name, values in shapes.items()
+    ] + [
+        Canary(
+            f"far out, {'iron deficient' if label else 'not iron deficient'}",
+            far,
+            label,
+        )
+        for label in (1, 0)
     ]
 
 
@@ -149,7 +179,8 @@ def step_along_gradient(
     norm = torch.sqrt(
         torch.stack([(gradient**2).sum() for gradient in gradients]).sum()
     )
-    clip = min(1.0, MAX_GRADIENT_NORM / float(norm))
+    # A record the model is already sure of has no gradient to clip.
+    clip = min(1.0, MAX_GRADIENT_NORM / float(norm)) if float(norm) > 0 else 1.0
     return -sum(
         float((gradient * clip * (after.detach() - before.detach())).sum())
         for gradient, before, after in zip(
@@ -177,8 +208,10 @@ def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]
     )
 
 
-def statistics(run: tuple[int, bool, int, bool]) -> tuple[float, float, float]:
-    """One run's statistics of a canary, in STATISTICS order: the run with her
+def observed(run: tuple[int, bool, int, bool]) -> tuple[list[float], Steps]:
+    """What the startup has of a canary after one run: the three fixed
+    statistics, in STATISTICS order, and the step each round's update took from
+    the model sent, every weight of every round in one row. The run is with her
     or without, by its seed, with the noise per record or without it."""
     canary_at, planted, seed, noisy = run
     torch.set_num_threads(1)
@@ -188,13 +221,34 @@ def statistics(run: tuple[int, bool, int, bool]) -> tuple[float, float, float]:
     # Each run draws its own batches and noise, with her or without.
     randomness = torch.Generator().manual_seed(2 * seed + planted) if noisy else None
     drop = gradient = last = 0.0
+    steps = []
     for sent, updates, _ in rounds(cohorts[planted], seed, randomness):
         received = updates[smallest]
         gradient += step_along_gradient(sent, received, features, label)
         with torch.no_grad():
             last = float(loss_of(received, features, label))
             drop += float(loss_of(sent, features, label)) - last
-    return drop, -last, gradient
+            steps += [
+                (after - before).flatten()
+                for before, after in zip(
+                    sent.parameters(), received.parameters(), strict=True
+                )
+            ]
+    return [drop, -last, gradient], torch.cat(steps).numpy()
+
+
+def learned(with_her: Steps, without: Steps) -> Numbers:
+    """The statistic the runs themselves teach: each run's steps projected on
+    the direction in which runs with her differ from runs without, every weight
+    weighed by how little it varies otherwise. For a shift hidden in noise this
+    projection is the best test there is. The direction is learned on the first
+    half of the runs, so only the second half may judge it."""
+    half = len(with_her) // 2
+    shift = with_her[:half].mean(axis=0) - without[:half].mean(axis=0)
+    spread = (with_her[:half].var(axis=0) + without[:half].var(axis=0)) / 2
+    direction = (shift / (spread + 1e-12)).astype(np.float64)
+    scores: Numbers = np.concatenate([with_her, without]).astype(np.float64) @ direction
+    return scores
 
 
 def detected(seeds: Iterable[int], *, noisy: bool) -> float:
@@ -205,7 +259,7 @@ def detected(seeds: Iterable[int], *, noisy: bool) -> float:
     for planted in (True, False):
         for seed in seeds:
             trained_on.append(planted)
-            drops.append(statistics((0, planted, seed, noisy))[0])
+            drops.append(observed((0, planted, seed, noisy))[0][0])
     return float(roc_auc_score(trained_on, drops))
 
 
@@ -257,37 +311,67 @@ def audited(with_her: Numbers, without: Numbers) -> float:
     return bound(float(best), with_her[half:], without[half:])
 
 
+def freeze_standardization() -> None:
+    """In this process, every hospital standardizes as its cohort without the
+    canary would: the mean and std of ml.validation come from the training
+    split with no noise, so a record far out moves them, and with them how the
+    model reads every other record."""
+    _, _, cohorts = worlds(0)
+    plain = {}
+    for cohort in cohorts[False]:
+        rows = validation._split_frames(cohort, validation.SEED).train
+        plain[len(rows)] = validation._training_stats(rows)
+    validation._training_stats = lambda train_df: plain[len(train_df)]
+
+
+def report(pool: PoolType, at: int, name: str) -> None:
+    """Print one canary's lines: every statistic, judged on the second half of
+    the runs."""
+    half = RUNS // 2
+    fixed, steps = {}, {}
+    for planted in (True, False):
+        runs = pool.map(
+            observed, [(at, planted, seed, True) for seed in range(RUNS)], chunksize=25
+        )
+        fixed[planted] = np.array([run[0] for run in runs])
+        steps[planted] = np.stack([run[1] for run in runs])
+    taught = learned(steps[True], steps[False])
+    for column, statistic in enumerate(STATISTICS):
+        if statistic == "learned":
+            with_her, without = taught[:RUNS], taught[RUNS:]
+        else:
+            with_her = fixed[True][:, column]
+            without = fixed[False][:, column]
+        auc = roc_auc_score(
+            [True] * half + [False] * half,
+            np.concatenate([with_her[half:], without[half:]]),
+        )
+        found = float((with_her[half:] > np.quantile(without[half:], 0.99)).mean())
+        print(
+            f"{name:<44} {statistic:<10} | {auc:.3f} | {found:>24.3f}"
+            f" | {audited(with_her, without):.2f}"
+        )
+
+
 def main() -> None:
     names = [canary.name for canary in canaries(worlds(0)[2][False][worlds(0)[0]])]
-    with Pool(min(8, os.cpu_count() or 1)) as pool:
-        results = {
-            (at, planted): np.array(
-                pool.map(
-                    statistics,
-                    [(at, planted, seed, True) for seed in range(RUNS)],
-                    chunksize=25,
-                )
-            )
-            for at in range(len(names))
-            for planted in (True, False)
-        }
-    print(f"{RUNS} runs a side, with the noise per record")
+    workers = min(8, os.cpu_count() or 1)
+    print(
+        f"{RUNS} runs a side, with the noise per record; every number is from the"
+        f" second {RUNS // 2} runs a side"
+    )
     print(
         f"{'canary':<44} {'statistic':<10} | AUC   | found at 1% false alarms"
         " | epsilon at least"
     )
-    for at, name in enumerate(names):
-        for column, statistic in enumerate(STATISTICS):
-            with_her = results[(at, True)][:, column]
-            without = results[(at, False)][:, column]
-            auc = roc_auc_score(
-                [True] * RUNS + [False] * RUNS, np.concatenate([with_her, without])
-            )
-            found = float((with_her > np.quantile(without, 0.99)).mean())
-            print(
-                f"{name:<44} {statistic:<10} | {auc:.3f} | {found:>24.3f}"
-                f" | {audited(with_her, without):.2f}"
-            )
+    with Pool(workers) as pool:
+        for at, name in enumerate(names):
+            report(pool, at, name)
+    print("\nthe far-out canaries again, every hospital standardizing as without her:")
+    with Pool(workers, initializer=freeze_standardization) as pool:
+        for at, name in enumerate(names):
+            if name.startswith("far out"):
+                report(pool, at, name)
 
 
 if __name__ == "__main__":
