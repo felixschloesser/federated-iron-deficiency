@@ -29,6 +29,9 @@ def seed(party: str, folder: Path, arguments: list[str]) -> None:
     }
     manage = [sys.executable, str(ROOT / "manage.py")]
     subprocess.run([*manage, "migrate", "-v0"], env=env, check=True)
+    if party == "hospital":
+        # As its setup job does: each past lab record is of a sample a practice sent.
+        subprocess.run([*manage, "add_practice", "Practice"], env=env, check=True)
     subprocess.run(
         [sys.executable, "-m", "demo.seed", party, *arguments],
         env=env,

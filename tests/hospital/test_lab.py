@@ -204,7 +204,8 @@ def lab_relates_to_the_hospital_only(world: World) -> None:
             for field in model._meta.get_fields()
             if field.related_model is not None
         }
-        assert related <= {"lab", "deployment"}, (model, related)
+        # The hospital's own apps; a sample's lab record is in cohort.
+        assert related <= {"lab", "deployment", "cohort"}, (model, related)
 
 
 @given("no screening model is deployed")

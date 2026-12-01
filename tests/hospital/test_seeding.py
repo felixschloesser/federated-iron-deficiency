@@ -10,6 +10,7 @@ from demo.seed import main
 from ml.cohort import CBC_VARS
 from tests.conftest import PEOPLE, write_extracts
 from web.hospital.analyser.models import Participant
+from web.hospital.lab.models import Practice
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role, role_of
 
@@ -21,6 +22,9 @@ def extract(settings: Settings, tmp_path: Path) -> Path:
     """The hospital's folder of nhanes-download's extracts, in development."""
     settings.DEBUG = True
     hospital, _ = write_extracts(tmp_path)
+    # A hospital names the practices it works with before it seeds: each past
+    # lab record is of a sample one of them sent.
+    Practice.objects.add(name="Practice")
     return hospital
 
 

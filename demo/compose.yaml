@@ -195,11 +195,11 @@ services:
       - -c
       - >-
         python manage.py migrate -v0
-        && python -m demo.seed hospital --rows /nhanes/participants.csv
-        --lab-records /nhanes/lab-records.csv --provide
         && python manage.py add_practice 'Huisartsenpraktijk De Akker'
         && python manage.py add_practice 'Huisartsenpraktijk De Berk'
         && python manage.py add_practice 'Huisartsenpraktijk De Ceder'
+        && python -m demo.seed hospital --rows /nhanes/participants.csv
+        --lab-records /nhanes/lab-records.csv --provide
     volumes:
       - {type: volume, source: uz-leuven, target: /data}
       - ../.demo/nhanes/uz-leuven:/nhanes:ro
@@ -255,11 +255,11 @@ services:
       - -c
       - >-
         python manage.py migrate -v0
-        && python -m demo.seed hospital --rows /nhanes/participants.csv
-        --lab-records /nhanes/lab-records.csv --provide
         && python manage.py add_practice 'Huisartsenpraktijk De Akker'
         && python manage.py add_practice 'Huisartsenpraktijk De Berk'
         && python manage.py add_practice 'Huisartsenpraktijk De Ceder'
+        && python -m demo.seed hospital --rows /nhanes/participants.csv
+        --lab-records /nhanes/lab-records.csv --provide
     volumes:
       - {type: volume, source: heilig-hart-leuven, target: /data}
       - ../.demo/nhanes/heilig-hart-leuven:/nhanes:ro
@@ -314,11 +314,11 @@ services:
       - -c
       - >-
         python manage.py migrate -v0
-        && python -m demo.seed hospital --rows /nhanes/participants.csv
-        --lab-records /nhanes/lab-records.csv
         && python manage.py add_practice 'Huisartsenpraktijk De Akker'
         && python manage.py add_practice 'Huisartsenpraktijk De Berk'
         && python manage.py add_practice 'Huisartsenpraktijk De Ceder'
+        && python -m demo.seed hospital --rows /nhanes/participants.csv
+        --lab-records /nhanes/lab-records.csv
     volumes:
       - {type: volume, source: az-diest, target: /data}
       - ../.demo/nhanes/az-diest:/nhanes:ro

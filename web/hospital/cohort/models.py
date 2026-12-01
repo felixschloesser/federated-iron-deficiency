@@ -24,9 +24,9 @@ from ml.cohort import (
     iron_deficient,
 )
 from ml.training_cohort import remove_training_cohort, sha256, write_training_cohort
-from web.hospital.lab.models import SCREENED_INDICATIONS
+from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 
 # Below this count of either class the startup's code cannot train and validate
 # on the cohort. ml.cohort.MIN_PAST_PATIENTS is the fewest past patients, below
@@ -59,7 +59,7 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
         return self.filter(
             registered_sex=RegisteredSex.FEMALE,
             age__range=ELIGIBLE_AGES,
-            clinical_indication__in=SCREENED_INDICATIONS,
+            screened=True,
             ferritin__isnull=False,
             cbc__has_keys=CBC_VARS,
         ).order_by("pk")
@@ -100,8 +100,14 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
 
 
 class LabRecord(models.Model):
-    """A past patient's CBC and ferritin result, as the laboratory holds them."""
+    """A past patient's CBC and ferritin result, as the laboratory holds them:
+    what it measured on one sample. The sample is the laboratory's own handle
+    on the record, by the practice that sent it and the sample ID; it names no
+    one, and it never enters a training cohort."""
 
+    sample = models.OneToOneField(
+        Sample, on_delete=models.PROTECT, related_name="lab_record"
+    )
     registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
     age = models.PositiveSmallIntegerField()
     # The CBC values keyed by NHANES variable name (ml.cohort.CBC_VARS); a value
@@ -111,10 +117,9 @@ class LabRecord(models.Model):
     ferritin = models.FloatField(null=True, blank=True)
     # C-reactive protein, mg/L; None when none was measured.
     crp = models.FloatField(null=True, blank=True)
-    # Why the CBC was ordered; None on a record from before orders gave a reason.
-    clinical_indication = models.CharField(
-        max_length=19, choices=ClinicalIndication.choices, null=True, blank=True
-    )
+    # Whether the CBC was ordered for a screened indication. Not the indication
+    # itself: this is all a training cohort needs of it.
+    screened = models.BooleanField()
 
     objects = LabRecordQuerySet.as_manager()
 

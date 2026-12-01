@@ -65,14 +65,12 @@ def records_without_ferritin(count: int) -> None:
 
 @given(
     parsers.parse(
-        "lab records of {count:d} eligible past patients whose CBC was ordered at"
-        " the start of pregnancy"
+        "lab records of {count:d} eligible past patients whose CBC was not ordered"
+        " for a screened indication"
     )
 )
-def records_at_start_of_pregnancy(count: int) -> None:
-    from web.shared.vocabulary import ClinicalIndication
-
-    make_lab_records(count, indication=ClinicalIndication.START_OF_PREGNANCY)
+def records_not_screened(count: int) -> None:
+    make_lab_records(count, screened=False)
 
 
 @given(

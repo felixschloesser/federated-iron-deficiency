@@ -119,18 +119,29 @@ def make_lab_records(
     sex: "RegisteredSex" = RegisteredSex.FEMALE,
     age: int = 30,
     with_ferritin: bool = True,
-    indication: ClinicalIndication = ClinicalIndication.SUSPECTED_ANAEMIA,
+    screened: bool = True,
     crp: float | None = 1.0,
     ferritin: float | None = None,
 ) -> None:
     """`count` past patients' lab records, the first `iron_deficient` with ferritin
-    below the cutoff; each CBC differs, so each record does."""
+    below the cutoff; each CBC differs, so each record does. Each is of a sample
+    of its own, sent by the practice "Past practice"."""
     from ml.cohort import CBC_VARS
     from web.hospital.cohort.models import LabRecord
+    from web.hospital.lab.models import Practice, Sample
 
-    start = LabRecord.objects.count()
+    practice = Practice.objects.filter(name="Past practice").first() or make_practice(
+        "Past practice"
+    )
+    # Counted by samples: a test may delete lab records, and their samples stay.
+    start = Sample.objects.count()
+    samples = Sample.objects.bulk_create(
+        Sample(practice=practice, sample_id=f"past-{start + number}")
+        for number in range(count)
+    )
     LabRecord.objects.bulk_create(
         LabRecord(
+            sample=sample,
             registered_sex=sex,
             age=age,
             cbc=dict.fromkeys(CBC_VARS, float(start + number)),
@@ -141,10 +152,10 @@ def make_lab_records(
             )
             if with_ferritin
             else None,
-            clinical_indication=indication,
+            screened=screened,
             crp=crp,
         )
-        for number in range(count)
+        for number, sample in enumerate(samples)
     )
 
 
