@@ -119,6 +119,28 @@ def test_a_hospital_seeds_its_lab_records(
     assert TrainingCohort.objects.provided() is None
 
 
+def test_past_samples_are_attributed_to_the_practices_in_name_order(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """Every len(practices)-th past sample, the practices in name order, however
+    they were registered: a practice's past-samples.csv is computed as this
+    share (demo/seeding/participants.py's past_samples)."""
+    settings.DEBUG = True
+    hospital, _ = write_extracts(tmp_path)
+    for name in ("Practice C", "Practice A", "Practice B"):
+        Practice.objects.add(name=name)
+    main(seeding(hospital, lab_records_file(tmp_path, deficient=2, sound=4)))
+    attributed = {
+        practice.name: sorted(practice.samples.values_list("sample_id", flat=True))
+        for practice in Practice.objects.all()
+    }
+    assert attributed == {
+        "Practice A": ["past-1", "past-4", "past-7"],
+        "Practice B": ["past-2", "past-5"],
+        "Practice C": ["past-3", "past-6"],
+    }
+
+
 def test_a_hospital_seeding_with_provide_provides_its_training_cohort(
     settings: Settings, tmp_path: Path, extract: Path
 ) -> None:
