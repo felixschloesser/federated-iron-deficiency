@@ -188,7 +188,7 @@ v1.3.0:
   each final model and its data scientist releases one. A hospital's laboratory
   director fetches it as a screening model over gRPC, never through Flower, so
   the startup's code at a hospital writes nothing there. The hospital stores it
-  with its own standardization and a local validation on its held-out split:
+  with the standardization and a local validation on its held-out split:
   the confusion matrix at each threshold from 0.05 to 0.95, and AUROC. Each
   hospital decides which screening model to deploy, and at which threshold.
 - **Screening at the hospital.** `ml/inference.py` gives a CBC's probability of
