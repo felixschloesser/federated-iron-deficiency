@@ -9,9 +9,8 @@ and the one it received, summed over the rounds.
 Varied: what the hospitals train with (no noise, as before the fix; no noise
 and 50 local epochs, which overfits; the noise per record of ml/training.py),
 what the startup receives (the hospital's own update, or only the hospitals'
-average), what the attacker knows (her label and the hospital's
-standardization, or neither: then both labels are tried and the
-standardization comes from public data, NHANES 2021–2023), and whom it tests
+average), whether the attacker knows her label (if not, both labels are
+tried), and whom it tests
 (every woman, or those with the most unusual values in her hospital's cohort).
 
 This is the weakest kind of attack: Nasr et al. train an attack model on
@@ -30,8 +29,8 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 
 from analysis.simulation import Round, rounds
-from ml.cohort import FEATURES, eligible
-from ml.dataset import CYCLES, cohorts, new_cycle_participants
+from ml.cohort import FEATURES
+from ml.dataset import CYCLES, cohorts
 from ml.final_model import Net, standardization_tensor
 from ml.validation import Loader, TabularDataset, load_data, standardization
 
@@ -54,17 +53,6 @@ def rows_of(loader: Loader) -> tuple[torch.Tensor, torch.Tensor]:
     if not isinstance(dataset, TabularDataset):
         raise TypeError("The loader holds no TabularDataset")
     return dataset.features, dataset.labels
-
-
-def public_standardization() -> tuple[torch.Tensor, torch.Tensor]:
-    """The mean and std of the features among the eligible women of the cycle
-    no hospital trains on: what an outsider can compute."""
-    women = new_cycle_participants().rename(columns={"age": "RIDAGEYR"})
-    women = women[eligible(women["sex"], women["RIDAGEYR"])]
-    return (
-        standardization_tensor(women[FEATURES].mean()),
-        standardization_tensor(women[FEATURES].std()),
-    )
 
 
 def unusualness(cohort: pd.DataFrame, values: torch.Tensor) -> Scores:
@@ -103,7 +91,7 @@ def caught_at_1_percent(member: npt.NDArray[np.bool_], scores: Scores) -> float:
 
 def main() -> None:
     all_cohorts = cohorts()
-    public_mean, public_std = public_standardization()
+    mean, std = (standardization_tensor(part) for part in standardization())
     results: dict[tuple[str, str, str, str, str], list[float]] = {}
     for training, noisy, epochs in TRAININGS:
         for seed in SEEDS:
@@ -118,21 +106,16 @@ def main() -> None:
                 features = torch.cat([inside, outside])
                 labels = torch.cat([inside_labels, outside_labels])
                 member = np.arange(len(labels)) < len(inside_labels)
-                mean, std = (
-                    standardization_tensor(part)
-                    for part in standardization(cohort, seed)
-                )
                 values = features * std + mean
-                as_outsider = (values - public_mean) / public_std
                 scores = {
-                    ("own update", "knows label and scaling"): loss_drop(
+                    ("own update", "knows her label"): loss_drop(
                         run, at, features, labels
                     ),
-                    ("own update", "knows neither"): torch.maximum(
-                        loss_drop(run, at, as_outsider, torch.zeros_like(labels)),
-                        loss_drop(run, at, as_outsider, torch.ones_like(labels)),
+                    ("own update", "does not know it"): torch.maximum(
+                        loss_drop(run, at, features, torch.zeros_like(labels)),
+                        loss_drop(run, at, features, torch.ones_like(labels)),
                     ),
-                    ("average only", "knows label and scaling"): loss_drop(
+                    ("average only", "knows her label"): loss_drop(
                         run, None, features, labels
                     ),
                 }

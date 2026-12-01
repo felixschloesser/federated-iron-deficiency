@@ -26,8 +26,7 @@ Statistics, of each round's model sent and update received:
 - learned: the steps of every round projected on the direction in which runs
   with her differ from runs without, which half of the runs teach and the
   other half judges.
-The attacker knows her values, her label and the hospital's standardization,
-more than the startup has.
+The attacker knows her values and her label, more than the startup has.
 
 Reported per canary and statistic, with the noise per record of ml/training.py:
 the share of pairs, a run with her and a run without, put in the right order
@@ -36,23 +35,31 @@ in 100 runs without her exceeds, which Carlini et al. ask for in place of an
 average; and a lower bound on epsilon, at 95% confidence (Nasr et al. 2023, Eq.
 9, with Clopper-Pearson bounds). The bound's threshold is chosen on the first
 half of the runs and the bound computed on the second (Jagielski et al., Sec.
-3). An epsilon for adding or removing a record allows up to twice as much for
-replacing one, which is what is measured.
+3), with the 95% shared among all the canaries and statistics tried. With 500
+runs a side to judge by, no attack could certify more than about 4.
 
-Measured on the pinned NHANES revision (2026-11-24), at the smallest hospital
-that trains (712 past patients, one run's epsilon 5.8):
-- the six records a laboratory could hold: at most AUC 0.57, by the loss drop
-  or the gradient; the learned statistic stays at 0.50, as 500 runs teach too
-  little about a shift this small in 9,000 weights; no epsilon certified;
-- the two far-out records: AUC 0.70 by the learned statistic alone, certifying
-  an epsilon of 0.4. One of them the model is sure of, so she has no gradient
-  for the noise to hide. She shows through the hospital's standardization: its
-  mean and std come from the training split without noise, and she inflates a
-  std to more than three times. With the standardization frozen to the cohort
-  without her, both drop to AUC 0.50.
-So the noise does not cover everything a record touches: the standardization
-lies outside the budget. And the audit trains the honest model: a model the
-startup built to single a record out is not tried.
+How to read the bound. An epsilon for adding or removing a record, which is
+what Opacus counts, allows up to twice as much for replacing one, which is what
+is measured. And the bound is on everything a record touches on its way into an
+update, the standardization included, not on the noise alone.
+
+Every run starts from the same model, as the startup sends that model and
+chooses its seed. From random starting models the same attacks find less
+(Jagielski et al., Table 2: three to seven times less certified).
+
+Measured on the pinned NHANES revision (2026-12-01), at the smallest hospital
+that trains (712 past patients, one run's epsilon 5.8), 40 tries:
+- no canary is found in more than 0.57 of pairs, the far-out ones included, and
+  no epsilon is certified;
+- as before the fixed reference values, each hospital standardizing by its own
+  training split, the two far-out canaries were found in every run by the
+  learned statistic, certifying an epsilon of 4, the most this audit can. One
+  of them the model is sure of, so she has no gradient for the noise to hide:
+  she inflated a std of her hospital to more than three times, which changed
+  how the model read every other record there. That is why the standardization
+  is fixed now (ml.cohort.REFERENCE).
+The audit trains the honest model: a model the startup built to single a record
+out is not tried.
 
 1,000 runs a side: about ten minutes on eight cores."""
 
@@ -140,10 +147,28 @@ def canaries(cohort: pd.DataFrame) -> list[Canary]:
     ]
 
 
-def standardized(values: pd.Series, cohort: pd.DataFrame) -> torch.Tensor:
-    """One woman's values as the model reads them at the cohort's hospital."""
-    mean, std = standardization(cohort)
+def standardized(values: pd.Series) -> torch.Tensor:
+    """One woman's values as the model reads them."""
+    mean, std = standardization()
     return torch.tensor(((values - mean) / std).to_numpy(dtype=np.float32))
+
+
+def own_statistics(cohort: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """The mean and std of a cohort's training split: what each hospital
+    standardized with before the fixed reference values."""
+    rows = validation._split_frames(cohort, validation.SEED).train[FEATURES]
+    return rows.mean(), rows.std().replace(0, 1.0)
+
+
+def read_by[Values: (pd.DataFrame, pd.Series)](
+    values: Values, own: tuple[pd.Series, pd.Series]
+) -> Values:
+    """Values rescaled so that the fixed standardization reads them as a
+    standardization with `own` mean and std would have."""
+    mean, std = standardization()
+    rescaled = values.copy()
+    rescaled[FEATURES] = (values[FEATURES] - own[0]) / own[1] * std + mean
+    return rescaled
 
 
 def with_planted(cohort: pd.DataFrame, canary: Canary) -> pd.DataFrame:
@@ -154,7 +179,7 @@ def with_planted(cohort: pd.DataFrame, canary: Canary) -> pd.DataFrame:
     for place in cohort.index[cohort["iron_deficient"] == canary.iron_deficient]:
         planted = cohort.copy()
         planted.loc[place, FEATURES] = canary.values.to_numpy()
-        row = standardized(canary.values, planted)
+        row = standardized(canary.values)
         batches = load_data(planted, CONFIG["batch-size"]).train
         if any(torch.isclose(batch, row).all(dim=1).any() for batch, _ in batches):
             return planted
@@ -189,6 +214,17 @@ def step_along_gradient(
     )
 
 
+# Whether this process reads every cohort as before the fixed reference values,
+# each hospital by the mean and std of its own training split.
+OWN_STANDARDIZATION = False
+
+
+def standardize_by_own() -> None:
+    """For a pool's workers: audit the standardization as it was."""
+    global OWN_STANDARDIZATION
+    OWN_STANDARDIZATION = True
+
+
 @functools.cache
 def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]:
     """Among the hospitals that train, the smallest one's place, a canary, and
@@ -197,15 +233,19 @@ def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]
     cohorts = [everyone[at] for at in training(everyone)]
     smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
     canary = canaries(cohorts[smallest])[canary_at]
-    planted = with_planted(cohorts[smallest], canary)
-    return (
-        smallest,
-        canary,
-        {
-            True: [*cohorts[:smallest], planted, *cohorts[smallest + 1 :]],
-            False: cohorts,
-        },
-    )
+    with_her = [
+        *cohorts[:smallest],
+        with_planted(cohorts[smallest], canary),
+        *cohorts[smallest + 1 :],
+    ]
+    if OWN_STANDARDIZATION:
+        # The startup reads her record as the hospital would without her.
+        canary = canary._replace(
+            values=read_by(canary.values, own_statistics(cohorts[smallest]))
+        )
+        with_her = [read_by(cohort, own_statistics(cohort)) for cohort in with_her]
+        cohorts = [read_by(cohort, own_statistics(cohort)) for cohort in cohorts]
+    return smallest, canary, {True: with_her, False: cohorts}
 
 
 def observed(run: tuple[int, bool, int, bool]) -> tuple[list[float], Steps]:
@@ -216,13 +256,15 @@ def observed(run: tuple[int, bool, int, bool]) -> tuple[list[float], Steps]:
     canary_at, planted, seed, noisy = run
     torch.set_num_threads(1)
     smallest, canary, cohorts = worlds(canary_at)
-    features = standardized(canary.values, cohorts[False][smallest]).unsqueeze(0)
+    features = standardized(canary.values).unsqueeze(0)
     label = torch.tensor([float(canary.iron_deficient)])
-    # Each run draws its own batches and noise, with her or without.
+    # Each run draws its own batches and noise, with her or without. Every run
+    # starts from the same model: the startup sends it and chooses its seed, so
+    # it knows where each hospital's training began.
     randomness = torch.Generator().manual_seed(2 * seed + planted) if noisy else None
     drop = gradient = last = 0.0
     steps = []
-    for sent, updates, _ in rounds(cohorts[planted], seed, randomness):
+    for sent, updates, _ in rounds(cohorts[planted], CONFIG["model-seed"], randomness):
         received = updates[smallest]
         gradient += step_along_gradient(sent, received, features, label)
         with torch.no_grad():
@@ -290,11 +332,13 @@ def epsilon_at_least(
     )
 
 
-def audited(with_her: Numbers, without: Numbers) -> float:
+def audited(with_her: Numbers, without: Numbers, tries: int) -> float:
     """The lower bound on epsilon from one statistic: the threshold that gives
-    the best bound on the first half of the runs, judged on the second half."""
+    the best bound on the first half of the runs, judged on the second half.
+    The confidence is shared among the `tries` canaries and statistics tried,
+    as the bound of Jagielski et al. holds for one test fixed beforehand."""
     half = len(with_her) // 2
-    error = (1 - CONFIDENCE) / 2
+    error = (1 - CONFIDENCE) / 2 / tries
 
     def bound(threshold: float, inside: Numbers, outside: Numbers) -> float:
         return epsilon_at_least(
@@ -311,22 +355,9 @@ def audited(with_her: Numbers, without: Numbers) -> float:
     return bound(float(best), with_her[half:], without[half:])
 
 
-def freeze_standardization() -> None:
-    """In this process, every hospital standardizes as its cohort without the
-    canary would: the mean and std of ml.validation come from the training
-    split with no noise, so a record far out moves them, and with them how the
-    model reads every other record."""
-    _, _, cohorts = worlds(0)
-    plain = {}
-    for cohort in cohorts[False]:
-        rows = validation._split_frames(cohort, validation.SEED).train
-        plain[len(rows)] = validation._training_stats(rows)
-    validation._training_stats = lambda train_df: plain[len(train_df)]
-
-
-def report(pool: PoolType, at: int, name: str) -> None:
+def report(pool: PoolType, at: int, name: str, tries: int) -> None:
     """Print one canary's lines: every statistic, judged on the second half of
-    the runs."""
+    the runs; `tries` is how many lines the whole audit prints."""
     half = RUNS // 2
     fixed, steps = {}, {}
     for planted in (True, False):
@@ -349,13 +380,15 @@ def report(pool: PoolType, at: int, name: str) -> None:
         found = float((with_her[half:] > np.quantile(without[half:], 0.99)).mean())
         print(
             f"{name:<44} {statistic:<10} | {auc:.3f} | {found:>24.3f}"
-            f" | {audited(with_her, without):.2f}"
+            f" | {audited(with_her, without, tries):.2f}"
         )
 
 
 def main() -> None:
     names = [canary.name for canary in canaries(worlds(0)[2][False][worlds(0)[0]])]
     workers = min(8, os.cpu_count() or 1)
+    far = [at for at, name in enumerate(names) if name.startswith("far out")]
+    tries = (len(names) + len(far)) * len(STATISTICS)
     print(
         f"{RUNS} runs a side, with the noise per record; every number is from the"
         f" second {RUNS // 2} runs a side"
@@ -366,12 +399,14 @@ def main() -> None:
     )
     with Pool(workers) as pool:
         for at, name in enumerate(names):
-            report(pool, at, name)
-    print("\nthe far-out canaries again, every hospital standardizing as without her:")
-    with Pool(workers, initializer=freeze_standardization) as pool:
-        for at, name in enumerate(names):
-            if name.startswith("far out"):
-                report(pool, at, name)
+            report(pool, at, name, tries)
+    print(
+        "\nthe far-out canaries as before the fixed reference values, every hospital"
+        " standardizing by its own training split:"
+    )
+    with Pool(workers, initializer=standardize_by_own) as pool:
+        for at in far:
+            report(pool, at, names[at], tries)
 
 
 if __name__ == "__main__":

@@ -25,6 +25,30 @@ CBC_VARS = [
     "LBDMONO",
 ]
 FEATURES = CBC_VARS + ["RIDAGEYR"]
+# The mean and standard deviation every hospital standardizes each value with,
+# in FEATURES order: those of the eligible women of NHANES 2021–2023, a cycle no
+# hospital trains on (tests/ml/test_reference.py). Fixed here and not computed
+# from a hospital's own past patients, because a record that moves its
+# hospital's mean and std changes how the model reads every other record there,
+# and the noise added in training (ml/training.py) covers none of that: a record
+# with a value ten times too large was found in every run. The price is that a
+# hospital whose analyser reads off the others' no longer has that cancelled.
+REFERENCE = {
+    "LBXWBCSI": (7.275, 2.138),
+    "LBXRBCSI": (4.491, 0.3771),
+    "LBXHGB": (13.02, 1.28),
+    "LBXHCT": (38.8, 3.36),
+    "LBXMCVSI": (86.61, 6.276),
+    "LBXMC": (33.53, 0.9427),
+    "LBXMCHSI": (29.07, 2.587),
+    "LBXRDW": (13.89, 1.643),
+    "LBXPLTSI": (285.2, 70.15),
+    "LBXMPSI": (8.173, 0.9098),
+    "LBDLYMNO": (2.181, 0.6376),
+    "LBDNENO": (4.366, 1.735),
+    "LBDMONO": (0.5164, 0.1627),
+    "RIDAGEYR": (33.9, 8.994),
+}
 # WHO's definition of iron deficiency in adults (WHO ferritin guideline 2020,
 # recommendations 1.1 and 1.2): ferritin below 15 ng/mL, or below 70 ng/mL when
 # there is inflammation, meaning CRP above 5 mg/L.

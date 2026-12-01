@@ -1,8 +1,16 @@
-"""Would a smaller model buy more privacy? The noise per record disturbs every
-weight, so its harm grows with the number of weights while the signal does not:
-the product's network has 3,073, a logistic regression on the same 14 values
-has 15. If the small model takes more noise for the same harm, the budget of a
-run can come down without the hospitals' models getting worse.
+"""Would a smaller model buy more privacy? The product's network has 3,073
+weights, a logistic regression on the same 14 values has 15, and without noise
+the two are equally accurate. If the small model takes more noise for the same
+harm, the budget of a run can come down without the hospitals' models getting
+worse.
+
+Whether a model's size is what decides this is disputed. The noise's length
+grows with the square root of the number of weights, and small models are
+widely held to train better with it (Ponomareva et al. 2023, p. 51); but Abadi
+et al. (2016, p. 314) found larger networks more tolerant of noise, and Tramèr
+and Boneh (2021, Sec. 4) write that "smaller models are not easier to train
+privately" and put a simple model's advantage down to how fast it converges.
+So this measures; it does not explain.
 
 Three models, each trained as the product trains (ml/training.py: the same
 clipping, batches and rounds) by the hospitals with enough past patients, at
@@ -23,8 +31,9 @@ rate of 0.03: +0.010, +0.011 and +0.021 without noise; +0.007, +0.006 and
 4.0 (epsilon 0.5 and 0.7). The product's network at its learning rate of 0.01:
 -0.004, -0.003 and -0.001 at 1.0, -0.048, -0.047 and -0.053 at 4.0; at a
 learning rate of 0.03 it holds up to a noise of 2.0 (-0.004, -0.003, +0.001).
-So the arithmetic holds: the small model keeps its accuracy under eight times
-the noise that the network bears."""
+So the logistic regression keeps its accuracy under four times the noise that
+the network bears at its own learning rate, and twice what the network bears at
+a larger one: part of the difference is the learning rate, not the model."""
 
 import copy
 from collections.abc import Callable

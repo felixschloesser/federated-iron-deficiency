@@ -13,7 +13,7 @@ from sklearn.model_selection import train_test_split
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
-from ml.cohort import FEATURES
+from ml.cohort import FEATURES, REFERENCE
 from ml.final_model import Net
 
 SEED = 42
@@ -76,24 +76,19 @@ def _split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
     return Splits(train_df, val_df, test_df)
 
 
-def _training_stats(train_df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    # Computed from this hospital's training split only, so no statistic leaves
-    # the hospital. Flower's tabular example also fits its scaler per client;
-    # pooled standardization measured no better here (2026-11-07), and FedBN
-    # argues for local statistics too.
-    return train_df[FEATURES].mean(), train_df[FEATURES].std().replace(0, 1.0)
-
-
-def standardization(
-    cohort: pd.DataFrame, seed: int = SEED
-) -> tuple[pd.Series, pd.Series]:
-    """The feature mean and std of a cohort's training split."""
-    return _training_stats(_split_frames(cohort, seed).train)
+def standardization() -> tuple[pd.Series, pd.Series]:
+    """The mean and std every hospital standardizes the features with: fixed
+    reference values, the same everywhere, so that no record changes how
+    another is read (ml.cohort.REFERENCE)."""
+    return (
+        pd.Series({var: REFERENCE[var][0] for var in FEATURES}),
+        pd.Series({var: REFERENCE[var][1] for var in FEATURES}),
+    )
 
 
 def _split_cohort(dataframe: pd.DataFrame, seed: int) -> Splits[TabularDataset]:
     frames = _split_frames(dataframe, seed)
-    mean, std = _training_stats(frames.train)
+    mean, std = standardization()
 
     def to_dataset(frame: pd.DataFrame) -> TabularDataset:
         # copy=True: pandas 3 may return a read-only view, which torch.from_numpy warns about.

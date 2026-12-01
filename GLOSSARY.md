@@ -33,7 +33,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | start of pregnancy | Not screened: pregnancy has its own haemoglobin rule. | Domus Medica 2012, S9 |
 | chronic kidney disease follow-up | Not screened: its anaemia has another cause. | WOREL 2026, p. 42 |
 | other | Not screened: any reason not listed. | Project decision |
-| screening model | A released final model as a hospital holds it, with this hospital's standardization and local validation; named by when it arrived. | Report, Use case |
+| screening model | A released final model as a hospital holds it, with the standardization and this hospital's local validation; named by when it arrived. | Report, Use case |
 | result names and units (*Hemoglobin*, g/dL; *Ferritin*, ng/mL) | NHANES's own names and units, unconverted. | NHANES 2021–2023 CBC_L and FERTIN_L codebooks |
 | Flower container (`flower-` prefix) | A compose service that is a Flower component, not a party's own app. | Flower docs, *Flower Architecture* |
 

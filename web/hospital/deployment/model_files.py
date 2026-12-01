@@ -1,5 +1,5 @@
 """Screening models as files in the hospital's folder: storing a fetched final
-model with this hospital's standardization and local validation, and what the
+model with the standardization and this hospital's local validation, and what the
 laboratory director sees of each. A file missing any part is treated as
 unreadable (features/hospital/deployment.feature)."""
 
@@ -171,7 +171,7 @@ class ScreeningModel:
     screening model."""
 
     state_dict: dict[str, torch.Tensor]
-    # This hospital's standardization, in FEATURES order.
+    # The fixed standardization (ml.cohort.REFERENCE), in FEATURES order.
     mean: torch.Tensor
     std: torch.Tensor
     run_id: str
@@ -282,8 +282,8 @@ def store_fetched(
     federated_auroc: float,
     stored_at: datetime,
 ) -> Path:
-    """Store a fetched screening model with this hospital's standardization and
-    its local validation on the training cohort. `federated_auroc` is the value
+    """Store a fetched screening model with the standardization and this
+    hospital's local validation on the training cohort. `federated_auroc` is the value
     the ServerApp aggregated; no other hospital's own metrics are stored. A model
     fetched again keeps its stored file; other weights under a stored run ID
     raise FileExistsError."""
@@ -301,7 +301,7 @@ def store_fetched(
         if not same:
             raise FileExistsError(f"{path} holds other weights.")
         return path
-    mean, std = standardization(cohort)
+    mean, std = standardization()
     write_contents(
         path,
         {

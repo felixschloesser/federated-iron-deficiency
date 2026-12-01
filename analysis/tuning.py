@@ -3,8 +3,7 @@
 81 configurations (learning rate, local epochs, rounds, weight decay), each
 scored by 3 repeats of stratified 5-fold cross-validation on every hospital's
 training and validation rows: 15 federated runs each, the repeat also seeding
-the model. The test split is never read. Each fold standardizes with its own
-training rows, as a hospital does. The runs train without the noise per record:
+the model. The test split is never read. The runs train without the noise per record:
 the question is the configuration's, and the noise would only blur it.
 
 Per configuration: the AUROC pooled over the hospitals' held-out folds, its
@@ -36,7 +35,7 @@ from analysis.simulation import CONFIG, averaged
 from ml.cohort import FEATURES
 from ml.dataset import cohorts
 from ml.final_model import Net
-from ml.validation import SEED, TabularDataset, _split_frames
+from ml.validation import SEED, TabularDataset, _split_frames, standardization
 
 REPEATS, FOLDS, GAP_LIMIT = 3, 5, 0.10
 NAMES = ("learning rate", "local epochs", "rounds", "weight decay")
@@ -76,8 +75,7 @@ def folds(repeat: int, fold: int) -> list[tuple[TabularDataset, TabularDataset]]
             fold
         ]
         training = rows.iloc[training_at]
-        mean = training[FEATURES].mean()
-        std = training[FEATURES].std().replace(0, 1.0)
+        mean, std = standardization()
 
         def dataset(
             part: pd.DataFrame, mean: pd.Series = mean, std: pd.Series = std

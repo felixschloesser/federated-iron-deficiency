@@ -111,8 +111,7 @@ def main() -> None:
         return lambda rows: model.predict_proba(standardized(rows))[:, 1]
 
     def federated_aurocs(seed: int, *, noisy: bool) -> list[float]:
-        """The federated model reads each hospital's rows with that hospital's
-        own standardization, so it is evaluated through the hospitals' loaders."""
+        """The federated model, evaluated through the hospitals' own loaders."""
         randomness = torch.Generator().manual_seed(seed) if noisy else None
         model = federated(all_cohorts, seed, randomness)
         splits = [load_data(cohort) for cohort in all_cohorts]
