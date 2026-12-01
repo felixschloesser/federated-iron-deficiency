@@ -130,10 +130,21 @@ message AcknowledgeLabReportsRequest {
 
 message AcknowledgeLabReportsResponse {}
 
+// The opt-out of training, practice → hospital: what the laboratory measured
+// on this sample stays out of every training cohort. It names one sample and
+// never the patient who asked: a patient's samples go one request each, so no
+// message says which samples are one patient's.
+message OptOutOfTrainingRequest {
+  string sample_id = 1;
+}
+
+message OptOutOfTrainingResponse {}
+
 service Laboratory {
   rpc SendLabOrder(SendLabOrderRequest) returns (SendLabOrderResponse);
   rpc FetchNewLabReports(FetchNewLabReportsRequest) returns (FetchNewLabReportsResponse);
   rpc AcknowledgeLabReports(AcknowledgeLabReportsRequest) returns (AcknowledgeLabReportsResponse);
+  rpc OptOutOfTraining(OptOutOfTrainingRequest) returns (OptOutOfTrainingResponse);
 }
 
 // The screening model, startup → hospital: a released final model as a

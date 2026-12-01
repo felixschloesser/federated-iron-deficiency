@@ -66,6 +66,8 @@ class FakeLaboratory(messages_pb2_grpc.LaboratoryServicer):
     # Samples whose lab order the laboratory rejects: (field, description) each,
     # as google.rpc.BadRequest field violations, the way a laboratory says why.
     rejects: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    # The sample IDs the practice opted out of training, in order.
+    opted_out: list[str] = field(default_factory=list)
 
     def release(
         self,
@@ -124,3 +126,12 @@ class FakeLaboratory(messages_pb2_grpc.LaboratoryServicer):
             for acknowledgement in request.acknowledgements
         )
         return messages_pb2.AcknowledgeLabReportsResponse()
+
+    def OptOutOfTraining(
+        self,
+        request: messages_pb2.OptOutOfTrainingRequest,
+        context: grpc.ServicerContext,
+    ) -> messages_pb2.OptOutOfTrainingResponse:
+        self.callers.append(named(context))
+        self.opted_out.append(request.sample_id)
+        return messages_pb2.OptOutOfTrainingResponse()

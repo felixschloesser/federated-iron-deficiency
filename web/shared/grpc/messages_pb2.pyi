@@ -393,6 +393,46 @@ class AcknowledgeLabReportsResponse(_message.Message):
 Global___AcknowledgeLabReportsResponse: _TypeAlias = AcknowledgeLabReportsResponse  # noqa: Y015
 
 @_typing.final
+class OptOutOfTrainingRequest(_message.Message):
+    """The opt-out of training, practice → hospital: what the laboratory measured
+    on this sample stays out of every training cohort. It names one sample and
+    never the patient who asked: a patient's samples go one request each, so no
+    message says which samples are one patient's.
+    """
+
+    DESCRIPTOR: _descriptor.Descriptor
+
+    SAMPLE_ID_FIELD_NUMBER: _builtins.int
+    sample_id: _builtins.str
+    def __init__(
+        self,
+        *,
+        sample_id: _builtins.str = ...,
+    ) -> None: ...
+    _HasFieldArgType: _TypeAlias = _Never  # noqa: Y015
+    def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["sample_id", b"sample_id"]  # noqa: Y015
+    def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
+    def WhichOneof(self, oneof_group: _Never) -> None: ...
+
+Global___OptOutOfTrainingRequest: _TypeAlias = OptOutOfTrainingRequest  # noqa: Y015
+
+@_typing.final
+class OptOutOfTrainingResponse(_message.Message):
+    DESCRIPTOR: _descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+    _HasFieldArgType: _TypeAlias = _Never  # noqa: Y015
+    def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
+    _ClearFieldArgType: _TypeAlias = _Never  # noqa: Y015
+    def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
+    def WhichOneof(self, oneof_group: _Never) -> None: ...
+
+Global___OptOutOfTrainingResponse: _TypeAlias = OptOutOfTrainingResponse  # noqa: Y015
+
+@_typing.final
 class ScreeningModel(_message.Message):
     """The screening model, startup → hospital: a released final model as a
     recipient hospital receives it. It carries its weights (a saved state dict),

@@ -75,6 +75,25 @@ def records_not_screened(count: int) -> None:
 
 @given(
     parsers.parse(
+        "the practice opted the samples of {count:d} eligible past patients out of"
+        " training"
+    )
+)
+def samples_opted_out(count: int) -> None:
+    from web.hospital.cohort.models import LabRecord
+    from web.hospital.lab.models import Sample
+
+    # The last ones made: those that are not iron deficient.
+    for record in LabRecord.objects.eligible().order_by("-pk")[:count]:
+        Sample.objects.opt_out(
+            practice=record.sample.practice,
+            sample_id=record.sample.sample_id,
+            now=NOW,
+        )
+
+
+@given(
+    parsers.parse(
         "lab records of {count:d} more eligible past patients, none of them iron"
         " deficient"
     )

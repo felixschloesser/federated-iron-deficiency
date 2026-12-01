@@ -38,7 +38,9 @@ from web.hospital.lab.models import Sample, TestRequest
                 "report_acknowledged_at",
             },
         ),
-        (Sample, {"id", "practice", "sample_id"}),
+        # opted_out_at is when the practice opted the sample out of training;
+        # it says nothing about the patient.
+        (Sample, {"id", "practice", "sample_id", "opted_out_at"}),
         (
             LabRecord,
             {

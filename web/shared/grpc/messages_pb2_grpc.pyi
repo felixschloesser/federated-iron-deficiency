@@ -46,6 +46,7 @@ class LaboratoryStub:
     SendLabOrder: _grpc.UnaryUnaryMultiCallable[_messages_pb2.SendLabOrderRequest, _messages_pb2.SendLabOrderResponse]
     FetchNewLabReports: _grpc.UnaryUnaryMultiCallable[_messages_pb2.FetchNewLabReportsRequest, _messages_pb2.FetchNewLabReportsResponse]
     AcknowledgeLabReports: _grpc.UnaryUnaryMultiCallable[_messages_pb2.AcknowledgeLabReportsRequest, _messages_pb2.AcknowledgeLabReportsResponse]
+    OptOutOfTraining: _grpc.UnaryUnaryMultiCallable[_messages_pb2.OptOutOfTrainingRequest, _messages_pb2.OptOutOfTrainingResponse]
 
 @_typing.type_check_only
 class LaboratoryAsyncStub(LaboratoryStub):
@@ -53,6 +54,7 @@ class LaboratoryAsyncStub(LaboratoryStub):
     SendLabOrder: _aio.UnaryUnaryMultiCallable[_messages_pb2.SendLabOrderRequest, _messages_pb2.SendLabOrderResponse]  # type: ignore[assignment]
     FetchNewLabReports: _aio.UnaryUnaryMultiCallable[_messages_pb2.FetchNewLabReportsRequest, _messages_pb2.FetchNewLabReportsResponse]  # type: ignore[assignment]
     AcknowledgeLabReports: _aio.UnaryUnaryMultiCallable[_messages_pb2.AcknowledgeLabReportsRequest, _messages_pb2.AcknowledgeLabReportsResponse]  # type: ignore[assignment]
+    OptOutOfTraining: _aio.UnaryUnaryMultiCallable[_messages_pb2.OptOutOfTrainingRequest, _messages_pb2.OptOutOfTrainingResponse]  # type: ignore[assignment]
 
 class LaboratoryServicer(metaclass=_abc_1.ABCMeta):
     @_abc_1.abstractmethod
@@ -75,6 +77,13 @@ class LaboratoryServicer(metaclass=_abc_1.ABCMeta):
         request: _messages_pb2.AcknowledgeLabReportsRequest,
         context: _ServicerContext,
     ) -> _typing.Union[_messages_pb2.AcknowledgeLabReportsResponse, _abc.Awaitable[_messages_pb2.AcknowledgeLabReportsResponse]]: ...
+
+    @_abc_1.abstractmethod
+    def OptOutOfTraining(
+        self,
+        request: _messages_pb2.OptOutOfTrainingRequest,
+        context: _ServicerContext,
+    ) -> _typing.Union[_messages_pb2.OptOutOfTrainingResponse, _abc.Awaitable[_messages_pb2.OptOutOfTrainingResponse]]: ...
 
 def add_LaboratoryServicer_to_server(servicer: LaboratoryServicer, server: _typing.Union[_grpc.Server, _aio.Server]) -> None: ...
 
