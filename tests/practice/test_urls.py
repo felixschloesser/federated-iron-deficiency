@@ -26,6 +26,11 @@ from django.urls import Resolver404, resolve, reverse
             {"patient": 3},
             "/practice/patients/3/check-for-reports/",
         ),
+        (
+            "practice:opt_out_of_training",
+            {"patient": 3},
+            "/practice/patients/3/opt-out-of-training/",
+        ),
         ("practice:orders", {}, "/practice/orders/"),
         ("practice:check_for_reports", {}, "/practice/orders/check-for-reports/"),
     ],

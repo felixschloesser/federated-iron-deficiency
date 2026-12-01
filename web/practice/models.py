@@ -86,11 +86,25 @@ class Patient(models.Model):
     name = models.CharField(max_length=100)
     registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
     age = models.PositiveSmallIntegerField()
+    # When the patient opted out of training; None while she has not. A
+    # standing choice, one-way for now.
+    opted_out_at = models.DateTimeField(null=True, blank=True)
 
     objects = PatientQuerySet.as_manager()
 
     def __str__(self) -> str:
         return self.name
+
+    @transaction.atomic
+    def opt_out_of_training(self, *, now: datetime) -> None:
+        """Record the patient's standing choice that her records train no
+        model. Every laboratory she has samples at hears it, one request per
+        sample, sent with the lab orders (web/practice/grpc_client.py), so no
+        message says which samples are one patient's. Opting out again keeps
+        the first time."""
+        if self.opted_out_at is None:
+            self.opted_out_at = now
+            self.save(update_fields=["opted_out_at"])
 
     @transaction.atomic
     def collect_sample(self, *, now: datetime, laboratory: Laboratory) -> "Sample":
@@ -135,6 +149,20 @@ class SampleId(models.Model):
         return self.value
 
 
+class SampleQuerySet(models.QuerySet["Sample"]):
+    def awaiting_opt_out(self) -> "SampleQuerySet":
+        """Samples whose opt-out their laboratory has not confirmed: the
+        patient opted out of training, and the laboratory confirmed a lab
+        order on the sample, so it knows the sample. A sample with no
+        confirmed lab order is not named: the laboratory cannot mark a sample
+        it does not know, and the opt-out follows the order."""
+        return self.filter(
+            patient__opted_out_at__isnull=False,
+            opt_out_sent_at__isnull=True,
+            orders__sent_at__isnull=False,
+        ).distinct()
+
+
 class Sample(models.Model):
     """Blood collected from a patient at the practice. Tests are ordered on it,
     and its sample ID goes on the label."""
@@ -150,6 +178,11 @@ class Sample(models.Model):
     laboratory = models.ForeignKey(
         Laboratory, on_delete=models.PROTECT, related_name="samples"
     )
+    # When the laboratory confirmed the sample's opt-out of training; None
+    # while it has not.
+    opt_out_sent_at = models.DateTimeField(null=True, blank=True)
+
+    objects = SampleQuerySet.as_manager()
 
     def __str__(self) -> str:
         return self.sample_id.value

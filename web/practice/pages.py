@@ -20,6 +20,11 @@ urlpatterns = [
         name="order",
     ),
     path(
+        "patients/<int:patient>/opt-out-of-training/",
+        views.OptOutOfTrainingView.as_view(),
+        name="opt_out_of_training",
+    ),
+    path(
         "patients/<int:patient>/check-for-reports/",
         views.CheckForReportsView.as_view(),
         name="patient_check_for_reports",

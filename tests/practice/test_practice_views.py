@@ -124,9 +124,11 @@ def test_patient_page_offers_collecting_a_sample(
     check = reverse(
         "practice:patient_check_for_reports", kwargs={"patient": patient.pk}
     )
+    opt_out = reverse("practice:opt_out_of_training", kwargs={"patient": patient.pk})
     assert response.context["post_actions"] == [
         {"url": collect_url(patient), "label": "Collect sample"},
         {"url": check, "label": "Check for reports"},
+        {"url": opt_out, "label": "Opt out of training"},
     ]
     assert response.context["actions"] == []
 
@@ -137,6 +139,15 @@ def test_patient_page_says_sex_and_age_under_the_name(
     response = logged_in(client, general_practitioner).get(patient_url(patient))
     assert response.context["subtitle"] == "Female, aged 32"
     assertContains(response, "<p>Female, aged 32</p>")
+
+
+def test_patient_page_shows_the_standing_opt_out(
+    client: Client, general_practitioner: User, patient: Patient
+) -> None:
+    patient.opt_out_of_training(now=timezone.now())
+    response = logged_in(client, general_practitioner).get(patient_url(patient))
+    assertContains(response, "Opted out of training since")
+    assertNotContains(response, "<button>Opt out of training</button>")
 
 
 def test_collecting_a_sample_sends_nothing_and_offers_its_tests(
@@ -634,9 +645,10 @@ def test_with_several_laboratories_collecting_starts_with_the_choice(
     assert page.context["actions"] == [
         {"url": collect_url(patient), "label": "Collect sample"}
     ]
-    # Check for reports is the one button, as on any page with a laboratory.
+    # The buttons every patient page has, whatever the laboratories.
     assert [action["label"] for action in page.context["post_actions"]] == [
-        "Check for reports"
+        "Check for reports",
+        "Opt out of training",
     ]
     choice = client.get(collect_url(patient))
     assert [
@@ -690,6 +702,7 @@ def test_with_one_laboratory_collecting_is_one_click(
     assert [action["label"] for action in page.context["post_actions"]] == [
         "Collect sample",
         "Check for reports",
+        "Opt out of training",
     ]
     client.post(collect_url(patient))
     assert patient.samples.get().laboratory == only
