@@ -24,7 +24,7 @@ from demo.seeding.names import patient_name
 from ml.cohort import CBC_VARS
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 
 Rows = list[dict[Hashable, Any]]
 
@@ -103,26 +103,34 @@ def seed_startup() -> list[str]:
     return [DATA_SCIENTIST]
 
 
-def indication(pregnant: bool, number: int) -> ClinicalIndication:
-    """A past CBC's clinical indication: start of pregnancy for a woman NHANES
-    found pregnant, otherwise each screened indication in turn."""
-    if pregnant:
-        return ClinicalIndication.START_OF_PREGNANCY
-    from web.hospital.lab.models import SCREENED_INDICATIONS
-
-    return SCREENED_INDICATIONS[number % len(SCREENED_INDICATIONS)]
-
-
 def seed_lab_records(csv_path: Path, provide: bool) -> str:
     """Seed the hospital's lab records from nhanes-download's CSV if it has none
     yet. With `provide`, the laboratory director then provides the training
     cohort, as on the Training cohort page."""
     from web.hospital.cohort.models import LabRecord, TrainingCohort
+    from web.hospital.lab.models import Practice, Sample
 
     with transaction.atomic():
         if not LabRecord.objects.exists():
+            practices = list(Practice.objects.order_by("name"))
+            if not practices:
+                raise SystemExit(
+                    "Seeding lab records needs a practice the hospital works with"
+                    " (add_practice first): each past sample was sent by one."
+                )
+            rows = read_rows(csv_path)
+            # Each past record is of a sample of its own, the hospital's
+            # practices taking turns as its sender.
+            samples = Sample.objects.bulk_create(
+                Sample(
+                    practice=practices[number % len(practices)],
+                    sample_id=f"past-{number + 1}",
+                )
+                for number in range(len(rows))
+            )
             LabRecord.objects.bulk_create(
                 LabRecord(
+                    sample=sample,
                     registered_sex=RegisteredSex.of_nhanes(str(row["sex"])),
                     age=int(float(row["age"])),
                     cbc={
@@ -132,11 +140,11 @@ def seed_lab_records(csv_path: Path, provide: bool) -> str:
                     },
                     ferritin=measured(row["LBXFER"]),
                     crp=measured(row["CRP"]),
-                    clinical_indication=indication(
-                        str(row["pregnant"]) == "True", number
-                    ),
+                    # A CBC at the start of pregnancy is not screened: the one
+                    # indication NHANES lets us tell apart.
+                    screened=str(row["pregnant"]) != "True",
                 )
-                for number, row in enumerate(read_rows(csv_path))
+                for sample, row in zip(samples, rows, strict=True)
             )
     summary = f"{LabRecord.objects.count()} lab records"
     if not provide:

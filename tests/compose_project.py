@@ -56,9 +56,10 @@ SET_UP: dict[str, set[str]] = {}
 # knowing the practice under test, and that practice, knowing only AZ Diest.
 HOSPITAL_SETUP = (
     "python manage.py migrate -v0"
+    # Before seeding: each past lab record is of a sample a practice sent.
+    " && python manage.py add_practice 'Huisartsenpraktijk De Ceder'"
     " && python -m demo.seed hospital --rows /nhanes/participants.csv"
     " --lab-records /nhanes/lab-records.csv"
-    " && python manage.py add_practice 'Huisartsenpraktijk De Ceder'"
 )
 PRACTICE_SETUP = (
     "python manage.py migrate -v0"

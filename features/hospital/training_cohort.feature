@@ -20,8 +20,8 @@ Feature: Providing the training cohort
     Then no training cohort is provided
     And providing would hold 520 past patients, 20 of them iron deficient
 
-  Scenario: A CBC ordered at the start of pregnancy stays out of the training cohort
-    Given lab records of 5 eligible past patients whose CBC was ordered at the start of pregnancy
+  Scenario: A CBC not ordered for a screened indication stays out of the training cohort
+    Given lab records of 5 eligible past patients whose CBC was not ordered for a screened indication
     Then providing would hold 520 past patients, 20 of them iron deficient
 
   Scenario: With inflammation, ferritin below 70 counts as iron deficient

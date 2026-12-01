@@ -83,6 +83,9 @@ def seed(party: str, env: dict[str, str], extracts: Path) -> None:
     hospital, practice = extracts / "hospital", extracts / "practice"
     match party:
         case "hospital":
+            # As its setup job does: each past lab record is of a sample a
+            # practice sent.
+            run_manage(party, env, "add_practice", "Practice")
             arguments = ["--rows", str(hospital / "participants.csv")]
             arguments += ["--lab-records", str(hospital / "lab-records.csv")]
         case "practice":
