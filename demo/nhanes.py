@@ -13,7 +13,10 @@ rebuild when the demo's parties change.
 A hospital's folder holds its past lab records (its share of its cycle) and the
 participants its analyser stand-in measures; that pool is the same at every
 hospital. A practice's folder holds its stock of sample IDs, drawn from the
-pool, and its patients (demo/seeding/participants.py).
+pool, its patients (demo/seeding/participants.py), and the past samples some of
+them sent the paired hospital. The pairs come in the practices' name order:
+every hospital registers all of them and attributes its past samples to them in
+turn, so a practice's share is every len(pairs)-th.
 
 Extracts already written are kept: a later run that finds them, written by the
 same code for the same pairs, touches neither the network nor the files.
@@ -29,7 +32,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from demo.seeding.participants import patients, pool, stock
+from demo.seeding.participants import past_samples, patients, pool, stock
 from ml import dataset
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +75,7 @@ def expected(pairs: list[Pair]) -> list[Path]:
             Path(pair.hospital, "participants.csv"),
             Path(pair.practice, "sample-ids.csv"),
             Path(pair.practice, "patients.csv"),
+            Path(pair.practice, "past-samples.csv"),
         ]
     return files
 
@@ -90,14 +94,17 @@ def extracts(
     participants = pool(nhanes)
     files: dict[Path, pd.DataFrame] = {}
     for partition, pair in enumerate(pairs):
-        files[Path(pair.hospital, "lab-records.csv")] = lab_records(pair.cycle)
+        records = lab_records(pair.cycle)
+        files[Path(pair.hospital, "lab-records.csv")] = records
         files[Path(pair.hospital, "participants.csv")] = participants
         # The practice holds no blood values.
         files[Path(pair.practice, "sample-ids.csv")] = stock(
             nhanes, seed=partition, patients=pair.patients
         )
-        files[Path(pair.practice, "patients.csv")] = patients(
-            nhanes, seed=partition, count=pair.patients
+        chosen = patients(nhanes, seed=partition, count=pair.patients)
+        files[Path(pair.practice, "patients.csv")] = chosen
+        files[Path(pair.practice, "past-samples.csv")] = past_samples(
+            records, chosen, partition, len(pairs)
         )
     return files
 

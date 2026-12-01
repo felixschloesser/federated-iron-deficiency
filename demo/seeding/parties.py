@@ -5,8 +5,12 @@ chosen NHANES participants. Runs inside that party's Django project
 import csv
 import math
 from collections.abc import Hashable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from web.practice.models import Patient
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -73,25 +77,84 @@ def seed_hospital(rows: Rows) -> list[str]:
 
 
 @transaction.atomic
-def seed_practice(sample_ids: Rows, patients: Rows) -> list[str]:
+def seed_practice(
+    sample_ids: Rows, patients: Rows, past_samples: Rows | None = None
+) -> list[str]:
     """Create the practice's general practitioner account and its stock of sample
     IDs, in the order drawn, and, the first time only, its patients, each named
-    from their NHANES number."""
+    from their NHANES number. `past_samples` (nhanes-download's past-samples.csv)
+    names patients with a sample they sent their primary laboratory in the past,
+    so the demo can show an opt-out of training reaching a training cohort."""
     from web.practice.models import Patient, SampleId
 
     user(GENERAL_PRACTITIONER, Role.GENERAL_PRACTITIONER)
     for row in sample_ids:
         SampleId.objects.get_or_create(value=str(int(row["sample_id"])))
     if not Patient.objects.exists():
+        by_seqn = {}
         for row in patients:
             sex = RegisteredSex.of_nhanes(str(row["sex"]))
-            Patient.objects.create(
+            by_seqn[int(row["seqn"])] = Patient.objects.create(
                 name=patient_name(int(row["seqn"]), sex),
                 registered_sex=sex,
                 age=int(float(row["age"])),
             )
+        seed_past_samples(past_samples or [], by_seqn)
     user("no-role", None)
     return [GENERAL_PRACTITIONER]
+
+
+# A past sample was collected long before the demo runs, at the same time on
+# every seed, so every seed tells the same story.
+COLLECTED = datetime(2026, 1, 5, 9, 0, tzinfo=UTC)
+
+
+def seed_past_samples(rows: Rows, by_seqn: dict[int, "Patient"]) -> None:
+    """Give the named patients their past sample at the primary laboratory, its
+    CBC ordered and reported back then. The laboratory confirmed the order, so
+    the sample's opt-out of training can follow it
+    (web/practice/models.py's Sample.objects.awaiting_opt_out); the report
+    holds no values, which stay at the hospital."""
+    if not rows:
+        return
+    from web.practice.models import Laboratory, LabReport, Order, Sample, SampleId
+    from web.shared.vocabulary import ClinicalIndication, Test
+
+    laboratory = Laboratory.objects.primary()
+    if laboratory is None:
+        raise SystemExit(
+            "Seeding past samples needs a primary laboratory (add_laboratory"
+            " --primary first): each past sample was sent to it."
+        )
+    for row in rows:
+        patient = by_seqn.get(int(row["seqn"]))
+        if patient is None:
+            raise SystemExit(
+                "The past samples name a patient the patients do not:"
+                " write the extracts again (demo/nhanes.py)."
+            )
+        sample = Sample.objects.create(
+            patient=patient,
+            sample_id=SampleId.objects.create(value=str(row["sample_id"])),
+            collected_at=COLLECTED,
+            laboratory=laboratory,
+        )
+        order = Order.objects.create(
+            sample=sample,
+            test=Test.CBC,
+            indication=ClinicalIndication.SUSPECTED_ANAEMIA,
+            registered_sex=patient.registered_sex,
+            age=patient.age,
+            ordered_at=COLLECTED,
+            sent_at=COLLECTED,
+        )
+        LabReport.objects.create(
+            order=order,
+            results={},
+            ferritin_suggested=False,
+            released_at=COLLECTED,
+            fetched_at=COLLECTED,
+        )
 
 
 @transaction.atomic

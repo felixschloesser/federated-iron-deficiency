@@ -8,7 +8,7 @@ import pytest
 
 import ml.dataset
 from demo import nhanes
-from demo.seeding.participants import SAMPLE_IDS_PER_PATIENT
+from demo.seeding.participants import PAST_SAMPLES, SAMPLE_IDS_PER_PATIENT
 from ml.cohort import CBC_VARS
 
 PEOPLE = [
@@ -64,6 +64,7 @@ def test_each_party_gets_only_its_own_extracts() -> None:
         assert {path.name for path in files if path.parent.name == practice} == {
             "sample-ids.csv",
             "patients.csv",
+            "past-samples.csv",
         }
         assert files[Path(hospital, "lab-records.csv")]["cycle"].tolist() == [cycle]
         stock = files[Path(practice, "sample-ids.csv")]
@@ -76,12 +77,42 @@ def test_each_party_gets_only_its_own_extracts() -> None:
             "age",
         ]
         assert len(files[Path(practice, "patients.csv")]) == pair.patients
+        past = files[Path(practice, "past-samples.csv")]
+        assert list(past.columns) == ["seqn", "sample_id"]
+        assert set(past["seqn"]) <= set(files[Path(practice, "patients.csv")]["seqn"])
         stocks[practice] = stock
     # Each hospital's analyser holds a tube for every practice's sample IDs.
     every = set().union(*(set(rows["sample_id"]) for rows in stocks.values()))
     for pair in PAIRS:
         held = files[Path(pair.hospital, "participants.csv")]
         assert every <= set(held["sample_id"])
+
+
+def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> None:
+    """Every hospital attributes its past samples to the practices in turn
+    (demo/seeding/parties.py's seed_lab_records), so a practice's share, which
+    its past-samples.csv holds, is every len(pairs)-th."""
+    records = pd.DataFrame({"cycle": ["2005-2006"] * 7})
+    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023())
+    shares = {
+        pair.practice: files[Path(pair.practice, "past-samples.csv")]["sample_id"]
+        for pair in PAIRS
+    }
+    assert shares["huisartsenpraktijk-de-akker"].tolist() == [
+        "past-1",
+        "past-4",
+        "past-7",
+    ]
+    assert shares["huisartsenpraktijk-de-berk"].tolist() == ["past-2", "past-5"]
+    assert shares["huisartsenpraktijk-de-ceder"].tolist() == ["past-3", "past-6"]
+
+
+def test_only_some_patients_hold_a_past_sample() -> None:
+    records = pd.DataFrame({"cycle": ["2005-2006"] * 30})
+    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023())
+    for pair in PAIRS:
+        past = files[Path(pair.practice, "past-samples.csv")]
+        assert len(past) == PAST_SAMPLES
 
 
 def test_extracts_made_by_the_same_code_are_kept(
