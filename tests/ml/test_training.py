@@ -1,12 +1,25 @@
-"""A training split too small to draw batches from is refused (ml/training.py)."""
+"""What keeps a hospital's training private, each guarded by what would undo it
+(ml/training.py, ml/validation.py)."""
+
+import os
+from collections.abc import Iterator
+from typing import Any
 
 import pandas as pd
 import pytest
 import torch
+from opacus import PrivacyEngine
 
+from ml import training
 from ml.cohort import FEATURES
 from ml.final_model import Net
-from ml.training import train
+from ml.training import (
+    MAX_GRADIENT_NORM,
+    NOISE_MULTIPLIER,
+    dataset_size,
+    hospital_randomness,
+    train,
+)
 from ml.validation import load_data
 
 
@@ -37,3 +50,86 @@ def test_a_split_smaller_than_one_batch_is_refused() -> None:
     trainloader = load_data(cohort(100), 128).train
     with pytest.raises(ValueError, match="fewer than one batch of 128"):
         train(Net(), trainloader, torch.Generator())
+
+
+def test_training_adds_noise() -> None:
+    """A network whose weights are all zero learns nothing in its first layer:
+    no record's gradient reaches it. Pass: the first layer has moved all the
+    same after training, which only the noise can have done."""
+    net = Net()
+    for weights in net.parameters():
+        torch.nn.init.zeros_(weights)
+    train(net, load_data(cohort(200), 32).train, torch.Generator().manual_seed(1))
+    first_layer = next(net.parameters())
+    assert first_layer.abs().sum() > 0
+
+
+def test_training_hands_opacus_the_noise_the_clipping_and_the_hospitals_randomness(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pass: Opacus is given the noise and the clipping norm of ml/training.py,
+    is left to draw the batches at random, and draws both them and the noise
+    from the generator the hospital passed in. This checks what is asked of
+    Opacus, not what Opacus then does."""
+    handed: dict[str, Any] = {}
+    make_private = PrivacyEngine.make_private
+
+    def watched(engine: Any, **asked: Any) -> Any:
+        handed.update(asked)
+        return make_private(engine, **asked)
+
+    monkeypatch.setattr(PrivacyEngine, "make_private", watched)
+    randomness = torch.Generator().manual_seed(1)
+    train(Net(), load_data(cohort(200), 32).train, randomness)
+    assert handed["noise_multiplier"] == NOISE_MULTIPLIER > 0
+    assert handed["max_grad_norm"] == MAX_GRADIENT_NORM
+    assert handed.get("poisson_sampling", True) is True
+    assert handed["noise_generator"] is randomness
+    assert handed["data_loader"].generator is randomness
+
+
+def test_no_record_changes_how_another_is_read() -> None:
+    """The standardization is fixed, not computed from the cohort. Pass: with
+    one past patient's values changed, every other past patient's standardized
+    values are what they were."""
+    before = cohort(200)
+    after = before.copy()
+    after.loc[0, FEATURES] = 1e6
+    read = [
+        torch.cat(
+            [
+                torch.stack([split.dataset[at][0] for at in range(dataset_size(split))])
+                for split in load_data(rows, 32)
+            ]
+        )
+        for rows in (before, after)
+    ]
+    assert (read[0] != read[1]).any(dim=1).sum() == 1
+
+
+def test_a_hospitals_randomness_comes_whole_from_the_operating_system(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PyTorch keeps 32 bits of a seed, few enough to try them all. Pass: the
+    generator's state is filled from the operating system, every one of its 624
+    words, so that changing the last word alone changes what it draws."""
+
+    def filled_with(words: list[int]) -> torch.Tensor:
+        served: Iterator[int] = iter(words)
+        monkeypatch.setattr(
+            os, "urandom", lambda count: next(served).to_bytes(count, "little")
+        )
+        # More draws than the state has words, so that each word has its say.
+        return torch.randn(2 * training.WORDS, generator=hospital_randomness())
+
+    same = [7] * training.WORDS
+    other_last = [7] * (training.WORDS - 1) + [8]
+    assert torch.equal(filled_with(same), filled_with(same))
+    assert not torch.equal(filled_with(same), filled_with(other_last))
+
+
+def test_two_hospitals_do_not_draw_the_same_noise() -> None:
+    first, second = hospital_randomness(), hospital_randomness()
+    assert not torch.equal(
+        torch.randn(8, generator=first), torch.randn(8, generator=second)
+    )

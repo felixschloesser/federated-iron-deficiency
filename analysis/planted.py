@@ -84,14 +84,12 @@ from ml import validation
 from ml.cohort import FEATURES
 from ml.dataset import cohorts as cycle_cohorts
 from ml.final_model import Net
-from ml.training import MAX_GRADIENT_NORM
+from ml.training import DELTA, MAX_GRADIENT_NORM
 from ml.validation import load_data, standardization
 
 STATISTICS = ("loss drop", "loss", "gradient", "learned")
 # How many times as far from the cohort's mean the far-out canaries lie.
 FAR = 10
-# The delta of every epsilon in this folder.
-DELTA = 1e-5
 RUNS = 1000
 CONFIDENCE = 0.95
 

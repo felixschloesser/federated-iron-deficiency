@@ -2,6 +2,7 @@
 one file per training run, which recipient hospitals can fetch once it is
 released."""
 
+import math
 import os
 import warnings
 from collections.abc import Mapping, Sized
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import torch
 from opacus import PrivacyEngine
+from opacus.accountants import RDPAccountant
 from torch import nn
 
 from ml.final_model import FinalModel, model_file_path, write_final_model
@@ -24,6 +26,72 @@ from ml.validation import Loader
 # hospital (analysis/noise.py).
 MAX_GRADIENT_NORM = 1.0
 NOISE_MULTIPLIER = 1.0
+# What a run may spend of a cohort's privacy budget stays below this epsilon, at
+# DELTA. An epsilon lets an attacker's odds that a record is in the cohort grow
+# e^epsilon-fold at most; at ln 1000 a test that wrongly flags 1 record in 1,000
+# may catch every member, so beyond it the guarantee no longer limits the
+# attacker Carlini et al. (2022) measure by. The 1 in 1,000 is a choice.
+BUDGET_BELOW = math.log(1000)
+DELTA = 1e-5
+# PyTorch's generator: its state as bytes, where the 624 words of the Mersenne
+# Twister lie in it, and how many bytes each takes (the word itself is 4).
+STATE_BYTES = 5056
+FIRST_WORD = 24
+WORDS = 624
+WORD_BYTES = 8
+
+
+class OverBudget(RuntimeError):
+    """Raised when training would spend more of a cohort's privacy budget than
+    a run may."""
+
+
+def budget(noise: float, batches: int, steps: int) -> float:
+    """The epsilon that `steps` noisy steps spend on a training split of
+    `batches` batches: Opacus draws each record into a batch with probability
+    one over the number of batches."""
+    accountant = RDPAccountant()
+    for _ in range(steps):
+        accountant.step(noise_multiplier=noise, sample_rate=1 / batches)
+    return accountant.get_epsilon(DELTA)
+
+
+def within_budget(*, batches: int, epochs: int, rounds: int, trained: int) -> None:
+    """Refuse a round of a run that would spend too much on this cohort. The
+    startup writes the run configuration, and more rounds, more local epochs or
+    larger batches all spend more: so the hospital's side counts what the run
+    as stated would spend, and trains no round beyond those it states.
+    `trained` is how many rounds of the run this hospital has trained."""
+    if batches == 0:
+        return  # train() refuses a split smaller than one batch, and says why.
+    spends = budget(NOISE_MULTIPLIER, batches, rounds * epochs * batches)
+    if spends >= BUDGET_BELOW:
+        raise OverBudget(
+            f"A run of {rounds} rounds of {epochs} local epochs in {batches}"
+            f" batches would spend an epsilon of {spends:.1f} on this training"
+            f" cohort; a run may spend less than {BUDGET_BELOW:.1f}."
+        )
+    if trained >= rounds:
+        raise OverBudget(
+            f"The run stated {rounds} rounds, and this hospital has trained {trained}."
+        )
+
+
+def hospital_randomness() -> torch.Generator:
+    """A generator for a hospital's batches and noise, its whole state drawn
+    from the operating system. Seeding it would not do: PyTorch keeps 32 bits
+    of a seed, few enough to try them all, and whoever finds the seed can take
+    the noise off again. It is still no cryptographic generator: enough of its
+    raw output gives its state away."""
+    generator = torch.Generator()
+    state = bytearray(generator.get_state().numpy().tobytes())
+    if len(state) != STATE_BYTES:
+        raise RuntimeError("PyTorch's generator no longer keeps its state this way.")
+    for word in range(WORDS):
+        at = FIRST_WORD + word * WORD_BYTES
+        state[at : at + 4] = os.urandom(4)
+    generator.set_state(torch.frombuffer(state, dtype=torch.uint8).clone())
+    return generator
 
 
 def train(

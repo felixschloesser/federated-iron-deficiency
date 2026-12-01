@@ -20,15 +20,13 @@ The 1 in 1,000 is a choice: 1 in 100 would ask for a budget below 4.6.
 Epsilon is per run and adds up over runs. "none" trains as before the fix; 0.0
 clips each record's gradient and adds no noise. About ten minutes."""
 
-import functools
 import math
 
 import numpy as np
 import torch
-from opacus.accountants import RDPAccountant
 from sklearn.metrics import roc_auc_score
 
-from analysis.planted import DELTA, detected
+from analysis.planted import detected
 from analysis.simulation import CONFIG, rounds, training
 from ml import training as product
 from ml.cohort import MIN_PAST_PATIENTS
@@ -39,9 +37,6 @@ LEVELS = (None, 0.0, 0.5, 1.0, 2.0, 4.0)
 # 200 runs a side: at 20 the levels cannot be told apart.
 PLANTED_SEEDS = range(200)
 SEEDS = range(5)
-# Beyond this budget the guarantee no longer limits an attacker who wrongly
-# flags 1 woman in 1,000.
-BUDGET_BELOW = math.log(1000)
 
 
 def batches_of(cohort_size: int) -> int:
@@ -52,26 +47,19 @@ def batches_of(cohort_size: int) -> int:
     return int((kept - math.ceil(0.2 * kept)) // CONFIG["batch-size"])
 
 
-@functools.cache
-def budget_of(noise: float, batches: int) -> float:
-    accountant = RDPAccountant()
-    for _ in range(CONFIG["num-server-rounds"] * CONFIG["local-epochs"] * batches):
-        accountant.step(noise_multiplier=noise, sample_rate=1 / batches)
-    return accountant.get_epsilon(DELTA)
-
-
 def budget(noise: float, cohort_size: int) -> float:
     """The epsilon one default run spends on a cohort of that many past
-    patients. Opacus draws each record into a batch with probability one over
-    the number of batches, once per batch, epoch and round."""
-    return budget_of(noise, batches_of(cohort_size))
+    patients (ml.training.budget)."""
+    batches = batches_of(cohort_size)
+    steps = CONFIG["num-server-rounds"] * CONFIG["local-epochs"] * batches
+    return product.budget(noise, batches, steps)
 
 
 def smallest_cohort(noise: float) -> int:
     """The fewest past patients whose budget for one run stays below
     BUDGET_BELOW."""
     size = int(CONFIG["batch-size"])
-    while batches_of(size) < 1 or budget(noise, size) >= BUDGET_BELOW:
+    while batches_of(size) < 1 or budget(noise, size) >= product.BUDGET_BELOW:
         size += 1
     return size
 
@@ -123,7 +111,7 @@ def main() -> None:
     for size in (310, 400, 500, 712, 1000, 1267, 2000, 5000):
         print(f"  {size:>5}: {budget(configured, size):.1f}")
     print(
-        f"smallest cohort with a budget below ln 1000 = {BUDGET_BELOW:.1f}:"
+        f"smallest cohort with a budget below ln 1000 = {product.BUDGET_BELOW:.1f}:"
         f" {smallest_cohort(configured)} (ml.cohort.MIN_PAST_PATIENTS is"
         f" {MIN_PAST_PATIENTS})"
     )
