@@ -29,9 +29,14 @@ app = ClientApp()
 simulated: list[pd.DataFrame] | None = None  # Cached across calls in a simulation
 # The key under which a run's state records which training cohort it read.
 TRAINING_COHORT = "training-cohort"
+# The key under which a run's state counts the rounds this hospital trained.
+ROUNDS_TRAINED = "rounds-trained"
 # The error code of a reply from a hospital without a training cohort; above
 # Flower's own ErrorCode values, so it names no failure of Flower's.
 NO_TRAINING_COHORT = 100
+# The error code of a reply from a hospital that a run would cost too much of
+# its training cohort's privacy budget.
+OVER_BUDGET = 101
 
 
 def load_cohort(context: Context) -> pd.DataFrame:
@@ -90,8 +95,7 @@ def train(msg: Message, context: Context) -> Message:
     # Seed dropout from the run. The batches and the noise are not the run's to
     # seed: their generator takes its seed from this hospital's operating system.
     torch.manual_seed(int(context.run_config["model-seed"]))
-    randomness = torch.Generator()
-    randomness.seed()
+    randomness = training.hospital_randomness()
     model = Net()
     model.load_state_dict(msg.content.array_records["arrays"].to_torch_state_dict())
     batch_size = int(context.run_config["batch-size"])
@@ -100,11 +104,25 @@ def train(msg: Message, context: Context) -> Message:
     except TrainingCohortUnavailable as error:
         return no_training_cohort(msg, error)
     trainloader = validation.load_data(cohort, batch_size).train
+    epochs = int(context.run_config["local-epochs"])
+    counted = context.state.config_records.get(ROUNDS_TRAINED)
+    trained = 0 if counted is None else int(str(counted["rounds"]))
+    try:
+        training.within_budget(
+            batches=len(trainloader),
+            epochs=epochs,
+            rounds=int(context.run_config["num-server-rounds"]),
+            trained=trained,
+        )
+    except training.OverBudget as error:
+        log(INFO, "No part in this round: %s", error)
+        return Message(error=Error(OVER_BUDGET, str(error)), reply_to=msg)
+    context.state[ROUNDS_TRAINED] = ConfigRecord({"rounds": trained + 1})
     training.train(
         model,
         trainloader,
         randomness,
-        epochs=int(context.run_config["local-epochs"]),
+        epochs=epochs,
         lr=config_float(msg, "lr"),
         weight_decay=float(context.run_config["weight-decay"]),
     )

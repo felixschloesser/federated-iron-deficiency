@@ -14,7 +14,7 @@ side, guessing gives 0.5 with a standard error of about 0.03.
 What it shows: this attack finds her little better than a guess, where it found
 her every time. It is a guard against that getting worse, not a proof of
 safety. It cannot tell the noise from clipping alone
-(tests/quality/privacy/test_budget.py guards the noise), and other attacks may
+(tests/ml/test_training.py guards the noise), and other attacks may
 do better: analysis/planted.py tries eight records and four statistics over
 1,000 runs a side. A model built by the startup to single a record out is not
 tried."""
