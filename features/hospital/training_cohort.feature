@@ -2,7 +2,7 @@ Feature: Providing the training cohort
   The startup's code at this hospital (its ClientApp) trains on the training
   cohort, and only once the laboratory director has provided it. Providing
   extracts it from the laboratory's lab records: eligible past patients with a
-  complete CBC ordered for a screened indication, a ferritin and a CRP result,
+  complete CBC the practice screened, a ferritin and a CRP result,
   as the 13 CBC values, age and whether iron deficient (WHO: ferritin below 15
   ng/mL, or below 70 ng/mL with inflammation, CRP above 5 mg/L); nothing else. Before deciding, the director
   sees how many past patients it holds, never their records. The director may
@@ -20,8 +20,8 @@ Feature: Providing the training cohort
     Then no training cohort is provided
     And providing would hold 520 past patients, 20 of them iron deficient
 
-  Scenario: A CBC not ordered for a screened indication stays out of the training cohort
-    Given lab records of 5 eligible past patients whose CBC was not ordered for a screened indication
+  Scenario: A CBC the practice did not screen stays out of the training cohort
+    Given lab records of 5 eligible past patients whose CBC the practice did not screen
     Then providing would hold 520 past patients, 20 of them iron deficient
 
   Scenario: A sample its practice opted out of training stays out of the training cohort

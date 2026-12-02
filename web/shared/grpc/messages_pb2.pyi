@@ -53,31 +53,6 @@ TEST_CBC: Test.ValueType  # 1
 TEST_FERRITIN: Test.ValueType  # 2
 Global___Test: _TypeAlias = Test  # noqa: Y015
 
-class _ClinicalIndication:
-    ValueType = _typing.NewType("ValueType", _builtins.int)
-    V: _TypeAlias = ValueType  # noqa: Y015
-
-class _ClinicalIndicationEnumTypeWrapper(_enum_type_wrapper._EnumTypeWrapper[_ClinicalIndication.ValueType], _builtins.type):
-    DESCRIPTOR: _descriptor.EnumDescriptor
-    CLINICAL_INDICATION_UNSPECIFIED: _ClinicalIndication.ValueType  # 0
-    CLINICAL_INDICATION_SUSPECTED_ANAEMIA: _ClinicalIndication.ValueType  # 1
-    CLINICAL_INDICATION_SUSPECTED_IBS: _ClinicalIndication.ValueType  # 2
-    CLINICAL_INDICATION_UNEXPLAINED_FATIGUE: _ClinicalIndication.ValueType  # 3
-    CLINICAL_INDICATION_START_OF_PREGNANCY: _ClinicalIndication.ValueType  # 4
-    CLINICAL_INDICATION_CKD_FOLLOW_UP: _ClinicalIndication.ValueType  # 5
-    CLINICAL_INDICATION_OTHER: _ClinicalIndication.ValueType  # 6
-
-class ClinicalIndication(_ClinicalIndication, metaclass=_ClinicalIndicationEnumTypeWrapper): ...
-
-CLINICAL_INDICATION_UNSPECIFIED: ClinicalIndication.ValueType  # 0
-CLINICAL_INDICATION_SUSPECTED_ANAEMIA: ClinicalIndication.ValueType  # 1
-CLINICAL_INDICATION_SUSPECTED_IBS: ClinicalIndication.ValueType  # 2
-CLINICAL_INDICATION_UNEXPLAINED_FATIGUE: ClinicalIndication.ValueType  # 3
-CLINICAL_INDICATION_START_OF_PREGNANCY: ClinicalIndication.ValueType  # 4
-CLINICAL_INDICATION_CKD_FOLLOW_UP: ClinicalIndication.ValueType  # 5
-CLINICAL_INDICATION_OTHER: ClinicalIndication.ValueType  # 6
-Global___ClinicalIndication: _TypeAlias = ClinicalIndication  # noqa: Y015
-
 class _RegisteredSex:
     ValueType = _typing.NewType("ValueType", _builtins.int)
     V: _TypeAlias = ValueType  # noqa: Y015
@@ -139,47 +114,46 @@ Global___ResultName: _TypeAlias = ResultName  # noqa: Y015
 @_typing.final
 class LabOrder(_message.Message):
     """The lab order, practice → hospital. It carries no patient name and no
-    blood values: the sample's values are measured at the hospital. From the
-    clinical indication, the laboratory decides whether to screen a CBC.
-    TODO(issue B, DD6 and DD2): carry a yes/no `screened` in place of the
-    clinical indication, and in place of the collection time how old the sample
-    is, which the laboratory needs to judge its values;
-    tests/quality/privacy/test_messages.py.
+    blood values: the sample's values are measured at the hospital. The
+    practice decides by the shared rule (web/shared/vocabulary.py) whether the
+    CBC is screened and sends only that yes/no, never the clinical indication;
+    and how old the sample is, not when it was collected.
     """
 
     DESCRIPTOR: _descriptor.Descriptor
 
     SAMPLE_ID_FIELD_NUMBER: _builtins.int
     TEST_FIELD_NUMBER: _builtins.int
-    CLINICAL_INDICATION_FIELD_NUMBER: _builtins.int
+    SCREENED_FIELD_NUMBER: _builtins.int
     REGISTERED_SEX_FIELD_NUMBER: _builtins.int
     AGE_FIELD_NUMBER: _builtins.int
-    COLLECTED_AT_FIELD_NUMBER: _builtins.int
+    SAMPLE_AGE_HOURS_FIELD_NUMBER: _builtins.int
     sample_id: _builtins.str
     test: Global___Test.ValueType
-    clinical_indication: Global___ClinicalIndication.ValueType
-    """The one part that may be left out: a ferritin order has none, and a CBC
-    without one is not screened.
+    screened: _builtins.bool
+    """Whether the practice's shared rule screens the CBC. The one part that may
+    be left out: a ferritin order has none, and a CBC without one is not
+    screened.
     """
     registered_sex: Global___RegisteredSex.ValueType
     age: _builtins.int
-    @_builtins.property
-    def collected_at(self) -> _timestamp_pb2.Timestamp:
-        """When the practice collected the sample, which tells the laboratory its age."""
-
+    sample_age_hours: _builtins.int
+    """How old the sample is, in whole hours: what the laboratory needs to judge
+    its values, not the moment it was collected.
+    """
     def __init__(
         self,
         *,
         sample_id: _builtins.str = ...,
         test: Global___Test.ValueType = ...,
-        clinical_indication: Global___ClinicalIndication.ValueType = ...,
+        screened: _builtins.bool | None = ...,
         registered_sex: Global___RegisteredSex.ValueType = ...,
         age: _builtins.int | None = ...,
-        collected_at: _timestamp_pb2.Timestamp = ...,
+        sample_age_hours: _builtins.int | None = ...,
     ) -> None: ...
-    _HasFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "collected_at", b"collected_at"]  # noqa: Y015
+    _HasFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "sample_age_hours", b"sample_age_hours", "screened", b"screened"]  # noqa: Y015
     def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
-    _ClearFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "clinical_indication", b"clinical_indication", "collected_at", b"collected_at", "registered_sex", b"registered_sex", "sample_id", b"sample_id", "test", b"test"]  # noqa: Y015
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "registered_sex", b"registered_sex", "sample_age_hours", b"sample_age_hours", "sample_id", b"sample_id", "screened", b"screened", "test", b"test"]  # noqa: Y015
     def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
     def WhichOneof(self, oneof_group: _Never) -> None: ...
 

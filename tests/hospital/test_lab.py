@@ -16,7 +16,7 @@ from tests.conftest import World
 from tests.hospital.conftest import make_practice, make_tube, receive_lab_order
 from web.hospital.analyser.models import FERRITIN, Participant
 from web.hospital.lab.models import Sample, ScreeningResult, TestRequest
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 29, 10, 0, tzinfo=UTC)
@@ -191,7 +191,7 @@ def lab_rows_hold(world: World) -> None:
     assert not {"general_practitioner", "name", "patient"} & fields
     assert test_request.get_registered_sex_display() == "Female"
     assert test_request.get_test_display() == "CBC"
-    assert test_request.clinical_indication == ClinicalIndication.SUSPECTED_ANAEMIA
+    assert test_request.screened is True
 
 
 @then("the lab's records relate to nothing outside the hospital")

@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 
 from web.practice.models import Laboratory, LabReport, Order, Sample
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
-from web.shared.grpc.convert import from_proto, moment, timestamp, to_proto
+from web.shared.grpc.convert import from_proto, moment, to_proto
 from web.shared.grpc.identity import calling_as
 from web.shared.grpc.rejection import reason_for_rejection
 from web.shared.parsing import once_each, parsed
@@ -36,27 +36,30 @@ def open_laboratory(
 
 
 def _send(
-    endpoint: messages_pb2_grpc.LaboratoryStub, order: Order, *, timeout: float
+    endpoint: messages_pb2_grpc.LaboratoryStub,
+    order: Order,
+    *,
+    now: datetime,
+    timeout: float,
 ) -> None:
-    """Send one order's lab order; it carries no patient name and no values."""
-    indication = (
-        None if order.indication is None else ClinicalIndication(order.indication)
-    )
-    endpoint.SendLabOrder(
-        messages_pb2.SendLabOrderRequest(
-            lab_order=messages_pb2.LabOrder(
-                sample_id=order.sample.sample_id.value,
-                test=to_proto(Test(order.test), messages_pb2.Test),
-                clinical_indication=to_proto(
-                    indication, messages_pb2.ClinicalIndication
-                ),
-                registered_sex=to_proto(
-                    RegisteredSex(order.registered_sex), messages_pb2.RegisteredSex
-                ),
-                age=order.age,
-                collected_at=timestamp(order.sample.collected_at),
-            )
+    """Send one order's lab order; it carries no patient name, no values, no
+    clinical indication and no collection time: the shared rule's yes/no on
+    screening (ClinicalIndication.is_screened), and how old the sample is in
+    whole hours."""
+    lab_order = messages_pb2.LabOrder(
+        sample_id=order.sample.sample_id.value,
+        test=to_proto(Test(order.test), messages_pb2.Test),
+        registered_sex=to_proto(
+            RegisteredSex(order.registered_sex), messages_pb2.RegisteredSex
         ),
+        age=order.age,
+        sample_age_hours=int((now - order.sample.collected_at).total_seconds() // 3600),
+    )
+    # Only a CBC has an indication; a ferritin order carries no `screened`.
+    if order.indication is not None:
+        lab_order.screened = ClinicalIndication(order.indication).is_screened()
+    endpoint.SendLabOrder(
+        messages_pb2.SendLabOrderRequest(lab_order=lab_order),
         timeout=timeout,
         metadata=calling_as(settings.PARTY_NAME),
     )
@@ -103,7 +106,7 @@ def _send_pending(
     sent = 0
     for order in pending:
         try:
-            _send(endpoint, order, timeout=timeout)
+            _send(endpoint, order, now=now, timeout=timeout)
         except grpc.RpcError as error:
             # A rejection of one lab order does not hold back the others; any
             # other error belongs to the whole exchange and stops it.

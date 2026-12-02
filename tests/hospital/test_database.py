@@ -3,7 +3,6 @@ endpoint or the check for lab reports."""
 
 import sqlite3
 import threading
-from datetime import UTC, datetime
 
 import pytest
 from django.db import connection
@@ -17,7 +16,7 @@ OTHER_COMMITS_AFTER_SECONDS = 1.0
 def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
     from tests.hospital.conftest import make_practice
     from web.hospital.lab.models import LabOrderDetails, TestRequest
-    from web.shared.vocabulary import ClinicalIndication, RegisteredSex, Test
+    from web.shared.vocabulary import RegisteredSex, Test
 
     practice = make_practice()
     other = sqlite3.connect(
@@ -34,10 +33,10 @@ def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
             details=LabOrderDetails(
                 sample_id="135318",
                 test=Test.CBC,
-                clinical_indication=ClinicalIndication.SUSPECTED_ANAEMIA,
+                screened=True,
                 registered_sex=RegisteredSex.FEMALE,
                 age=30,
-                collected_at=datetime(2026, 11, 2, 9, tzinfo=UTC),
+                sample_age_hours=1,
             ),
         )
     finally:

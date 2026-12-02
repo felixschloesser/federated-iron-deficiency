@@ -7,11 +7,11 @@ from django.utils import timezone
 
 from web.hospital.lab.models import LabOrderDetails, Practice, Sample, TestRequest
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
-from web.shared.grpc.convert import from_proto, moment, timestamp, to_proto
+from web.shared.grpc.convert import from_proto, timestamp, to_proto
 from web.shared.grpc.endpoint import start, with_database
 from web.shared.grpc.identity import caller
 from web.shared.grpc.rejection import rejected
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex, ResultName, Test
+from web.shared.vocabulary import RegisteredSex, ResultName, Test
 
 
 def practice_of(context: grpc.ServicerContext) -> Practice:
@@ -33,18 +33,14 @@ def lab_order_details(request: messages_pb2.LabOrder) -> LabOrderDetails:
     return LabOrderDetails(
         sample_id=request.sample_id,
         test=from_proto(request.test, messages_pb2.Test, Test),
-        clinical_indication=from_proto(
-            request.clinical_indication,
-            messages_pb2.ClinicalIndication,
-            ClinicalIndication,
-        ),
+        screened=request.screened if request.HasField("screened") else None,
         registered_sex=from_proto(
             request.registered_sex, messages_pb2.RegisteredSex, RegisteredSex
         ),
         age=request.age if request.HasField("age") else None,
-        collected_at=moment(request.collected_at)
-        if request.HasField("collected_at")
-        else None,
+        sample_age_hours=(
+            request.sample_age_hours if request.HasField("sample_age_hours") else None
+        ),
     )
 
 
