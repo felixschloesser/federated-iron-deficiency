@@ -492,6 +492,68 @@ def test_a_laboratory_reports_only_on_the_samples_sent_to_it(
     assert key in fake_laboratory.laboratory.acknowledged
 
 
+def opt_out_url(record: Patient) -> str:
+    return reverse("practice:opt_out_of_training", kwargs={"patient": record.pk})
+
+
+def test_an_opted_out_patients_samples_are_opted_out_once_each(
+    client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
+) -> None:
+    """Existing samples hear it at once, one request per sample, each after its
+    lab order: the stand-in, like the real endpoint, refuses a sample it never
+    received."""
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    for _ in range(2):
+        collect_and_order(
+            patient=record,
+            test=OrderedTest.CBC,
+            indication=ClinicalIndication.OTHER,
+            now=NOW,
+        )
+    client.force_login(owner)
+    response = client.post(opt_out_url(record))
+    assert response["Location"] == reverse("practice:patient", kwargs={"pk": record.pk})
+    sent = [order.sample_id for order in fake_laboratory.laboratory.lab_orders]
+    assert len(sent) == 2
+    assert sorted(fake_laboratory.laboratory.opted_out) == sorted(sent)
+    assert record.samples.filter(opt_out_sent_at__isnull=False).count() == 2
+
+
+def test_a_sample_the_laboratory_does_not_know_is_not_opted_out(
+    practice: Laboratory, fake_laboratory: Running
+) -> None:
+    """No confirmed lab order, no opt-out: the laboratory cannot mark a sample
+    it does not know."""
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record.collect_sample(laboratory=practice, now=NOW)
+    record.opt_out_of_training(now=NOW)
+    grpc_client.send_pending_lab_orders(practice, now=NOW)
+    assert fake_laboratory.laboratory.opted_out == []
+
+
+def test_a_later_samples_opt_out_follows_its_lab_order(
+    practice: Laboratory, fake_laboratory: Running
+) -> None:
+    """A sample collected after the choice: its opt-out goes with its lab
+    order, after it."""
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record.opt_out_of_training(now=NOW)
+    placed = collect_and_order(
+        patient=record,
+        test=OrderedTest.CBC,
+        indication=ClinicalIndication.OTHER,
+        now=NOW,
+    )
+    grpc_client.send_pending_lab_orders(practice, now=NOW)
+    sample_id = placed.sample.sample_id.value
+    assert [order.sample_id for order in fake_laboratory.laboratory.lab_orders] == [
+        sample_id
+    ]
+    assert fake_laboratory.laboratory.opted_out == [sample_id]
+    placed.sample.refresh_from_db()
+    assert placed.sample.opt_out_sent_at == NOW
+
+
 def test_check_for_reports_names_an_unreachable_laboratory_and_asks_the_others(
     client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
@@ -502,6 +564,58 @@ def test_check_for_reports_names_an_unreachable_laboratory_and_asks_the_others(
     assertContains(response, "UZ Leuven could not be reached. Try again later.")
     assertContains(response, "1 new lab report.")
     assert LabReport.objects.filter(order__test=OrderedTest.FERRITIN).exists()
+
+
+def test_opting_out_shows_the_standing_choice(
+    client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
+) -> None:
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    collect_and_order(
+        patient=record,
+        test=OrderedTest.CBC,
+        indication=ClinicalIndication.OTHER,
+        now=NOW,
+    )
+    client.force_login(owner)
+    page = reverse("practice:patient", kwargs={"pk": record.pk})
+    assertContains(client.get(page), "<button>Opt out of training</button>")
+    response = client.post(opt_out_url(record), follow=True)
+    assertContains(response, "Test Patient 1 is opted out of training.")
+    assertContains(response, "Opted out of training since")
+    assertNotContains(response, "<button>Opt out of training</button>")
+    assert Patient.objects.get(pk=record.pk).opted_out_at is not None
+
+
+def test_opting_out_an_unknown_patient_is_not_found(
+    client: Client, owner: User
+) -> None:
+    client.force_login(owner)
+    unknown = reverse("practice:opt_out_of_training", kwargs={"patient": 0})
+    assert client.post(unknown).status_code == 404
+
+
+def test_an_unreachable_laboratory_hears_the_opt_out_with_the_next_check(
+    client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
+) -> None:
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    collect_and_order(
+        patient=record,
+        test=OrderedTest.CBC,
+        indication=ClinicalIndication.OTHER,
+        now=NOW,
+    )
+    Laboratory.objects.update(address="127.0.0.1:1")
+    client.force_login(owner)
+    response = client.post(opt_out_url(record), follow=True)
+    assertContains(
+        response, "AZ Diest could not be reached, so the opt-out is not sent yet."
+    )
+    assert Patient.objects.get(pk=record.pk).opted_out_at is not None
+    assert record.samples.get().opt_out_sent_at is None
+    Laboratory.objects.update(address=fake_laboratory.address)
+    client.post(reverse("practice:check_for_reports"))
+    assert fake_laboratory.laboratory.opted_out == [latest_sample_id(record)]
+    assert record.samples.get().opt_out_sent_at is not None
 
 
 def test_add_laboratory_primary_makes_it_the_primary_one() -> None:

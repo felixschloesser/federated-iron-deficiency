@@ -2,7 +2,7 @@
 (features/hospital/lab_orders.feature), against TestRequest.objects; the gRPC
 endpoint around them is tests/hospital/test_grpc_server.py."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -126,6 +126,61 @@ def fetches_report(practice: str, sample_id: str) -> None:
 @then(parsers.parse('practice "{practice}" fetches no lab reports'))
 def fetches_none(practice: str) -> None:
     assert fetched(practice) == []
+
+
+OPTS_OUT = (
+    r'practice "(?P<practice>[^"]+)" (?:opts|opted) sample "(?P<sample_id>[^"]+)"'
+    r" out of training(?P<later> an hour later)?$"
+)
+
+
+@when(parsers.re(OPTS_OUT))
+@given(parsers.re(OPTS_OUT))
+def opts_out(world: World, practice: str, sample_id: str, later: str | None) -> None:
+    try:
+        Sample.objects.opt_out(
+            practice=Practice.objects.get(name=practice),
+            sample_id=sample_id,
+            now=NOW + timedelta(hours=1) if later else NOW,
+        )
+    except ValidationError as error:
+        world["refused"] = error
+
+
+def opted_out_at(practice: str, sample_id: str) -> datetime | None:
+    return Sample.objects.get(practice__name=practice, sample_id=sample_id).opted_out_at
+
+
+@then(
+    parsers.parse(
+        '"{name}" holds sample "{sample_id}" of practice "{practice}" as opted out'
+        " of training"
+    )
+)
+@then(
+    parsers.parse(
+        '"{name}" holds sample "{sample_id}" of practice "{practice}" as opted out'
+        " since the first time"
+    )
+)
+def holds_as_opted_out(name: str, sample_id: str, practice: str) -> None:
+    assert opted_out_at(practice, sample_id) == NOW
+
+
+@then(
+    parsers.parse(
+        '"{name}" holds sample "{sample_id}" of practice "{practice}" as not opted out'
+    )
+)
+def holds_as_not_opted_out(name: str, sample_id: str, practice: str) -> None:
+    assert opted_out_at(practice, sample_id) is None
+
+
+@then("opting out is refused as naming an unknown sample")
+def refused_unknown_sample(world: World) -> None:
+    assert [error.code for error in world["refused"].error_dict["sample_id"]] == [
+        "unknown_sample"
+    ]
 
 
 @then(parsers.parse('"{name}" has one test request on sample "{sample_id}"'))

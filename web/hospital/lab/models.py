@@ -81,6 +81,30 @@ class Practice(models.Model):
         return self.name
 
 
+class SampleManager(models.Manager["Sample"]):
+    @transaction.atomic
+    def opt_out(self, *, practice: Practice, sample_id: str, now: datetime) -> Sample:
+        """Record that `practice` opted its sample out of training: what was
+        measured on it stays out of every training cohort provided from now on.
+        The practice names the sample, never the patient who asked. Opting out
+        again keeps the first time. Raises ValidationError if the practice sent
+        no such sample."""
+        sample = self.filter(practice=practice, sample_id=sample_id).first()
+        if sample is None:
+            raise ValidationError(
+                {
+                    "sample_id": ValidationError(
+                        "This practice sent no sample with this sample ID.",
+                        code="unknown_sample",
+                    )
+                }
+            )
+        if sample.opted_out_at is None:
+            sample.opted_out_at = now
+            sample.save(update_fields=["opted_out_at"])
+        return sample
+
+
 class Sample(models.Model):
     """A sample, identified by the sample ID on its label together with the
     practice that sent it, because two practices may use the same sample ID. It
@@ -91,6 +115,10 @@ class Sample(models.Model):
         Practice, on_delete=models.PROTECT, related_name="samples"
     )
     sample_id = models.CharField(max_length=20)
+    # When its practice opted it out of training; None while it has not.
+    opted_out_at = models.DateTimeField(null=True, blank=True)
+
+    objects = SampleManager()
 
     class Meta:
         constraints = (

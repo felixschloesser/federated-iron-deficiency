@@ -1,7 +1,7 @@
 """Seed one party's web app for the demo from the NHANES extract written for it.
 
     python -m demo.seed hospital --rows PARTICIPANTS --lab-records CSV [--provide]
-    python -m demo.seed practice --sample-ids CSV --patients CSV
+    python -m demo.seed practice --sample-ids CSV --patients CSV [--past-samples CSV]
     python -m demo.seed startup
 
 It runs inside that party's Django project. DATA_DIR names the party's data
@@ -42,6 +42,11 @@ def parser() -> argparse.ArgumentParser:
     practice.add_argument(
         "--patients", type=Path, required=True, help="its patients.csv"
     )
+    practice.add_argument(
+        "--past-samples",
+        type=Path,
+        help="its past-samples.csv: patients with a sample at their primary laboratory",
+    )
     parties.add_parser("startup")
     return arguments
 
@@ -68,8 +73,11 @@ def main(argv: list[str] | None = None) -> str:
     else:
         sample_ids = parties.read_rows(options.sample_ids)
         patients = parties.read_rows(options.patients)
-        accounts = parties.seed_practice(sample_ids, patients)
+        past = parties.read_rows(options.past_samples) if options.past_samples else []
+        accounts = parties.seed_practice(sample_ids, patients, past)
         seeded = f"{len(sample_ids)} sample IDs, {len(patients)} patients"
+        if past:
+            seeded += f", {len(past)} past samples"
     return f"Accounts {', '.join(accounts)} and no-role, password {PASSWORD}; {seeded}"
 
 

@@ -46,8 +46,6 @@ class Summary:
 
 
 class LabRecordQuerySet(models.QuerySet["LabRecord"]):
-    # TODO(issue C, U3): add LabRecord.opted_out, and leave opted-out records
-    # out here; tests/quality/privacy/hospital/test_opt_out.py.
     def eligible(self) -> LabRecordQuerySet:
         """The past patients a training cohort holds, in the order the laboratory
         recorded them: eligible, with a complete CBC ordered for a screened
@@ -60,6 +58,8 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
             registered_sex=RegisteredSex.FEMALE,
             age__range=ELIGIBLE_AGES,
             screened=True,
+            # The practice that sent the sample may opt it out of training.
+            sample__opted_out_at__isnull=True,
             ferritin__isnull=False,
             cbc__has_keys=CBC_VARS,
         ).order_by("pk")

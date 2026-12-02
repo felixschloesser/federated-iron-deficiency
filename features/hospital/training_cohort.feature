@@ -24,6 +24,10 @@ Feature: Providing the training cohort
     Given lab records of 5 eligible past patients whose CBC was not ordered for a screened indication
     Then providing would hold 520 past patients, 20 of them iron deficient
 
+  Scenario: A sample its practice opted out of training stays out of the training cohort
+    Given the practice opted the samples of 3 eligible past patients out of training
+    Then providing would hold 517 past patients, 20 of them iron deficient
+
   Scenario: With inflammation, ferritin below 70 counts as iron deficient
     Given lab records of 4 eligible past patients with inflammation and ferritin 40
     When the laboratory director provides the training cohort

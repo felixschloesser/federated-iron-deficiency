@@ -49,6 +49,11 @@ class LaboratoryStub:
                 request_serializer=web_dot_shared_dot_grpc_dot_messages__pb2.AcknowledgeLabReportsRequest.SerializeToString,
                 response_deserializer=web_dot_shared_dot_grpc_dot_messages__pb2.AcknowledgeLabReportsResponse.FromString,
                 _registered_method=True)
+        self.OptOutOfTraining = channel.unary_unary(
+                '/iron_deficiency.v1.Laboratory/OptOutOfTraining',
+                request_serializer=web_dot_shared_dot_grpc_dot_messages__pb2.OptOutOfTrainingRequest.SerializeToString,
+                response_deserializer=web_dot_shared_dot_grpc_dot_messages__pb2.OptOutOfTrainingResponse.FromString,
+                _registered_method=True)
 
 
 class LaboratoryServicer:
@@ -72,6 +77,12 @@ class LaboratoryServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def OptOutOfTraining(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_LaboratoryServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -89,6 +100,11 @@ def add_LaboratoryServicer_to_server(servicer, server):
                     servicer.AcknowledgeLabReports,
                     request_deserializer=web_dot_shared_dot_grpc_dot_messages__pb2.AcknowledgeLabReportsRequest.FromString,
                     response_serializer=web_dot_shared_dot_grpc_dot_messages__pb2.AcknowledgeLabReportsResponse.SerializeToString,
+            ),
+            'OptOutOfTraining': grpc.unary_unary_rpc_method_handler(
+                    servicer.OptOutOfTraining,
+                    request_deserializer=web_dot_shared_dot_grpc_dot_messages__pb2.OptOutOfTrainingRequest.FromString,
+                    response_serializer=web_dot_shared_dot_grpc_dot_messages__pb2.OptOutOfTrainingResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -172,6 +188,33 @@ class Laboratory:
             '/iron_deficiency.v1.Laboratory/AcknowledgeLabReports',
             web_dot_shared_dot_grpc_dot_messages__pb2.AcknowledgeLabReportsRequest.SerializeToString,
             web_dot_shared_dot_grpc_dot_messages__pb2.AcknowledgeLabReportsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def OptOutOfTraining(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/iron_deficiency.v1.Laboratory/OptOutOfTraining',
+            web_dot_shared_dot_grpc_dot_messages__pb2.OptOutOfTrainingRequest.SerializeToString,
+            web_dot_shared_dot_grpc_dot_messages__pb2.OptOutOfTrainingResponse.FromString,
             options,
             channel_credentials,
             insecure,

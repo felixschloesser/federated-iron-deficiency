@@ -10,7 +10,7 @@ import grpc
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from web.practice.models import Laboratory, LabReport, Order
+from web.practice.models import Laboratory, LabReport, Order, Sample
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, moment, timestamp, to_proto
 from web.shared.grpc.identity import calling_as
@@ -62,6 +62,32 @@ def _send(
     )
 
 
+def _send_opt_outs(
+    endpoint: messages_pb2_grpc.LaboratoryStub,
+    laboratory: Laboratory,
+    *,
+    now: datetime,
+    timeout: float,
+) -> None:
+    """Send the laboratory the opt-out of each of its samples whose patient
+    opted out of training, once per sample, after the sample's lab order: the
+    laboratory cannot mark a sample it does not know. A refused opt-out does
+    not hold back the others; it stays unsent and is tried again."""
+    pending = Sample.objects.awaiting_opt_out().filter(laboratory=laboratory)
+    for sample in pending:
+        try:
+            endpoint.OptOutOfTraining(
+                messages_pb2.OptOutOfTrainingRequest(sample_id=sample.sample_id.value),
+                timeout=timeout,
+                metadata=calling_as(settings.PARTY_NAME),
+            )
+        except grpc.RpcError as error:
+            if reason_for_rejection(error) is None:
+                raise
+            continue
+        Sample.objects.filter(pk=sample.pk).update(opt_out_sent_at=now)
+
+
 def _send_pending(
     endpoint: messages_pb2_grpc.LaboratoryStub,
     laboratory: Laboratory,
@@ -88,6 +114,7 @@ def _send_pending(
             continue
         Order.objects.filter(pk=order.pk).update(sent_at=now)
         sent += 1
+    _send_opt_outs(endpoint, laboratory, now=now, timeout=timeout)
     return sent
 
 
@@ -99,7 +126,8 @@ def send_pending_lab_orders(
 ) -> int:
     """Send the laboratory every lab order for its samples that it has not
     confirmed yet, over one channel; return how many were sent. The laboratory
-    records each lab order once, so sending one again is harmless."""
+    records each lab order once, so sending one again is harmless. Then send
+    the opt-outs of training that follow them (Sample.objects.awaiting_opt_out)."""
     with open_laboratory(laboratory) as endpoint:
         return _send_pending(endpoint, laboratory, now=now, timeout=timeout)
 
@@ -116,10 +144,10 @@ def unreachable(error: grpc.RpcError) -> bool:
 
 
 def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
-    """Send the laboratory its pending lab orders, then fetch its new lab reports
-    and store those that belong to this practice's orders; return how many were
-    stored. Every report received is acknowledged, stored or not, so the
-    laboratory does not send it again."""
+    """Send the laboratory its pending lab orders and opt-outs, then fetch its
+    new lab reports and store those that belong to this practice's orders;
+    return how many were stored. Every report received is acknowledged, stored
+    or not, so the laboratory does not send it again."""
     with open_laboratory(laboratory) as endpoint:
         _send_pending(endpoint, laboratory, now=now)
         metadata = calling_as(settings.PARTY_NAME)

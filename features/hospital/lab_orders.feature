@@ -42,6 +42,26 @@ Feature: Lab orders in, lab reports out, practice by practice
     Then acknowledging is refused as naming a lab report twice
     And practice "De Ceder" fetches the lab report on sample "135318"
 
+  Scenario: A practice opts one of its samples out of training
+    A patient tells her general practitioner that her records may train no
+    model. The practice knows which samples are hers; the laboratory learns
+    only that this sample's results stay out of every training cohort.
+    Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
+    When practice "De Ceder" opts sample "135318" out of training
+    Then "AZ Diest" holds sample "135318" of practice "De Ceder" as opted out of training
+
+  Scenario: Opting a sample out again keeps when it was first opted out
+    Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
+    And practice "De Ceder" opted sample "135318" out of training
+    When practice "De Ceder" opts sample "135318" out of training an hour later
+    Then "AZ Diest" holds sample "135318" of practice "De Ceder" as opted out since the first time
+
+  Scenario: A practice cannot opt out another practice's sample
+    Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
+    When practice "De Berk" opts sample "135318" out of training
+    Then opting out is refused as naming an unknown sample
+    And "AZ Diest" holds sample "135318" of practice "De Ceder" as not opted out
+
   Scenario: A practice whose name makes a registered practice's slug is refused
     When hospital "AZ Diest" registers practice "De-Ceder"
     Then registering is refused as a slug taken

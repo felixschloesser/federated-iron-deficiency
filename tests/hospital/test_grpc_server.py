@@ -18,6 +18,7 @@ from web.hospital.lab.grpc_server import serve
 from web.hospital.lab.models import (
     LabOrderDetails,
     Practice,
+    Sample,
     ScreeningResult,
     TestRequest,
 )
@@ -235,6 +236,27 @@ def test_a_released_lab_report_is_fetched_until_acknowledged(
         messages_pb2.FetchNewLabReportsRequest(), timeout=10, metadata=DE_CEDER
     )
     assert list(fetched.lab_reports) == []
+
+
+def test_an_opt_out_marks_the_sample(
+    endpoint: messages_pb2_grpc.LaboratoryStub,
+) -> None:
+    endpoint.SendLabOrder(sent(lab_order()), timeout=10, metadata=DE_CEDER)
+    endpoint.OptOutOfTraining(
+        messages_pb2.OptOutOfTrainingRequest(sample_id="1"),
+        timeout=10,
+        metadata=DE_CEDER,
+    )
+    assert Sample.objects.get().opted_out_at is not None
+
+
+def test_an_opt_out_naming_a_sample_the_practice_never_sent_is_refused(
+    endpoint: messages_pb2_grpc.LaboratoryStub,
+) -> None:
+    refused = refusal(
+        endpoint.OptOutOfTraining, messages_pb2.OptOutOfTrainingRequest(sample_id="9")
+    )
+    assert violations(refused) == [("sample_id", "unknown_sample")]
 
 
 @pytest.mark.django_db

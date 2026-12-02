@@ -82,6 +82,16 @@ class PatientDetailView(GeneralPractitionerRequiredMixin, DetailView[Patient]):
             ),
             "label": "Check for reports",
         }
+        post_actions = ([] if laboratories > 1 else [collect_action]) + [check_action]
+        if patient.opted_out_at is None:
+            post_actions.append(
+                {
+                    "url": reverse(
+                        "practice:opt_out_of_training", kwargs={"patient": patient.pk}
+                    ),
+                    "label": "Opt out of training",
+                }
+            )
         # Samples come newest first, each with its tests in the order placed, so
         # a ferritin ordered beside a suggestion shows right below it. The page
         # opens only the newest sample; the others show a summary of their tests
@@ -90,8 +100,7 @@ class PatientDetailView(GeneralPractitionerRequiredMixin, DetailView[Patient]):
             **super().get_context_data(**kwargs),
             "subtitle": f"{patient.get_registered_sex_display()}, aged {patient.age}",
             "actions": [collect_action] if laboratories > 1 else [],
-            "post_actions": ([] if laboratories > 1 else [collect_action])
-            + [check_action],
+            "post_actions": post_actions,
             "samples": samples,
         }
 
@@ -138,6 +147,35 @@ class CheckForReportsView(GeneralPractitionerRequiredMixin, View):
                 f"{fetched or 'No'} new lab report{pluralize(fetched)}.",
             )
         return redirect(back)
+
+
+class OptOutOfTrainingView(GeneralPractitionerRequiredMixin, View):
+    """Record the patient's standing choice that her records train no model,
+    and tell every laboratory she has samples at, one request per sample. A
+    laboratory that cannot be reached hears it with the next check."""
+
+    def post(self, request: HttpRequest, patient: int) -> HttpResponse:
+        record = get_object_or_404(Patient, pk=patient)
+        now = timezone.now()
+        record.opt_out_of_training(now=now)
+        laboratories = Laboratory.objects.filter(samples__patient=record).distinct()
+        for laboratory in laboratories:
+            try:
+                grpc_client.send_pending_lab_orders(
+                    laboratory,
+                    now=now,
+                    timeout=grpc_client.IN_REQUEST_TIMEOUT_SECONDS,
+                )
+            except grpc.RpcError as error:
+                messages.warning(
+                    request,
+                    f"{laboratory} could not be reached, so the opt-out is not"
+                    " sent yet."
+                    if grpc_client.unreachable(error)
+                    else f"{laboratory} refused a message. Tell the administrator.",
+                )
+        messages.success(request, f"{record.name} is opted out of training.")
+        return redirect("practice:patient", pk=record.pk)
 
 
 class CollectSampleView(GeneralPractitionerRequiredMixin, FormView[CollectSampleForm]):

@@ -5,7 +5,9 @@ complete CBC and a measured ferritin, the people the screening is for. A
 practice's stock of sample IDs is a seeded random draw of the pool's numbers, so
 each sample carries the blood of the participant whose number is its sample ID.
 A practice's patients are drawn separately, from every group, so the demo can
-show every screening outcome."""
+show every screening outcome. Some patients also hold a past sample at their
+paired hospital, so the demo can show an opt-out of training reaching a
+training cohort (features/practice/opt_out.feature)."""
 
 import enum
 from typing import assert_never
@@ -19,6 +21,8 @@ from ml.cohort import ELIGIBLE_SEX, eligible, iron_deficient
 PATIENTS = 12
 # Sample IDs in a practice's stock for each of its patients.
 SAMPLE_IDS_PER_PATIENT = 3
+# Patients holding a past sample at the paired hospital.
+PAST_SAMPLES = 5
 
 
 class Group(enum.Enum):
@@ -83,3 +87,23 @@ def patients(rows: pd.DataFrame, seed: int, count: int = PATIENTS) -> pd.DataFra
     and age."""
     chosen = choose(rows, seed, count)
     return chosen.rename(columns={"sample_id": "seqn"})[["seqn", "sex", "age"]]
+
+
+def past_samples(
+    records: pd.DataFrame, chosen: pd.DataFrame, partition: int, parties: int
+) -> pd.DataFrame:
+    """Some of a practice's patients with a sample they sent their paired
+    hospital in the past: their NHANES number and the sample's ID. The hospital
+    attributes its past samples to its practices in turn
+    (demo/seeding/parties.py's seed_lab_records), so the practice's share of
+    `records` is every `parties`-th, and its first patients hold the first of
+    them."""
+    share = [
+        f"past-{number + 1}"
+        for number in range(len(records))
+        if number % parties == partition
+    ]
+    count = min(PAST_SAMPLES, len(share), len(chosen))
+    return pd.DataFrame(
+        {"seqn": chosen["seqn"].head(count).tolist(), "sample_id": share[:count]}
+    )

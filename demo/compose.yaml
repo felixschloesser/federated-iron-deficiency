@@ -43,6 +43,8 @@ services:
     build: {context: .., dockerfile: demo/nhanes-download.Dockerfile}
     user: ${DEMO_USER:-1000:1000}
     # Each hospital and its practice: cycle, folder names, the practice's patients.
+    # In the practices' name order: every hospital attributes its past samples
+    # to the practices in turn, and a practice's past-samples.csv is its share.
     command: [python, -m, demo.nhanes, --out-dir, /demo/nhanes, --pair, 2005-2006, uz-leuven, huisartsenpraktijk-de-akker, "40", --pair, 2015-2016, heilig-hart-leuven, huisartsenpraktijk-de-berk, "24", --pair, 2017-2018, az-diest, huisartsenpraktijk-de-ceder, "12"]
     environment:
       # Hugging Face may refuse unauthenticated downloads of the NHANES data.
@@ -344,7 +346,9 @@ services:
 
   # The practices. Each general practitioner's practice can send samples to
   # every hospital's laboratory; its paired hospital's laboratory is its
-  # primary laboratory.
+  # primary laboratory. The practices paired with a hospital that trains (not
+  # AZ Diest) seed some patients with a past sample there, so the demo can
+  # show an opt-out of training reaching a training cohort.
   huisartsenpraktijk-de-akker-setup:
     extends: {file: base.yaml, service: practice-setup}
     command:
@@ -352,10 +356,11 @@ services:
       - -c
       - >-
         python manage.py migrate -v0
-        && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
         && python manage.py add_laboratory 'UZ Leuven' uz-leuven-grpc:8441 --primary
         && python manage.py add_laboratory 'Heilig Hart Leuven' heilig-hart-leuven-grpc:8441
         && python manage.py add_laboratory 'AZ Diest' az-diest-grpc:8441
+        && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
+        --past-samples /nhanes/past-samples.csv
     volumes:
       - {type: volume, source: huisartsenpraktijk-de-akker, target: /data}
       - ../.demo/nhanes/huisartsenpraktijk-de-akker:/nhanes:ro
@@ -380,10 +385,11 @@ services:
       - -c
       - >-
         python manage.py migrate -v0
-        && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
         && python manage.py add_laboratory 'UZ Leuven' uz-leuven-grpc:8441
         && python manage.py add_laboratory 'Heilig Hart Leuven' heilig-hart-leuven-grpc:8441 --primary
         && python manage.py add_laboratory 'AZ Diest' az-diest-grpc:8441
+        && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
+        --past-samples /nhanes/past-samples.csv
     volumes:
       - {type: volume, source: huisartsenpraktijk-de-berk, target: /data}
       - ../.demo/nhanes/huisartsenpraktijk-de-berk:/nhanes:ro
@@ -407,10 +413,10 @@ services:
       - -c
       - >-
         python manage.py migrate -v0
-        && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
         && python manage.py add_laboratory 'UZ Leuven' uz-leuven-grpc:8441
         && python manage.py add_laboratory 'Heilig Hart Leuven' heilig-hart-leuven-grpc:8441
         && python manage.py add_laboratory 'AZ Diest' az-diest-grpc:8441 --primary
+        && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
     volumes:
       - {type: volume, source: huisartsenpraktijk-de-ceder, target: /data}
       - ../.demo/nhanes/huisartsenpraktijk-de-ceder:/nhanes:ro

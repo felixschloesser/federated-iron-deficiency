@@ -5,7 +5,7 @@ import grpc
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from web.hospital.lab.models import LabOrderDetails, Practice, TestRequest
+from web.hospital.lab.models import LabOrderDetails, Practice, Sample, TestRequest
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, moment, timestamp, to_proto
 from web.shared.grpc.endpoint import start, with_database
@@ -114,6 +114,21 @@ class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):
         except ValidationError as error:
             context.abort_with_status(rejected(error))
         return messages_pb2.AcknowledgeLabReportsResponse()
+
+    @with_database
+    def OptOutOfTraining(
+        self,
+        request: messages_pb2.OptOutOfTrainingRequest,
+        context: grpc.ServicerContext,
+    ) -> messages_pb2.OptOutOfTrainingResponse:
+        practice = practice_of(context)
+        try:
+            Sample.objects.opt_out(
+                practice=practice, sample_id=request.sample_id, now=timezone.now()
+            )
+        except ValidationError as error:
+            context.abort_with_status(rejected(error))
+        return messages_pb2.OptOutOfTrainingResponse()
 
 
 def serve(address: str) -> tuple[grpc.Server, int]:
