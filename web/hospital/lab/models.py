@@ -22,15 +22,7 @@ from web.hospital.deployment.models import (
     NoUsableModel,
 )
 from web.shared.parsing import once_each, parsed
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex, Test
-
-# The indications whose CBC the hospital screens: for these the guidelines order
-# a CBC without ferritin first, so a ferritin suggestion can add something.
-SCREENED_INDICATIONS = (
-    ClinicalIndication.SUSPECTED_ANAEMIA,
-    ClinicalIndication.SUSPECTED_IBS,
-    ClinicalIndication.UNEXPLAINED_FATIGUE,
-)
+from web.shared.vocabulary import RegisteredSex, Test
 
 
 class ScreeningResult(models.TextChoices):
@@ -133,17 +125,18 @@ class Sample(models.Model):
 
 @dataclass(frozen=True)
 class LabOrderDetails:
-    """What a lab order says, as it arrived: no patient name, no values. It
-    becomes a test request only through TestRequest.objects.receive, which checks
-    each part against the model fields."""
+    """What a lab order says, as it arrived: no patient name, no values, no
+    clinical indication, no collection time. It becomes a test request only
+    through TestRequest.objects.receive, which checks each part against the
+    model fields."""
 
     sample_id: str
     test: str | None
-    # None for ferritin, which needs no clinical indication.
-    clinical_indication: str | None
+    # None for ferritin, which is never screened.
+    screened: bool | None
     registered_sex: str | None
     age: int | None
-    collected_at: datetime | None
+    sample_age_hours: int | None
 
 
 class StoredSample(TypedDict):
@@ -155,9 +148,9 @@ class TestRequestManager(models.Manager["TestRequest"]):
     field."""
 
     def to_analyse(self) -> models.QuerySet[WithAnnotations[TestRequest, StoredSample]]:
-        """Test requests the analyser has not run yet, oldest sample first. A sample
-        arrives with its lab order; it is a stored sample once another test on it
-        has been analysed."""
+        """Test requests the analyser has not run yet, in the order they arrived.
+        A sample arrives with its lab order; it is a stored sample once another
+        test on it has been analysed."""
         analysed_on_same_sample = TestRequest.objects.filter(
             sample=OuterRef("sample"), analysed_at__isnull=False
         )
@@ -165,7 +158,7 @@ class TestRequestManager(models.Manager["TestRequest"]):
             self.filter(analysed_at__isnull=True)
             .annotate(stored_sample=Exists(analysed_on_same_sample))
             .select_related("sample")
-            .order_by("collected_at", "pk")
+            .order_by("pk")
         )
 
     def analysed(self) -> models.QuerySet[TestRequest]:
@@ -200,10 +193,10 @@ class TestRequestManager(models.Manager["TestRequest"]):
                 TestRequest,
                 {
                     "test": details.test,
-                    "clinical_indication": details.clinical_indication,
+                    "screened": details.screened,
                     "registered_sex": details.registered_sex,
                     "age": details.age,
-                    "collected_at": details.collected_at,
+                    "sample_age_hours": details.sample_age_hours,
                 },
             ),
         )
@@ -243,15 +236,16 @@ class TestRequest(models.Model):
         Sample, on_delete=models.PROTECT, related_name="test_requests"
     )
     test = models.CharField(max_length=8, choices=Test.choices)
-    # Why the general practitioner ordered it; None for ferritin.
-    clinical_indication = models.CharField(
-        max_length=19, choices=ClinicalIndication.choices, null=True, blank=True
-    )
+    # The practice's decision by the shared rule (ClinicalIndication.is_screened),
+    # which is all the hospital learns of the clinical indication; None for
+    # ferritin, which is never screened.
+    screened = models.BooleanField(null=True, blank=True)
     registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
     age = models.PositiveSmallIntegerField()
     # No general practitioner field: the sample's practice says who ordered.
-    # When the practice collected the sample: how old it is.
-    collected_at = models.DateTimeField()
+    # How old the sample was when the lab order arrived, in whole hours: what
+    # the laboratory needs to judge its values, not when it was collected.
+    sample_age_hours = models.PositiveSmallIntegerField()
     # None until the analyser has run.
     analysed_at = models.DateTimeField(null=True, blank=True)
     results = models.JSONField(null=True, blank=True)
@@ -283,11 +277,12 @@ class TestRequest(models.Model):
         return f"{self.sample.sample_id} {self.test}"
 
     def is_eligible(self) -> bool:
-        """Whether the screening covers the CBC: a screened indication, registered
-        sex female, and an age in the trained range. Which condition excluded a
-        CBC is not recorded, because nobody acts on it."""
+        """Whether the screening covers the CBC: the practice screened it, and
+        registered sex female and an age in the trained range, which the hospital
+        checks itself. Which condition excluded a CBC is not recorded, because
+        nobody acts on it."""
         return (
-            self.clinical_indication in SCREENED_INDICATIONS
+            bool(self.screened)
             and self.registered_sex == RegisteredSex.FEMALE
             and ELIGIBLE_AGES[0] <= self.age <= ELIGIBLE_AGES[1]
         )

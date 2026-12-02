@@ -112,7 +112,7 @@ def test_laboratory_director_cannot_run_the_analyser(
 
 
 def cbc_lab_order(sex: RegisteredSex) -> TestRequest:
-    """A CBC for a screened indication, aged 32, as the lab received it."""
+    """A CBC the practice screened, aged 32, as the lab received it."""
     receive_lab_order(str(make_tube().seqn), OrderedTest.CBC, ORDERED, sex=sex)
     return TestRequest.objects.select_related("sample").get()
 
@@ -159,11 +159,12 @@ def test_to_analyse_shows_only_what_running_the_analyser_needs(
     client: Client, staff_member: User, test_request: TestRequest
 ) -> None:
     response = logged_in(client, staff_member).get(reverse("lab:test_requests"))
-    for heading in ("Sample ID", "Test", "Collected"):
+    for heading in ("Sample ID", "Test", "Sample age"):
         assertContains(response, f'<th scope="col">{heading}</th>')
     for heading in (
         "General practitioner",
         "Clinical indication",
+        "Collected",
         "Registered sex",
         "Age",
     ):
@@ -186,7 +187,7 @@ def test_to_analyse_marks_a_stored_sample(
 def test_analysed_names_no_general_practitioner(
     client: Client, staff_member: User, test_request: TestRequest, tmp_path: Path
 ) -> None:
-    test_request.run_analyser(directory=tmp_path, now=test_request.collected_at)
+    test_request.run_analyser(directory=tmp_path, now=ORDERED)
     response = logged_in(client, staff_member).get(reverse("lab:analysed"))
     assertNotContains(response, '<th scope="col">General practitioner</th>')
 

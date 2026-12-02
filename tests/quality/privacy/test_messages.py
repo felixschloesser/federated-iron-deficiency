@@ -5,7 +5,6 @@ tier: a privacy property the contract decides is tested on the contract."""
 import pytest
 
 
-@pytest.mark.privacy_issue
 def test_a_lab_order_carries_only_screened_and_the_sample_age() -> None:
     """Threats DD6 and DD2 (issue B). Pass: a lab order carries a yes/no
     `screened` in place of the clinical indication, and no timestamp: the
@@ -25,19 +24,6 @@ def test_a_lab_order_carries_only_screened_and_the_sample_age() -> None:
     )
 
 
-# TODO(issue B): when the lab order carries `screened` in place of the clinical
-# indication, delete this test and update LabOrder's fields below.
-def test_a_lab_order_names_its_indication_only_as_one_of_the_choices() -> None:
-    """The laboratory decides from the clinical indication whether to screen (features/hospital/screening.feature): it learns which of the six choices, pregnancy included, never free text."""
-    from google.protobuf.descriptor import FieldDescriptor
-
-    from web.shared.grpc import messages_pb2
-
-    field = messages_pb2.LabOrder.DESCRIPTOR.fields_by_name["clinical_indication"]
-    assert field.type == FieldDescriptor.TYPE_ENUM
-    assert field.enum_type is messages_pb2.ClinicalIndication.DESCRIPTOR
-
-
 @pytest.mark.parametrize(
     ("message", "fields"),
     [
@@ -47,10 +33,10 @@ def test_a_lab_order_names_its_indication_only_as_one_of_the_choices() -> None:
             {
                 "sample_id",
                 "test",
-                "clinical_indication",
+                "screened",
                 "registered_sex",
                 "age",
-                "collected_at",
+                "sample_age_hours",
             },
         ),
         # Of screening, only whether ferritin is suggested: no score, no reason.

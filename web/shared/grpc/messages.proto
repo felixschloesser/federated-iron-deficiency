@@ -27,16 +27,6 @@ enum Test {
   TEST_FERRITIN = 2;
 }
 
-enum ClinicalIndication {
-  CLINICAL_INDICATION_UNSPECIFIED = 0;
-  CLINICAL_INDICATION_SUSPECTED_ANAEMIA = 1;
-  CLINICAL_INDICATION_SUSPECTED_IBS = 2;
-  CLINICAL_INDICATION_UNEXPLAINED_FATIGUE = 3;
-  CLINICAL_INDICATION_START_OF_PREGNANCY = 4;
-  CLINICAL_INDICATION_CKD_FOLLOW_UP = 5;
-  CLINICAL_INDICATION_OTHER = 6;
-}
-
 enum RegisteredSex {
   REGISTERED_SEX_UNSPECIFIED = 0;
   REGISTERED_SEX_FEMALE = 1;
@@ -44,22 +34,22 @@ enum RegisteredSex {
 }
 
 // The lab order, practice → hospital. It carries no patient name and no
-// blood values: the sample's values are measured at the hospital. From the
-// clinical indication, the laboratory decides whether to screen a CBC.
-// TODO(issue B, DD6 and DD2): carry a yes/no `screened` in place of the
-// clinical indication, and in place of the collection time how old the sample
-// is, which the laboratory needs to judge its values;
-// tests/quality/privacy/test_messages.py.
+// blood values: the sample's values are measured at the hospital. The
+// practice decides by the shared rule (web/shared/vocabulary.py) whether the
+// CBC is screened and sends only that yes/no, never the clinical indication;
+// and how old the sample is, not when it was collected.
 message LabOrder {
   string sample_id = 1;
   Test test = 2;
-  // The one part that may be left out: a ferritin order has none, and a CBC
-  // without one is not screened.
-  ClinicalIndication clinical_indication = 3;
+  // Whether the practice's shared rule screens the CBC. The one part that may
+  // be left out: a ferritin order has none, and a CBC without one is not
+  // screened.
+  bool screened = 3 [features.field_presence = EXPLICIT];
   RegisteredSex registered_sex = 4;
   uint32 age = 5 [features.field_presence = EXPLICIT];
-  // When the practice collected the sample, which tells the laboratory its age.
-  google.protobuf.Timestamp collected_at = 6;
+  // How old the sample is, in whole hours: what the laboratory needs to judge
+  // its values, not the moment it was collected.
+  uint32 sample_age_hours = 6 [features.field_presence = EXPLICIT];
 }
 
 enum ResultName {

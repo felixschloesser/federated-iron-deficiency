@@ -65,8 +65,8 @@ def records_without_ferritin(count: int) -> None:
 
 @given(
     parsers.parse(
-        "lab records of {count:d} eligible past patients whose CBC was not ordered"
-        " for a screened indication"
+        "lab records of {count:d} eligible past patients whose CBC the practice"
+        " did not screen"
     )
 )
 def records_not_screened(count: int) -> None:

@@ -23,8 +23,7 @@ from web.hospital.lab.models import (
     TestRequest,
 )
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
-from web.shared.grpc.convert import timestamp
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 10, 0, tzinfo=UTC)
@@ -51,10 +50,10 @@ def lab_order(**fields: Any) -> messages_pb2.LabOrder:
     values: dict[str, Any] = {
         "sample_id": "1",
         "test": messages_pb2.TEST_CBC,
-        "clinical_indication": messages_pb2.CLINICAL_INDICATION_SUSPECTED_ANAEMIA,
+        "screened": True,
         "registered_sex": messages_pb2.REGISTERED_SEX_FEMALE,
         "age": 32,
-        "collected_at": timestamp(NOW),
+        "sample_age_hours": 2,
     } | fields
     return messages_pb2.LabOrder(**values)
 
@@ -95,22 +94,19 @@ def test_a_lab_order_is_recorded_as_sent(
     endpoint.SendLabOrder(sent(lab_order()), timeout=10, metadata=DE_CEDER)
     test_request = TestRequest.objects.select_related("sample__practice").get()
     assert test_request.sample.sample_id == "1"
-    assert (test_request.test, test_request.clinical_indication) == (
-        OrderedTest.CBC,
-        ClinicalIndication.SUSPECTED_ANAEMIA,
-    )
+    assert (test_request.test, test_request.screened) == (OrderedTest.CBC, True)
     assert (test_request.registered_sex, test_request.age) == (RegisteredSex.FEMALE, 32)
-    assert test_request.collected_at == NOW
+    assert test_request.sample_age_hours == 2
     # The practice its call named, by its name's slug; no general practitioner.
     assert test_request.sample.practice.name == "De Ceder"
 
 
-# Every part of a lab order but its clinical indication, which ferritin takes
-# none of, from the descriptor, so a new part is covered too.
+# Every part of a lab order but its screened, which ferritin takes none of,
+# from the descriptor, so a new part is covered too.
 PARTS = [
     field.name
     for field in messages_pb2.LabOrder.DESCRIPTOR.fields
-    if field.name != "clinical_indication"
+    if field.name != "screened"
 ]
 
 
@@ -205,10 +201,10 @@ def test_a_released_lab_report_is_fetched_until_acknowledged(
         details=LabOrderDetails(
             sample_id="1",
             test=OrderedTest.CBC,
-            clinical_indication=ClinicalIndication.SUSPECTED_ANAEMIA,
+            screened=True,
             registered_sex=RegisteredSex.FEMALE,
             age=32,
-            collected_at=NOW,
+            sample_age_hours=2,
         ),
     ).run_analyser(directory=tmp_path, now=NOW)
     # As the deployed screening model would have decided (features/hospital/screening.feature).

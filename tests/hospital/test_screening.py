@@ -23,13 +23,12 @@ from web.hospital.analyser.models import Participant
 from web.hospital.deployment.model_files import sha256
 from web.hospital.deployment.models import Deployment, TargetSensitivity
 from web.hospital.lab.models import (
-    SCREENED_INDICATIONS,
     LabOrderDetails,
     Sample,
     ScreeningResult,
     TestRequest,
 )
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 # Scenarios: screening a CBC when the analyser runs (features/hospital/screening.feature).
@@ -133,7 +132,7 @@ def changed_on_disk(world: World, run_id: str) -> None:
 def lab_sample(
     world: World,
     test: OrderedTest,
-    clinical_indication: ClinicalIndication | None,
+    screened: bool | None,
     sex: RegisteredSex,
     age: int,
 ) -> None:
@@ -146,39 +145,34 @@ def lab_sample(
         details=LabOrderDetails(
             sample_id=str(seqn),
             test=test,
-            clinical_indication=clinical_indication,
+            screened=screened,
             registered_sex=sex,
             age=age,
-            collected_at=NOW,
+            sample_age_hours=1,
         ),
     )
 
 
-@given(parsers.parse("a CBC sample of a woman aged {age:d} for a screened indication"))
+@given(parsers.parse("a CBC sample of a woman aged {age:d} the practice screened"))
 def eligible_cbc(world: World, age: int) -> None:
-    lab_sample(
-        world,
-        OrderedTest.CBC,
-        ClinicalIndication.SUSPECTED_ANAEMIA,
-        RegisteredSex.FEMALE,
-        age,
-    )
+    lab_sample(world, OrderedTest.CBC, True, RegisteredSex.FEMALE, age)
 
 
 @given(
     parsers.re(
-        r"a CBC sample (?P<indication>for a screened indication"
-        r"|for an indication not screened),"
+        r"a CBC sample (?P<screened>the practice screened"
+        r"|the practice did not screen),"
         r" registered sex (?P<sex>\w+), aged (?P<age>\d+)"
     )
 )
-def cbc(world: World, indication: str, sex: str, age: str) -> None:
-    chosen = (
-        ClinicalIndication.SUSPECTED_ANAEMIA
-        if indication == "for a screened indication"
-        else ClinicalIndication.OTHER
+def cbc(world: World, screened: str, sex: str, age: str) -> None:
+    lab_sample(
+        world,
+        OrderedTest.CBC,
+        screened == "the practice screened",
+        RegisteredSex(sex),
+        int(age),
     )
-    lab_sample(world, OrderedTest.CBC, chosen, RegisteredSex(sex), int(age))
 
 
 @given(parsers.parse("a ferritin sample of a woman aged {age:d}"))
@@ -272,43 +266,11 @@ def released(world: World, suggested: str) -> None:
     assert test_request.ferritin_suggested is (suggested == "with")
 
 
-@pytest.mark.parametrize(
-    ("indication", "screened"),
-    [
-        ("suspected_anaemia", True),
-        ("suspected_ibs", True),
-        ("unexplained_fatigue", True),
-        ("start_of_pregnancy", False),
-        ("ckd_follow_up", False),
-        ("other", False),
-    ],
-)
-def test_screened_indications_are_where_the_guidelines_order_a_cbc_without_ferritin(
-    indication: str, screened: bool
-) -> None:
-    assert (ClinicalIndication(indication) in SCREENED_INDICATIONS) is screened
-
-
-def test_every_indication_is_answered() -> None:
-    assert {choice.value for choice in ClinicalIndication} == {
-        "suspected_anaemia",
-        "suspected_ibs",
-        "unexplained_fatigue",
-        "start_of_pregnancy",
-        "ckd_follow_up",
-        "other",
-    }
-
-
 @pytest.mark.parametrize("sex", RegisteredSex)
 @pytest.mark.parametrize("age", [17, 18, 49, 50])
 def test_the_lab_screens_exactly_whom_the_model_was_trained_on(
     sex: RegisteredSex, age: int
 ) -> None:
-    test_request = TestRequest(
-        clinical_indication=ClinicalIndication.SUSPECTED_ANAEMIA,
-        registered_sex=sex,
-        age=age,
-    )
+    test_request = TestRequest(screened=True, registered_sex=sex, age=age)
     trained_on = eligible(pd.Series([sex.label]), pd.Series([age])).iloc[0]
     assert test_request.is_eligible() is bool(trained_on)

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from ml.cohort import FEATURES
 from tests.conftest import make_user
 from tests.django_settings import _test_settings
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -61,9 +61,10 @@ def receive_lab_order(
     now: "datetime",
     sex: "RegisteredSex" = RegisteredSex.FEMALE,
     age: int = 32,
+    screened: bool = True,
 ) -> "TestRequest":
     """A lab order as the hospital's lab-order endpoint records it, from the
-    practice make_practice() adds; a CBC for a screened indication."""
+    practice make_practice() adds; a CBC the practice screened."""
     from web.hospital.lab.models import LabOrderDetails, TestRequest
 
     return TestRequest.objects.receive(
@@ -71,12 +72,10 @@ def receive_lab_order(
         details=LabOrderDetails(
             sample_id=sample_id,
             test=test,
-            clinical_indication=ClinicalIndication.SUSPECTED_ANAEMIA
-            if test.takes_indication()
-            else None,
+            screened=screened if test.takes_indication() else None,
             registered_sex=sex,
             age=age,
-            collected_at=now,
+            sample_age_hours=2,
         ),
     )
 

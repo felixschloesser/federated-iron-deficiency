@@ -48,9 +48,9 @@ class Summary:
 class LabRecordQuerySet(models.QuerySet["LabRecord"]):
     def eligible(self) -> LabRecordQuerySet:
         """The past patients a training cohort holds, in the order the laboratory
-        recorded them: eligible, with a complete CBC ordered for a screened
-        indication, a ferritin and a CRP result. None is at the start of
-        pregnancy, because the model learns only from CBCs like those it screens."""
+        recorded them: eligible, with a complete CBC the practice screened, a
+        ferritin and a CRP result. None is at the start of pregnancy, because
+        the model learns only from CBCs like those it screens."""
         return self._eligible_but_for_crp().filter(crp__isnull=False)
 
     def _eligible_but_for_crp(self) -> LabRecordQuerySet:
@@ -117,8 +117,8 @@ class LabRecord(models.Model):
     ferritin = models.FloatField(null=True, blank=True)
     # C-reactive protein, mg/L; None when none was measured.
     crp = models.FloatField(null=True, blank=True)
-    # Whether the CBC was ordered for a screened indication. Not the indication
-    # itself: this is all a training cohort needs of it.
+    # The practice's yes/no, by the shared rule: whether its CBC was screened.
+    # Never the indication itself: this is all a training cohort needs of it.
     screened = models.BooleanField()
 
     objects = LabRecordQuerySet.as_manager()

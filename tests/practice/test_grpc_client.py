@@ -26,7 +26,6 @@ from web.practice import grpc_client
 from web.practice.models import Laboratory, LabReport, Order, Patient
 from web.shared.accounts.models import User
 from web.shared.grpc import messages_pb2
-from web.shared.grpc.convert import to_proto
 from web.shared.vocabulary import ClinicalIndication, RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
@@ -72,12 +71,13 @@ def test_a_placed_order_reaches_the_hospital_as_its_lab_order(
     (sent,) = fake_laboratory.laboratory.lab_orders
     assert sent.sample_id == placed.sample.sample_id.value
     assert sent.test == messages_pb2.TEST_CBC
-    assert (
-        sent.clinical_indication == messages_pb2.CLINICAL_INDICATION_UNEXPLAINED_FATIGUE
-    )
+    # Unexplained fatigue is screened by the shared rule.
+    assert sent.screened is True
     assert sent.registered_sex == messages_pb2.REGISTERED_SEX_FEMALE
     assert sent.age == 32
-    assert sent.collected_at.ToDatetime(tzinfo=UTC) == placed.sample.collected_at
+    # Collected and sent at NOW: no timestamp crosses, only the sample's age.
+    assert sent.HasField("sample_age_hours")
+    assert sent.sample_age_hours == 0
     # The practice by its name's slug, in the call's metadata; no general
     # practitioner.
     assert fake_laboratory.laboratory.callers == ["de-ceder"]
@@ -200,17 +200,30 @@ def test_the_orders_page_says_a_lab_order_was_rejected(
     assertContains(response, '<td data-label="Lab report">Lab order rejected</td>')
 
 
+# The shared rule (ClinicalIndication.is_screened): a CBC is screened where
+# the guidelines order one without ferritin first. Every indication is
+# answered; a new one fails here until it is placed on purpose.
+SCREENED = {
+    ClinicalIndication.SUSPECTED_ANAEMIA: True,
+    ClinicalIndication.SUSPECTED_IBS: True,
+    ClinicalIndication.UNEXPLAINED_FATIGUE: True,
+    ClinicalIndication.START_OF_PREGNANCY: False,
+    ClinicalIndication.CKD_FOLLOW_UP: False,
+    ClinicalIndication.OTHER: False,
+}
+
+
 @pytest.mark.parametrize("indication", list(ClinicalIndication))
-def test_the_lab_order_names_the_indication_for_the_hospital_to_decide(
+def test_the_lab_order_carries_the_shared_rules_yes_no_never_the_indication(
     practice: Laboratory, fake_laboratory: Running, indication: ClinicalIndication
 ) -> None:
-    """The laboratory, not the practice, decides whether an indication is
-    screened (features/hospital/screening.feature): the lab order names it."""
+    """The practice decides whether a CBC is screened and the hospital hears
+    only that yes/no (features/hospital/screening.feature): which of the six
+    indications, pregnancy included, never crosses."""
     send_cbc(practice, indication)
     (sent,) = fake_laboratory.laboratory.lab_orders
-    assert sent.clinical_indication == to_proto(
-        indication, messages_pb2.ClinicalIndication
-    )
+    assert sent.screened is SCREENED[indication]
+    assert "indication" not in {field.name for field in sent.DESCRIPTOR.fields}
 
 
 def released_ferritin(
@@ -351,9 +364,10 @@ def test_placing_an_order_sends_its_lab_order(
     record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
     client.force_login(owner)
     client.post(new_order_url(client, record))
-    assert [sent.sample_id for sent in fake_laboratory.laboratory.lab_orders] == [
-        latest_sample_id(record)
-    ]
+    (sent,) = fake_laboratory.laboratory.lab_orders
+    assert sent.sample_id == latest_sample_id(record)
+    # A ferritin order carries no screened: it is never screened.
+    assert not sent.HasField("screened")
     assert Order.objects.get(test=OrderedTest.FERRITIN).sent_at is not None
 
 

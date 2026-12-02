@@ -1,11 +1,13 @@
 Feature: Screening a CBC
-  The deployed screening model screens a CBC only for a screened indication (suspected
-  anaemia, suspected irritable bowel syndrome or unexplained fatigue; the lab
-  order names the clinical indication and the hospital decides) in a woman
-  aged 18–49. Only the result and the screening model that produced it are
-  stored, never a score: ferritin suggested, ferritin not suggested, not
-  screened (outside the screening, never why) or screening failed (no usable
-  deployed screening model; which fault, the Models page says).
+  The deployed screening model screens a CBC only when the practice screened
+  it — the practice decides by the shared rule (a CBC ordered for suspected
+  anaemia, suspected irritable bowel syndrome or unexplained fatigue is
+  screened) and the lab order carries only that yes/no, never the clinical
+  indication — in a woman aged 18–49. Only the result and the screening model
+  that produced it are stored, never a score: ferritin suggested, ferritin not
+  suggested, not screened (outside the screening, never why) or screening
+  failed (no usable deployed screening model; which fault, the Models page
+  says).
 
   Every analysed CBC gets a result and its lab report at once.
 
@@ -14,7 +16,7 @@ Feature: Screening a CBC
 
   Scenario Outline: The model's decision becomes the result
     Given the laboratory director deployed "1" at threshold 0.5
-    And a CBC sample of a woman aged 30 for a screened indication
+    And a CBC sample of a woman aged 30 the practice screened
     And the deployed screening model scores the sample <side> the threshold
     When laboratory staff run the analyser
     Then the screening result is "<result>"
@@ -26,7 +28,7 @@ Feature: Screening a CBC
 
   Scenario Outline: The lab report says only whether ferritin is suggested
     Given the laboratory director deployed "1" at threshold 0.5
-    And a CBC sample of a woman aged 30 for a screened indication
+    And a CBC sample of a woman aged 30 the practice screened
     And the deployed screening model scores the sample <side> the threshold
     When laboratory staff run the analyser
     Then the lab report is released <suggested> ferritin suggested
@@ -37,22 +39,22 @@ Feature: Screening a CBC
       | below | without   |
 
   Scenario Outline: A CBC outside the screening is not eligible, never why
-    Given a CBC sample <indication>, registered sex <sex>, aged <age>
+    Given a CBC sample <screened>, registered sex <sex>, aged <age>
     When laboratory staff run the analyser
     Then the screening result is "not screened"
     And the lab report is released without ferritin suggested
 
     Examples:
-      | indication                       | sex    | age |
-      | for an indication not screened   | female | 30  |
-      | for a screened indication        | male   | 30  |
-      | for a screened indication        | female | 17  |
-      | for a screened indication        | female | 50  |
-      | for an indication not screened   | male   | 70  |
+      | screened                     | sex    | age |
+      | the practice did not screen  | female | 30  |
+      | the practice screened        | male   | 30  |
+      | the practice screened        | female | 17  |
+      | the practice screened        | female | 50  |
+      | the practice did not screen  | male   | 70  |
 
   Scenario Outline: The age range includes its ends
     Given the laboratory director deployed "1" at threshold 0.5
-    And a CBC sample for a screened indication, registered sex female, aged <age>
+    And a CBC sample the practice screened, registered sex female, aged <age>
     When laboratory staff run the analyser
     Then the sample is screened by the model
 
@@ -63,19 +65,19 @@ Feature: Screening a CBC
 
   Scenario: The result records the screening model that produced it
     Given the laboratory director deployed "1" at threshold 0.4
-    And a CBC sample of a woman aged 30 for a screened indication
+    And a CBC sample of a woman aged 30 the practice screened
     When laboratory staff run the analyser
     Then the screening result records screening model "1", its SHA-256 and threshold 0.4
 
   Scenario: No score is stored
     Given the laboratory director deployed "1" at threshold 0.5
-    And a CBC sample of a woman aged 30 for a screened indication
+    And a CBC sample of a woman aged 30 the practice screened
     When laboratory staff run the analyser
     Then no stored field of the sample or its screening result holds a score
 
   Scenario Outline: Without a usable deployed screening model screening fails
     Given <state>
-    And a CBC sample of a woman aged 30 for a screened indication
+    And a CBC sample of a woman aged 30 the practice screened
     When laboratory staff run the analyser
     Then the screening result is "screening failed"
     And the lab report is released without ferritin suggested
