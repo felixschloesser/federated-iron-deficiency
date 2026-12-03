@@ -11,6 +11,7 @@
 {% if provided %}
 <p><strong>Provided</strong> on {{ provided.provided_at|date:"j M Y, H:i" }}: {{ provided.past_patients }} past patients, {{ provided.iron_deficient }} of them iron deficient.</p>
 <p><small>SHA-256 {{ provided.sha256 }}</small></p>
+{% if opted_out_since %}<p><mark>Since it was provided, practices opted {{ opted_out_since }} of its past patients out of training. They stay in it until you replace it.</mark></p>{% endif %}
 <p>Withdrawing ends this hospital's part in a training run from its next round.</p>
 {% include "includes/action_button.html" with url=withdraw_url label="Withdraw the training cohort" %}
 {% else %}
@@ -18,7 +19,7 @@
 {% endif %}
 
 <h2>From the lab records</h2>
-<p>Providing now would hold {{ summary.past_patients }} past patients, {{ summary.iron_deficient }} of them iron deficient.{% if summary.without_crp %} It leaves out {{ summary.without_crp }} eligible past patients without a CRP result.{% endif %}</p>
+<p>Providing now would hold {{ summary.past_patients }} past patients, {{ summary.iron_deficient }} of them iron deficient.{% if summary.without_crp %} It leaves out {{ summary.without_crp }} eligible past patients without a CRP result.{% endif %}{% if summary.opted_out %} It leaves out {{ summary.opted_out }} past patients opted out of training.{% endif %}</p>
 {% if provided %}
 {% include "includes/action_button.html" with url=provide_url label="Replace it with this training cohort" %}
 {% else %}

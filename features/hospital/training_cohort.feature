@@ -27,6 +27,23 @@ Feature: Providing the training cohort
   Scenario: A sample its practice opted out of training stays out of the training cohort
     Given the practice opted the samples of 3 eligible past patients out of training
     Then providing would hold 517 past patients, 20 of them iron deficient
+    And providing would leave out 3 past patients opted out of training
+
+  Scenario: The director sees opt-outs that came after the training cohort was provided
+    A provided training cohort is a file the startup's code reads in every
+    run; an opt-out reaches it only when the director provides again. Nothing
+    happens by itself, so that one request cannot stop a hospital's training.
+    Given the practice opted the samples of 2 eligible past patients out of training
+    And the laboratory director provided the training cohort
+    When the practice opts the samples of 3 eligible past patients out of training
+    Then the provided training cohort holds 3 past patients opted out of training since
+
+  Scenario: Providing again leaves the opted-out past patients out
+    Given the laboratory director provided the training cohort
+    And the practice opted the samples of 3 eligible past patients out of training
+    When the laboratory director provides the training cohort
+    Then the startup's code at this hospital finds 517 rows of the 13 CBC values, age and the label, and nothing else
+    And the provided training cohort holds 0 past patients opted out of training since
 
   Scenario: With inflammation, ferritin below 70 counts as iron deficient
     Given lab records of 4 eligible past patients with inflammation and ferritin 40

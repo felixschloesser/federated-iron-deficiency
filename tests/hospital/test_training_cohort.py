@@ -73,12 +73,14 @@ def records_not_screened(count: int) -> None:
     make_lab_records(count, screened=False)
 
 
-@given(
-    parsers.parse(
-        "the practice opted the samples of {count:d} eligible past patients out of"
-        " training"
-    )
+OPTS_OUT = (
+    r"the practice (?:opts|opted) the samples of (?P<count>\d+) eligible past"
+    r" patients out of training$"
 )
+
+
+@given(parsers.re(OPTS_OUT), converters={"count": int})
+@when(parsers.re(OPTS_OUT), converters={"count": int})
 def samples_opted_out(count: int) -> None:
     from web.hospital.cohort.models import LabRecord
     from web.hospital.lab.models import Sample
@@ -184,6 +186,31 @@ def summary(count: int, deficient: int) -> None:
 
     held = LabRecord.objects.summary()
     assert (held.past_patients, held.iron_deficient) == (count, deficient)
+
+
+@then(
+    parsers.parse(
+        "providing would leave out {count:d} past patients opted out of training"
+    )
+)
+def left_out_opted_out(count: int) -> None:
+    from web.hospital.cohort.models import LabRecord
+
+    assert LabRecord.objects.summary().opted_out == count
+
+
+@then(
+    parsers.parse(
+        "the provided training cohort holds {count:d} past patients opted out of"
+        " training since"
+    )
+)
+def opted_out_since(count: int) -> None:
+    from web.hospital.cohort.models import LabRecord, TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert provided.opted_out_since(LabRecord.objects.summary()) == count
 
 
 @then(
