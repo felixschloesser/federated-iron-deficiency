@@ -128,6 +128,16 @@ def test_a_lab_order_missing_any_part_is_refused(
     assert not TestRequest.objects.exists()
 
 
+def test_a_cbc_order_without_screened_is_refused_on_that_part(
+    endpoint: messages_pb2_grpc.LaboratoryStub,
+) -> None:
+    order = lab_order()
+    order.ClearField("screened")
+    refused = refusal(endpoint.SendLabOrder, sent(order))
+    assert violations(refused) == [("screened", "screened_required")]
+    assert not TestRequest.objects.exists()
+
+
 def test_a_lab_order_for_a_test_the_contract_lacks_is_refused(
     endpoint: messages_pb2_grpc.LaboratoryStub,
 ) -> None:
@@ -206,6 +216,7 @@ def test_a_released_lab_report_is_fetched_until_acknowledged(
             age=32,
             sample_age_hours=2,
         ),
+        now=NOW,
     ).run_analyser(directory=tmp_path, now=NOW)
     # As the deployed screening model would have decided (features/hospital/screening.feature).
     TestRequest.objects.filter(pk=test_request.pk).update(
@@ -243,7 +254,7 @@ def test_an_opt_out_marks_the_sample(
         timeout=10,
         metadata=DE_CEDER,
     )
-    assert Sample.objects.get().opted_out_at is not None
+    assert Sample.objects.get().opted_out
 
 
 def test_an_opt_out_naming_a_sample_the_practice_never_sent_is_refused(

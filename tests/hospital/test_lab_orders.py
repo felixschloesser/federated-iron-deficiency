@@ -2,7 +2,7 @@
 (features/hospital/lab_orders.feature), against TestRequest.objects; the gRPC
 endpoint around them is tests/hospital/test_grpc_server.py."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -27,17 +27,27 @@ def knows_practices(name: str, first: str, second: str) -> None:
         Practice.objects.add(name=practice)
 
 
-def receive(practice: str, sample_id: str, test: OrderedTest) -> TestRequest:
+def receive(
+    practice: str,
+    sample_id: str,
+    test: OrderedTest,
+    screened: bool | None = None,
+) -> TestRequest:
+    """A lab order as the practice sends it: a CBC it screens, unless
+    `screened` says otherwise; ferritin with no yes or no."""
+    if screened is None and test.takes_indication():
+        screened = True
     return TestRequest.objects.receive(
         practice=Practice.objects.get(name=practice),
         details=LabOrderDetails(
             sample_id=sample_id,
             test=test,
-            screened=True if test.takes_indication() else None,
+            screened=screened,
             registered_sex=RegisteredSex.FEMALE,
             age=32,
             sample_age_hours=1,
         ),
+        now=NOW,
     )
 
 
@@ -51,6 +61,53 @@ SENDS = (
 @given(parsers.re(SENDS))
 def sends(practice: str, sample_id: str) -> None:
     receive(practice, sample_id, OrderedTest.CBC)
+
+
+@when(
+    parsers.parse(
+        'practice "{practice}" sends a lab order for a CBC on sample "{sample_id}"'
+        " that does not say whether it is screened"
+    )
+)
+def sends_cbc_without_screened(world: World, practice: str, sample_id: str) -> None:
+    try:
+        TestRequest.objects.receive(
+            practice=Practice.objects.get(name=practice),
+            details=LabOrderDetails(
+                sample_id=sample_id,
+                test=OrderedTest.CBC,
+                screened=None,
+                registered_sex=RegisteredSex.FEMALE,
+                age=32,
+                sample_age_hours=1,
+            ),
+            now=NOW,
+        )
+    except ValidationError as error:
+        world["refused"] = error
+
+
+@when(
+    parsers.parse(
+        'practice "{practice}" sends a lab order for ferritin on sample'
+        ' "{sample_id}" that says it is screened'
+    )
+)
+def sends_ferritin_screened(world: World, practice: str, sample_id: str) -> None:
+    try:
+        receive(practice, sample_id, OrderedTest.FERRITIN, screened=True)
+    except ValidationError as error:
+        world["refused"] = error
+
+
+@then(parsers.parse('the lab order is refused with code "{code}"'))
+def lab_order_refused(world: World, code: str) -> None:
+    assert [error.code for error in world["refused"].error_dict["screened"]] == [code]
+
+
+@then(parsers.parse('"{name}" has no test request on sample "{sample_id}"'))
+def no_test_request(name: str, sample_id: str) -> None:
+    assert not TestRequest.objects.filter(sample__sample_id=sample_id).exists()
 
 
 @given(
@@ -128,25 +185,23 @@ def fetches_none(practice: str) -> None:
 
 OPTS_OUT = (
     r'practice "(?P<practice>[^"]+)" (?:opts|opted) sample "(?P<sample_id>[^"]+)"'
-    r" out of training(?P<later> an hour later)?$"
+    r" out of training$"
 )
 
 
 @when(parsers.re(OPTS_OUT))
 @given(parsers.re(OPTS_OUT))
-def opts_out(world: World, practice: str, sample_id: str, later: str | None) -> None:
+def opts_out(world: World, practice: str, sample_id: str) -> None:
     try:
         Sample.objects.opt_out(
-            practice=Practice.objects.get(name=practice),
-            sample_id=sample_id,
-            now=NOW + timedelta(hours=1) if later else NOW,
+            practice=Practice.objects.get(name=practice), sample_id=sample_id
         )
     except ValidationError as error:
         world["refused"] = error
 
 
-def opted_out_at(practice: str, sample_id: str) -> datetime | None:
-    return Sample.objects.get(practice__name=practice, sample_id=sample_id).opted_out_at
+def opted_out(practice: str, sample_id: str) -> bool:
+    return Sample.objects.get(practice__name=practice, sample_id=sample_id).opted_out
 
 
 @then(
@@ -155,14 +210,8 @@ def opted_out_at(practice: str, sample_id: str) -> datetime | None:
         " of training"
     )
 )
-@then(
-    parsers.parse(
-        '"{name}" holds sample "{sample_id}" of practice "{practice}" as opted out'
-        " since the first time"
-    )
-)
 def holds_as_opted_out(name: str, sample_id: str, practice: str) -> None:
-    assert opted_out_at(practice, sample_id) == NOW
+    assert opted_out(practice, sample_id)
 
 
 @then(
@@ -171,7 +220,7 @@ def holds_as_opted_out(name: str, sample_id: str, practice: str) -> None:
     )
 )
 def holds_as_not_opted_out(name: str, sample_id: str, practice: str) -> None:
-    assert opted_out_at(practice, sample_id) is None
+    assert not opted_out(practice, sample_id)
 
 
 @then("opting out is refused as naming an unknown sample")

@@ -150,6 +150,7 @@ def lab_sample(
             age=age,
             sample_age_hours=1,
         ),
+        now=NOW,
     )
 
 

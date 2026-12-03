@@ -75,12 +75,13 @@ class Practice(models.Model):
 
 class SampleManager(models.Manager["Sample"]):
     @transaction.atomic
-    def opt_out(self, *, practice: Practice, sample_id: str, now: datetime) -> Sample:
+    def opt_out(self, *, practice: Practice, sample_id: str) -> Sample:
         """Record that `practice` opted its sample out of training: what was
         measured on it stays out of every training cohort provided from now on.
-        The practice names the sample, never the patient who asked. Opting out
-        again keeps the first time. Raises ValidationError if the practice sent
-        no such sample."""
+        The practice names the sample, never the patient who asked, and no time
+        is kept: a patient's samples are opted out together, so the time would
+        say which samples are one patient's. Raises ValidationError if the
+        practice sent no such sample."""
         sample = self.filter(practice=practice, sample_id=sample_id).first()
         if sample is None:
             raise ValidationError(
@@ -91,9 +92,9 @@ class SampleManager(models.Manager["Sample"]):
                     )
                 }
             )
-        if sample.opted_out_at is None:
-            sample.opted_out_at = now
-            sample.save(update_fields=["opted_out_at"])
+        if not sample.opted_out:
+            sample.opted_out = True
+            sample.save(update_fields=["opted_out"])
         return sample
 
 
@@ -107,8 +108,8 @@ class Sample(models.Model):
         Practice, on_delete=models.PROTECT, related_name="samples"
     )
     sample_id = models.CharField(max_length=20)
-    # When its practice opted it out of training; None while it has not.
-    opted_out_at = models.DateTimeField(null=True, blank=True)
+    # Whether its practice opted it out of training; never when.
+    opted_out = models.BooleanField(default=False)
 
     objects = SampleManager()
 
@@ -158,7 +159,7 @@ class TestRequestManager(models.Manager["TestRequest"]):
             self.filter(analysed_at__isnull=True)
             .annotate(stored_sample=Exists(analysed_on_same_sample))
             .select_related("sample")
-            .order_by("pk")
+            .order_by("arrived_at", "pk")
         )
 
     def analysed(self) -> models.QuerySet[TestRequest]:
@@ -183,10 +184,15 @@ class TestRequestManager(models.Manager["TestRequest"]):
         )
 
     @transaction.atomic
-    def receive(self, *, practice: Practice, details: LabOrderDetails) -> TestRequest:
+    def receive(
+        self, *, practice: Practice, details: LabOrderDetails, now: datetime
+    ) -> TestRequest:
         """Receive a lab order from `practice` as a test request, recorded once
         however often it arrives. Raises ValidationError with one error for each
-        part the Sample or TestRequest fields refuse (web/shared/parsing.py)."""
+        part the Sample or TestRequest fields refuse (web/shared/parsing.py), and
+        on `screened` when a CBC order does not say whether it is screened or a
+        ferritin order does: the hospital screens what the practice says to, so
+        a CBC without the yes or no would quietly go unscreened."""
         values = parsed(
             (Sample, {"sample_id": details.sample_id}),
             (
@@ -200,11 +206,32 @@ class TestRequestManager(models.Manager["TestRequest"]):
                 },
             ),
         )
+        if Test(values["test"]).takes_indication():
+            if values["screened"] is None:
+                raise ValidationError(
+                    {
+                        "screened": ValidationError(
+                            "A CBC order says whether the CBC is screened.",
+                            code="screened_required",
+                        )
+                    }
+                )
+        elif values["screened"] is not None:
+            raise ValidationError(
+                {
+                    "screened": ValidationError(
+                        "A ferritin order says nothing of screening.",
+                        code="screened_not_for_ferritin",
+                    )
+                }
+            )
         sample, _ = Sample.objects.get_or_create(
             practice=practice, sample_id=values.pop("sample_id")
         )
         test_request, _ = self.get_or_create(
-            sample=sample, test=values.pop("test"), defaults=values
+            sample=sample,
+            test=values.pop("test"),
+            defaults={**values, "arrived_at": now},
         )
         return test_request
 
@@ -246,6 +273,10 @@ class TestRequest(models.Model):
     # How old the sample was when the lab order arrived, in whole hours: what
     # the laboratory needs to judge its values, not when it was collected.
     sample_age_hours = models.PositiveSmallIntegerField()
+    # When the lab order arrived, so the laboratory knows how old the sample is
+    # now. With sample_age_hours it gives the collection time to the hour; the
+    # laboratory knows that much anyway, as it sees the order arrive.
+    arrived_at = models.DateTimeField()
     # None until the analyser has run.
     analysed_at = models.DateTimeField(null=True, blank=True)
     results = models.JSONField(null=True, blank=True)
@@ -271,10 +302,24 @@ class TestRequest(models.Model):
             models.UniqueConstraint(
                 fields=["sample", "test"], name="one_test_per_sample"
             ),
+            models.CheckConstraint(
+                condition=models.Q(test=Test.CBC, screened__isnull=False)
+                | models.Q(test=Test.FERRITIN, screened__isnull=True),
+                name="screened_says_of_a_cbc_only",
+                violation_error_code="screened_says_of_a_cbc_only",
+                violation_error_message="Only a CBC says whether it is screened.",
+            ),
         )
 
     def __str__(self) -> str:
         return f"{self.sample.sample_id} {self.test}"
+
+    def sample_age_hours_at(self, now: datetime) -> int:
+        """How old the sample is at `now`, in whole hours: its age when the lab
+        order arrived, and the hours since."""
+        return self.sample_age_hours + int(
+            (now - self.arrived_at).total_seconds() // 3600
+        )
 
     def is_eligible(self) -> bool:
         """Whether the screening covers the CBC: the practice screened it, and

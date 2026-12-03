@@ -5,6 +5,7 @@ installs, stores and serves, is in test_party_isolation.py. Each test's
 docstring states its pass/fail measure."""
 
 import ast
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -147,13 +148,21 @@ def test_every_role_logs_in_to_exactly_one_party() -> None:
 
 
 def lines_of(*patterns: str) -> Iterator[tuple[str, int, str]]:
-    for pattern in patterns:
-        for path in sorted(ROOT.rglob(pattern)):
-            rel = path.relative_to(ROOT)
-            if any(part.startswith(".") for part in rel.parts):
-                continue
-            for number, line in enumerate(path.read_text().splitlines(), start=1):
-                yield rel.as_posix(), number, line
+    """Each line of the files git tracks that match `patterns`: the code a
+    commit holds, never a gitignored download such as sources/."""
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "--", *patterns],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split("\0")
+    for rel in sorted(filter(None, tracked)):
+        if any(part.startswith(".") for part in Path(rel).parts):
+            continue
+        text = (ROOT / rel).read_text()
+        for number, line in enumerate(text.splitlines(), start=1):
+            yield rel, number, line
 
 
 # Split so that this file does not match its own patterns.
@@ -169,6 +178,7 @@ ALLOWED_SUPPRESSION = (
 )
 
 
+@pytest.mark.subprocess
 def test_no_output_escapes_escaping_and_no_view_skips_csrf() -> None:
     """Pass: no template or module marks output safe or exempts a view from CSRF."""
     found = [
@@ -180,6 +190,7 @@ def test_no_output_escapes_escaping_and_no_view_skips_csrf() -> None:
     assert found == []
 
 
+@pytest.mark.subprocess
 def test_no_warning_or_type_error_is_suppressed() -> None:
     """A suppressed warning hides the condition it warns of. Pass: no module or
     config file suppresses a lint, type or Python warning, but for the one line

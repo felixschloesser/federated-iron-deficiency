@@ -23,10 +23,15 @@ class TrainingCohortView(LaboratoryDirectorRequiredMixin, TemplateView):
     template_name = "cohort/training_cohort.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        provided = TrainingCohort.objects.provided()
+        summary = LabRecord.objects.summary()
         return {
             **super().get_context_data(**kwargs),
-            "provided": TrainingCohort.objects.provided(),
-            "summary": LabRecord.objects.summary(),
+            "provided": provided,
+            "summary": summary,
+            "opted_out_since": None
+            if provided is None
+            else provided.opted_out_since(summary),
             "cbc_values": len(CBC_VARS),
             "iron_deficiency": IRON_DEFICIENCY,
             "provide_url": reverse("cohort:provide"),

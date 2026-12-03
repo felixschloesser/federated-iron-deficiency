@@ -22,7 +22,11 @@ class ToAnalyseView(LaboratoryStaffRequiredMixin, TemplateView):
     template_name = "lab/to_analyse.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        test_requests = TestRequest.objects.to_analyse()
+        now = timezone.now()
+        test_requests = [
+            (test_request, test_request.sample_age_hours_at(now))
+            for test_request in TestRequest.objects.to_analyse()
+        ]
         return {**super().get_context_data(**kwargs), "test_requests": test_requests}
 
 

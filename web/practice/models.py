@@ -4,6 +4,7 @@ features/practice/reports.feature)."""
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import NamedTuple
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -82,6 +83,14 @@ class PatientQuerySet(models.QuerySet["Patient"]):
         return self.annotate(ferritin_suggested=_awaits_ferritin())
 
 
+class OptOutConfirmations(NamedTuple):
+    """For how many of a patient's samples a laboratory confirmed her opt-out
+    of training."""
+
+    confirmed: int
+    samples: int
+
+
 class Patient(models.Model):
     name = models.CharField(max_length=100)
     registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
@@ -105,6 +114,19 @@ class Patient(models.Model):
         if self.opted_out_at is None:
             self.opted_out_at = now
             self.save(update_fields=["opted_out_at"])
+
+    def opt_out_confirmations(self) -> OptOutConfirmations:
+        """For how many of her samples a laboratory confirmed her opt-out, so
+        the practice can tell her whether it went through. A sample whose lab
+        order is not confirmed counts as not confirmed: the laboratory does not
+        know it yet."""
+        counts = self.samples.aggregate(
+            confirmed=models.Count(
+                "pk", filter=models.Q(opt_out_sent_at__isnull=False)
+            ),
+            samples=models.Count("pk"),
+        )
+        return OptOutConfirmations(counts["confirmed"], counts["samples"])
 
     @transaction.atomic
     def collect_sample(self, *, now: datetime, laboratory: Laboratory) -> "Sample":

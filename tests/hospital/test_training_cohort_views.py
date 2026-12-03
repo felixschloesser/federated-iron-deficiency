@@ -15,7 +15,8 @@ from tests.hospital.conftest import (
     make_laboratory_director,
     make_laboratory_staff_member,
 )
-from web.hospital.cohort.models import TrainingCohort
+from web.hospital.cohort.models import LabRecord, TrainingCohort
+from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role
 
@@ -85,6 +86,25 @@ def test_the_page_once_provided_offers_withdrawing(
         response,
         "Withdrawing ends this hospital's part in a training run from its next round.",
     )
+
+
+def test_the_page_says_how_many_were_opted_out_since_it_was_provided(
+    client: Client, director: User, cohort_dir: Path
+) -> None:
+    make_lab_records(520, iron_deficient=20)
+    client.post(reverse("cohort:provide"))
+    for record in LabRecord.objects.order_by("-pk")[:3]:
+        Sample.objects.opt_out(
+            practice=record.sample.practice, sample_id=record.sample.sample_id
+        )
+    response = client.get(reverse("cohort:training_cohort"))
+    assert response.context["opted_out_since"] == 3
+    assertContains(
+        response,
+        "Since it was provided, practices opted 3 of its past patients out of"
+        " training. They stay in it until you replace it.",
+    )
+    assertContains(response, "It leaves out 3 past patients opted out of training.")
 
 
 def test_providing_redirects_with_a_message(

@@ -2,7 +2,7 @@
 {% block title %}{{ patient.name }}{% endblock %}
 {% block content %}
 {% include "includes/index_header.html" with title=patient.name subtitle=subtitle actions=actions post_actions=post_actions %}
-{% if patient.opted_out_at %}<p><mark>Opted out of training since {{ patient.opted_out_at|date:"j M Y, H:i" }}</mark></p>{% endif %}
+{% if opt_out %}<p><mark>Opted out of training since {{ patient.opted_out_at|date:"j M Y, H:i" }}</mark>{% if opt_out.samples %} <small>A laboratory confirmed it for {{ opt_out.confirmed }} of {{ opt_out.samples }} sample{{ opt_out.samples|pluralize }}.</small>{% endif %}</p>{% endif %}
 {% for sample in samples %}
 <details{% if forloop.first %} open{% endif %}>
   <summary><h2>Sample <span class="sample-id">{{ sample.sample_id }}</span>, collected {{ sample.collected_at|date:"j M Y, H:i" }}, for {{ sample.laboratory }}</h2>{% if not forloop.first %}<small>{{ sample.tests_display|default:"No tests ordered yet" }}{% if sample.lab_order_rejected %} · Lab order rejected{% endif %}{% if sample.ferritin_suggested %} · Ferritin suggested{% endif %}</small>{% endif %}</summary>

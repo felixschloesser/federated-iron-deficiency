@@ -43,6 +43,14 @@ class Summary:
     # Past patients who are eligible except for the CRP result the label needs;
     # they are left out.
     without_crp: int
+    # Past patients who would be in it, but whose practice opted their sample
+    # out of training; they are left out.
+    opted_out: int
+
+
+# A lab record whose sample the practice that sent it has not opted out of
+# training.
+KEPT = Q(sample__opted_out=False)
 
 
 class LabRecordQuerySet(models.QuerySet["LabRecord"]):
@@ -51,15 +59,13 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
         recorded them: eligible, with a complete CBC the practice screened, a
         ferritin and a CRP result. None is at the start of pregnancy, because
         the model learns only from CBCs like those it screens."""
-        return self._eligible_but_for_crp().filter(crp__isnull=False)
+        return self._eligible_but_for_crp_and_opt_out().filter(KEPT, crp__isnull=False)
 
-    def _eligible_but_for_crp(self) -> LabRecordQuerySet:
+    def _eligible_but_for_crp_and_opt_out(self) -> LabRecordQuerySet:
         return self.filter(
             registered_sex=RegisteredSex.FEMALE,
             age__range=ELIGIBLE_AGES,
             screened=True,
-            # The practice that sent the sample may opt it out of training.
-            sample__opted_out_at__isnull=True,
             ferritin__isnull=False,
             cbc__has_keys=CBC_VARS,
         ).order_by("pk")
@@ -70,13 +76,17 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
         deficient = Q(ferritin__lt=FERRITIN_CUTOFF) | Q(
             crp__gt=INFLAMMATION_CRP, ferritin__lt=INFLAMED_FERRITIN_CUTOFF
         )
-        counts = self._eligible_but_for_crp().aggregate(
-            past_patients=Count("pk", filter=with_crp),
-            iron_deficient=Count("pk", filter=with_crp & deficient),
-            without_crp=Count("pk", filter=~with_crp),
+        counts = self._eligible_but_for_crp_and_opt_out().aggregate(
+            past_patients=Count("pk", filter=KEPT & with_crp),
+            iron_deficient=Count("pk", filter=KEPT & with_crp & deficient),
+            without_crp=Count("pk", filter=KEPT & ~with_crp),
+            opted_out=Count("pk", filter=~KEPT & with_crp),
         )
         return Summary(
-            counts["past_patients"], counts["iron_deficient"], counts["without_crp"]
+            counts["past_patients"],
+            counts["iron_deficient"],
+            counts["without_crp"],
+            counts["opted_out"],
         )
 
     def training_cohort(self) -> pd.DataFrame:
@@ -134,6 +144,7 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         """Extract the training cohort from the lab records and make it the one
         the startup's code at this hospital reads, replacing any provided before."""
         rows = LabRecord.objects.training_cohort()
+        opted_out = LabRecord.objects.summary().opted_out
         iron_deficient = int(rows["iron_deficient"].sum())
         refusals = [
             refusal
@@ -176,6 +187,7 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
             sha256=digest,
             past_patients=len(rows),
             iron_deficient=iron_deficient,
+            opted_out=opted_out,
             provided_at=now,
             provided_by=by,
         )
@@ -216,6 +228,9 @@ class TrainingCohort(models.Model):
     sha256 = models.CharField(max_length=64)
     past_patients = models.PositiveIntegerField()
     iron_deficient = models.PositiveIntegerField()
+    # How many past patients providing left out as opted out of training. Opting
+    # out is one-way, so any more since are in this cohort but opted out.
+    opted_out = models.PositiveIntegerField()
     provided_at = models.DateTimeField()
     provided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
@@ -253,6 +268,13 @@ class TrainingCohort(models.Model):
 
     def __str__(self) -> str:
         return self.sha256
+
+    def opted_out_since(self, summary: Summary) -> int:
+        """How many of its past patients their practice opted out of training
+        after it was provided, from the lab records' `summary`. They stay in it
+        until the director provides again: nothing happens by itself, so one
+        request cannot stop the hospital's training."""
+        return summary.opted_out - self.opted_out
 
     @transaction.atomic
     def withdraw(self, *, by: User, now: datetime) -> None:

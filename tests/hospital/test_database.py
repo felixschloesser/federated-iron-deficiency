@@ -6,6 +6,7 @@ import threading
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 
 pytestmark = [pytest.mark.subprocess, pytest.mark.django_db(transaction=True)]
 
@@ -38,6 +39,7 @@ def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
                 age=30,
                 sample_age_hours=1,
             ),
+            now=timezone.now(),
         )
     finally:
         commit.join()

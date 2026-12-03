@@ -164,6 +164,15 @@ def ready_to_analyse(world: World, test: str) -> None:
     assert world["test_request"] in TestRequest.objects.to_analyse()
 
 
+@then(
+    parsers.parse("{later:d} hours after it arrived, its sample is {hours:d} hours old")
+)
+def sample_age(world: World, later: int, hours: int) -> None:
+    # receive_lab_order sends a sample 2 hours old.
+    test_request = world["test_request"]
+    assert test_request.sample_age_hours_at(NOW + timedelta(hours=later)) == hours
+
+
 @then(parsers.re(r"its sample is (?P<negated>not )?a stored sample"))
 def stored_sample(world: World, negated: str | None) -> None:
     (row,) = [

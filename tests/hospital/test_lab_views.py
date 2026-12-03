@@ -1,11 +1,12 @@
 """Views of the laboratory side, and moving between the two roles' pages."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from pytest_django import DjangoAssertNumQueries
 from pytest_django.asserts import assertContains, assertNotContains
 
@@ -170,6 +171,16 @@ def test_to_analyse_shows_only_what_running_the_analyser_needs(
     ):
         assertNotContains(response, f'<th scope="col">{heading}</th>')
     assertNotContains(response, "· stored sample")
+
+
+def test_to_analyse_shows_how_old_the_sample_is_now(
+    client: Client, staff_member: User
+) -> None:
+    # Sent 2 hours old, it arrived 10 hours and a bit ago.
+    arrived = timezone.now() - timedelta(hours=10, minutes=5)
+    receive_lab_order(str(make_tube().seqn), OrderedTest.CBC, arrived)
+    response = logged_in(client, staff_member).get(reverse("lab:test_requests"))
+    assertContains(response, '<td data-label="Sample age">12&nbsp;h</td>', html=True)
 
 
 def test_to_analyse_marks_a_stored_sample(

@@ -42,19 +42,33 @@ Feature: Lab orders in, lab reports out, practice by practice
     Then acknowledging is refused as naming a lab report twice
     And practice "De Ceder" fetches the lab report on sample "135318"
 
+  Scenario: A CBC order that does not say whether it is screened is refused
+    The hospital screens what the practice says to screen; a CBC order
+    without that yes or no would quietly go unscreened.
+    When practice "De Ceder" sends a lab order for a CBC on sample "135318" that does not say whether it is screened
+    Then the lab order is refused with code "screened_required"
+    And "AZ Diest" has no test request on sample "135318"
+
+  Scenario: A ferritin order that says whether it is screened is refused
+    When practice "De Ceder" sends a lab order for ferritin on sample "135318" that says it is screened
+    Then the lab order is refused with code "screened_not_for_ferritin"
+    And "AZ Diest" has no test request on sample "135318"
+
   Scenario: A practice opts one of its samples out of training
     A patient tells her general practitioner that her records may train no
     model. The practice knows which samples are hers; the laboratory learns
-    only that this sample's results stay out of every training cohort.
+    only that this sample's results stay out of every training cohort. It
+    keeps no time of it: a patient's samples are opted out together, and the
+    time would say which samples are one patient's.
     Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
     When practice "De Ceder" opts sample "135318" out of training
     Then "AZ Diest" holds sample "135318" of practice "De Ceder" as opted out of training
 
-  Scenario: Opting a sample out again keeps when it was first opted out
+  Scenario: Opting a sample out again changes nothing
     Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
     And practice "De Ceder" opted sample "135318" out of training
-    When practice "De Ceder" opts sample "135318" out of training an hour later
-    Then "AZ Diest" holds sample "135318" of practice "De Ceder" as opted out since the first time
+    When practice "De Ceder" opts sample "135318" out of training
+    Then "AZ Diest" holds sample "135318" of practice "De Ceder" as opted out of training
 
   Scenario: A practice cannot opt out another practice's sample
     Given practice "De Ceder" sent a lab order for a CBC on sample "135318"

@@ -31,6 +31,9 @@ from web.hospital.lab.models import Sample, TestRequest
                 "registered_sex",
                 "age",
                 "sample_age_hours",
+                # When the order arrived: with the sample's age, the collection
+                # time to the hour, which the laboratory sees anyway.
+                "arrived_at",
                 "analysed_at",
                 "results",
                 "screening_result",
@@ -38,9 +41,10 @@ from web.hospital.lab.models import Sample, TestRequest
                 "report_acknowledged_at",
             },
         ),
-        # opted_out_at is when the practice opted the sample out of training;
-        # it says nothing about the patient.
-        (Sample, {"id", "practice", "sample_id", "opted_out_at"}),
+        # Whether the practice opted the sample out of training, and not when:
+        # a patient's samples are opted out together, so the time would say
+        # which samples are one patient's.
+        (Sample, {"id", "practice", "sample_id", "opted_out"}),
         (
             LabRecord,
             {
