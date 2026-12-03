@@ -189,7 +189,10 @@ class TestRequestManager(models.Manager["TestRequest"]):
     ) -> TestRequest:
         """Receive a lab order from `practice` as a test request, recorded once
         however often it arrives. Raises ValidationError with one error for each
-        part the Sample or TestRequest fields refuse (web/shared/parsing.py)."""
+        part the Sample or TestRequest fields refuse (web/shared/parsing.py), and
+        on `screened` when a CBC order does not say whether it is screened or a
+        ferritin order does: the hospital screens what the practice says to, so
+        a CBC without the yes or no would quietly go unscreened."""
         values = parsed(
             (Sample, {"sample_id": details.sample_id}),
             (
@@ -203,6 +206,25 @@ class TestRequestManager(models.Manager["TestRequest"]):
                 },
             ),
         )
+        if Test(values["test"]).takes_indication():
+            if values["screened"] is None:
+                raise ValidationError(
+                    {
+                        "screened": ValidationError(
+                            "A CBC order says whether the CBC is screened.",
+                            code="screened_required",
+                        )
+                    }
+                )
+        elif values["screened"] is not None:
+            raise ValidationError(
+                {
+                    "screened": ValidationError(
+                        "A ferritin order says nothing of screening.",
+                        code="screened_not_for_ferritin",
+                    )
+                }
+            )
         sample, _ = Sample.objects.get_or_create(
             practice=practice, sample_id=values.pop("sample_id")
         )
@@ -279,6 +301,13 @@ class TestRequest(models.Model):
         constraints = (
             models.UniqueConstraint(
                 fields=["sample", "test"], name="one_test_per_sample"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(test=Test.CBC, screened__isnull=False)
+                | models.Q(test=Test.FERRITIN, screened__isnull=True),
+                name="screened_says_of_a_cbc_only",
+                violation_error_code="screened_says_of_a_cbc_only",
+                violation_error_message="Only a CBC says whether it is screened.",
             ),
         )
 

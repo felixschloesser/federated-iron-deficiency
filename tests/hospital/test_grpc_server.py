@@ -128,6 +128,16 @@ def test_a_lab_order_missing_any_part_is_refused(
     assert not TestRequest.objects.exists()
 
 
+def test_a_cbc_order_without_screened_is_refused_on_that_part(
+    endpoint: messages_pb2_grpc.LaboratoryStub,
+) -> None:
+    order = lab_order()
+    order.ClearField("screened")
+    refused = refusal(endpoint.SendLabOrder, sent(order))
+    assert violations(refused) == [("screened", "screened_required")]
+    assert not TestRequest.objects.exists()
+
+
 def test_a_lab_order_for_a_test_the_contract_lacks_is_refused(
     endpoint: messages_pb2_grpc.LaboratoryStub,
 ) -> None:

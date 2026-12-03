@@ -42,6 +42,18 @@ Feature: Lab orders in, lab reports out, practice by practice
     Then acknowledging is refused as naming a lab report twice
     And practice "De Ceder" fetches the lab report on sample "135318"
 
+  Scenario: A CBC order that does not say whether it is screened is refused
+    The hospital screens what the practice says to screen; a CBC order
+    without that yes or no would quietly go unscreened.
+    When practice "De Ceder" sends a lab order for a CBC on sample "135318" that does not say whether it is screened
+    Then the lab order is refused with code "screened_required"
+    And "AZ Diest" has no test request on sample "135318"
+
+  Scenario: A ferritin order that says whether it is screened is refused
+    When practice "De Ceder" sends a lab order for ferritin on sample "135318" that says it is screened
+    Then the lab order is refused with code "screened_not_for_ferritin"
+    And "AZ Diest" has no test request on sample "135318"
+
   Scenario: A practice opts one of its samples out of training
     A patient tells her general practitioner that her records may train no
     model. The practice knows which samples are hers; the laboratory learns

@@ -27,13 +27,22 @@ def knows_practices(name: str, first: str, second: str) -> None:
         Practice.objects.add(name=practice)
 
 
-def receive(practice: str, sample_id: str, test: OrderedTest) -> TestRequest:
+def receive(
+    practice: str,
+    sample_id: str,
+    test: OrderedTest,
+    screened: bool | None = None,
+) -> TestRequest:
+    """A lab order as the practice sends it: a CBC it screens, unless
+    `screened` says otherwise; ferritin with no yes or no."""
+    if screened is None and test.takes_indication():
+        screened = True
     return TestRequest.objects.receive(
         practice=Practice.objects.get(name=practice),
         details=LabOrderDetails(
             sample_id=sample_id,
             test=test,
-            screened=True if test.takes_indication() else None,
+            screened=screened,
             registered_sex=RegisteredSex.FEMALE,
             age=32,
             sample_age_hours=1,
@@ -52,6 +61,53 @@ SENDS = (
 @given(parsers.re(SENDS))
 def sends(practice: str, sample_id: str) -> None:
     receive(practice, sample_id, OrderedTest.CBC)
+
+
+@when(
+    parsers.parse(
+        'practice "{practice}" sends a lab order for a CBC on sample "{sample_id}"'
+        " that does not say whether it is screened"
+    )
+)
+def sends_cbc_without_screened(world: World, practice: str, sample_id: str) -> None:
+    try:
+        TestRequest.objects.receive(
+            practice=Practice.objects.get(name=practice),
+            details=LabOrderDetails(
+                sample_id=sample_id,
+                test=OrderedTest.CBC,
+                screened=None,
+                registered_sex=RegisteredSex.FEMALE,
+                age=32,
+                sample_age_hours=1,
+            ),
+            now=NOW,
+        )
+    except ValidationError as error:
+        world["refused"] = error
+
+
+@when(
+    parsers.parse(
+        'practice "{practice}" sends a lab order for ferritin on sample'
+        ' "{sample_id}" that says it is screened'
+    )
+)
+def sends_ferritin_screened(world: World, practice: str, sample_id: str) -> None:
+    try:
+        receive(practice, sample_id, OrderedTest.FERRITIN, screened=True)
+    except ValidationError as error:
+        world["refused"] = error
+
+
+@then(parsers.parse('the lab order is refused with code "{code}"'))
+def lab_order_refused(world: World, code: str) -> None:
+    assert [error.code for error in world["refused"].error_dict["screened"]] == [code]
+
+
+@then(parsers.parse('"{name}" has no test request on sample "{sample_id}"'))
+def no_test_request(name: str, sample_id: str) -> None:
+    assert not TestRequest.objects.filter(sample__sample_id=sample_id).exists()
 
 
 @given(
