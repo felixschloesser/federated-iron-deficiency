@@ -77,6 +77,7 @@ def receive_lab_order(
             age=age,
             sample_age_hours=2,
         ),
+        now=now,
     )
 
 

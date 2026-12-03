@@ -31,6 +31,9 @@ from web.hospital.lab.models import Sample, TestRequest
                 "registered_sex",
                 "age",
                 "sample_age_hours",
+                # When the order arrived: with the sample's age, the collection
+                # time to the hour, which the laboratory sees anyway.
+                "arrived_at",
                 "analysed_at",
                 "results",
                 "screening_result",

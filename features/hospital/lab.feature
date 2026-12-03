@@ -11,6 +11,12 @@ Feature: Analysing samples
     Then the CBC order is ready to analyse
     And its sample is not a stored sample
 
+  Scenario: A sample's age counts on from when its lab order arrived
+    The lab order says how old the sample is in whole hours, never when it was
+    collected; the laboratory records when the order arrived.
+    Given a CBC order for "Test Patient 1"
+    Then 3 hours after it arrived, its sample is 5 hours old
+
   Scenario: Running the analyser records the patient's CBC
     Given a CBC order for "Test Patient 1"
     When laboratory staff run the analyser

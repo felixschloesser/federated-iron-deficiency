@@ -159,7 +159,7 @@ class TestRequestManager(models.Manager["TestRequest"]):
             self.filter(analysed_at__isnull=True)
             .annotate(stored_sample=Exists(analysed_on_same_sample))
             .select_related("sample")
-            .order_by("pk")
+            .order_by("arrived_at", "pk")
         )
 
     def analysed(self) -> models.QuerySet[TestRequest]:
@@ -184,7 +184,9 @@ class TestRequestManager(models.Manager["TestRequest"]):
         )
 
     @transaction.atomic
-    def receive(self, *, practice: Practice, details: LabOrderDetails) -> TestRequest:
+    def receive(
+        self, *, practice: Practice, details: LabOrderDetails, now: datetime
+    ) -> TestRequest:
         """Receive a lab order from `practice` as a test request, recorded once
         however often it arrives. Raises ValidationError with one error for each
         part the Sample or TestRequest fields refuse (web/shared/parsing.py)."""
@@ -205,7 +207,9 @@ class TestRequestManager(models.Manager["TestRequest"]):
             practice=practice, sample_id=values.pop("sample_id")
         )
         test_request, _ = self.get_or_create(
-            sample=sample, test=values.pop("test"), defaults=values
+            sample=sample,
+            test=values.pop("test"),
+            defaults={**values, "arrived_at": now},
         )
         return test_request
 
@@ -247,6 +251,10 @@ class TestRequest(models.Model):
     # How old the sample was when the lab order arrived, in whole hours: what
     # the laboratory needs to judge its values, not when it was collected.
     sample_age_hours = models.PositiveSmallIntegerField()
+    # When the lab order arrived, so the laboratory knows how old the sample is
+    # now. With sample_age_hours it gives the collection time to the hour; the
+    # laboratory knows that much anyway, as it sees the order arrive.
+    arrived_at = models.DateTimeField()
     # None until the analyser has run.
     analysed_at = models.DateTimeField(null=True, blank=True)
     results = models.JSONField(null=True, blank=True)
@@ -276,6 +284,13 @@ class TestRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.sample.sample_id} {self.test}"
+
+    def sample_age_hours_at(self, now: datetime) -> int:
+        """How old the sample is at `now`, in whole hours: its age when the lab
+        order arrived, and the hours since."""
+        return self.sample_age_hours + int(
+            (now - self.arrived_at).total_seconds() // 3600
+        )
 
     def is_eligible(self) -> bool:
         """Whether the screening covers the CBC: the practice screened it, and

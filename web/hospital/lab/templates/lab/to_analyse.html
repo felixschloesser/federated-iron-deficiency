@@ -2,19 +2,19 @@
 {% block title %}To analyse{% endblock %}
 {% block content %}
 {% include "includes/index_header.html" with title="To analyse" %}
-<p>Tests ordered on a sample. A stored sample is one the laboratory already holds. The sample's age is how old it was when its lab order arrived.</p>
+<p>Tests ordered on a sample. A stored sample is one the laboratory already holds. The sample's age is how old it is now, from how old it was when its lab order arrived.</p>
 {% if test_requests %}
 <div class="overflow-auto"><table class="stack-narrow">
   <thead>
     <tr><th scope="col">Sample ID</th><th scope="col">Test</th><th scope="col"><span class="visually-hidden">Action</span></th><th scope="col">Sample age</th></tr>
   </thead>
   <tbody>
-    {% for test_request in test_requests %}
+    {% for test_request, sample_age in test_requests %}
     <tr>
       <td data-label="Sample ID"><span class="sample-id">{{ test_request.sample.sample_id }}</span>{% if test_request.stored_sample %} · stored sample{% endif %}</td>
       <td data-label="Test">{{ test_request.get_test_display }}</td>
       <td data-label="">{% url "lab:analyse" test_request.pk as analyse_url %}{% include "includes/action_button.html" with url=analyse_url label="Run analyser" accessible_label="Run analyser for sample "|add:test_request.sample.sample_id %}</td>
-      <td data-label="Sample age">{{ test_request.sample_age_hours }}&nbsp;h</td>
+      <td data-label="Sample age">{{ sample_age }}&nbsp;h</td>
     </tr>
     {% endfor %}
   </tbody>

@@ -55,7 +55,9 @@ class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):
         practice = practice_of(context)
         try:
             TestRequest.objects.receive(
-                practice=practice, details=lab_order_details(request.lab_order)
+                practice=practice,
+                details=lab_order_details(request.lab_order),
+                now=timezone.now(),
             )
         except ValidationError as error:
             context.abort_with_status(rejected(error))

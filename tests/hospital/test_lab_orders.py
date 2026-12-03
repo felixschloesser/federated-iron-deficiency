@@ -38,6 +38,7 @@ def receive(practice: str, sample_id: str, test: OrderedTest) -> TestRequest:
             age=32,
             sample_age_hours=1,
         ),
+        now=NOW,
     )
 
 
