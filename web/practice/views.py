@@ -101,6 +101,9 @@ class PatientDetailView(GeneralPractitionerRequiredMixin, DetailView[Patient]):
             "subtitle": f"{patient.get_registered_sex_display()}, aged {patient.age}",
             "actions": [collect_action] if laboratories > 1 else [],
             "post_actions": post_actions,
+            "opt_out": None
+            if patient.opted_out_at is None
+            else patient.opt_out_confirmations(),
             "samples": samples,
         }
 

@@ -150,6 +150,20 @@ def test_patient_page_shows_the_standing_opt_out(
     assertNotContains(response, "<button>Opt out of training</button>")
 
 
+def test_patient_page_says_for_how_many_samples_the_opt_out_is_confirmed(
+    client: Client, general_practitioner: User, patient: Patient
+) -> None:
+    now = timezone.now()
+    patient.collect_sample(laboratory=a_laboratory(), now=now)
+    patient.collect_sample(laboratory=a_laboratory(), now=now)
+    patient.opt_out_of_training(now=now)
+    patient.samples.filter(pk=patient.samples.earliest("pk").pk).update(
+        opt_out_sent_at=now
+    )
+    response = logged_in(client, general_practitioner).get(patient_url(patient))
+    assertContains(response, "A laboratory confirmed it for 1 of 2 samples.")
+
+
 def test_collecting_a_sample_sends_nothing_and_offers_its_tests(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:

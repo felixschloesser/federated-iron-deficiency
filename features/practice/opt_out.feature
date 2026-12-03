@@ -32,3 +32,13 @@ Feature: Opting out of training
     And the laboratory confirmed the lab order
     When the laboratory confirms the sample's opt-out
     Then no sample of "Test Patient 1" awaits its opt-out
+
+  Scenario: The practice sees for how many samples a laboratory confirmed the opt-out
+    A sample whose lab order the laboratory has not confirmed counts as not
+    confirmed: the laboratory does not know it yet.
+    Given "Dr. Demo A" ordered a CBC for "Test Patient 1" with indication unexplained fatigue
+    And the laboratory confirmed the lab order
+    And "Test Patient 1" opted out of training
+    And the laboratory confirmed the sample's opt-out
+    And "Dr. Demo A" collected a sample from "Test Patient 1"
+    Then a laboratory confirmed the opt-out of "Test Patient 1" for 1 of 2 samples

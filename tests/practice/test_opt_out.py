@@ -85,5 +85,17 @@ def laboratory_confirms_lab_order(world: World) -> None:
 
 
 @when("the laboratory confirms the sample's opt-out")
+@given("the laboratory confirmed the sample's opt-out")
 def laboratory_confirms_opt_out(world: World) -> None:
     Sample.objects.filter(pk=world["sample"].pk).update(opt_out_sent_at=NOW)
+
+
+@then(
+    parsers.parse(
+        'a laboratory confirmed the opt-out of "{patient}" for {confirmed:d} of'
+        " {samples:d} samples"
+    )
+)
+def confirmed_for(patient: str, confirmed: int, samples: int) -> None:
+    progress = Patient.objects.get(name=patient).opt_out_confirmations()
+    assert (progress.confirmed, progress.samples) == (confirmed, samples)
