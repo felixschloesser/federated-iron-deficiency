@@ -59,7 +59,7 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
             age__range=ELIGIBLE_AGES,
             screened=True,
             # The practice that sent the sample may opt it out of training.
-            sample__opted_out_at__isnull=True,
+            sample__opted_out=False,
             ferritin__isnull=False,
             cbc__has_keys=CBC_VARS,
         ).order_by("pk")

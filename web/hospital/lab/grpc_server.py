@@ -119,9 +119,7 @@ class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):
     ) -> messages_pb2.OptOutOfTrainingResponse:
         practice = practice_of(context)
         try:
-            Sample.objects.opt_out(
-                practice=practice, sample_id=request.sample_id, now=timezone.now()
-            )
+            Sample.objects.opt_out(practice=practice, sample_id=request.sample_id)
         except ValidationError as error:
             context.abort_with_status(rejected(error))
         return messages_pb2.OptOutOfTrainingResponse()

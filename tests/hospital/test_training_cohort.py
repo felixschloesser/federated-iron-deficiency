@@ -88,7 +88,6 @@ def samples_opted_out(count: int) -> None:
         Sample.objects.opt_out(
             practice=record.sample.practice,
             sample_id=record.sample.sample_id,
-            now=NOW,
         )
 
 

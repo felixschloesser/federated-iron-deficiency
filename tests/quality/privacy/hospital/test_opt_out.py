@@ -1,8 +1,6 @@
 """A past patient's control over whether her record trains a model (the
 report's issue C: U3)."""
 
-from datetime import UTC, datetime
-
 import pytest
 
 from ml.cohort import CBC_VARS, MIN_PAST_PATIENTS
@@ -22,7 +20,6 @@ def test_an_opted_out_samples_lab_record_never_reaches_the_training_cohort() -> 
     Sample.objects.opt_out(
         practice=opted_out.sample.practice,
         sample_id=opted_out.sample.sample_id,
-        now=datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
     )
 
     cohort = LabRecord.objects.training_cohort()

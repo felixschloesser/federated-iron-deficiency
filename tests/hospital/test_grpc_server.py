@@ -243,7 +243,7 @@ def test_an_opt_out_marks_the_sample(
         timeout=10,
         metadata=DE_CEDER,
     )
-    assert Sample.objects.get().opted_out_at is not None
+    assert Sample.objects.get().opted_out
 
 
 def test_an_opt_out_naming_a_sample_the_practice_never_sent_is_refused(

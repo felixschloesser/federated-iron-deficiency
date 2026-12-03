@@ -2,7 +2,7 @@
 (features/hospital/lab_orders.feature), against TestRequest.objects; the gRPC
 endpoint around them is tests/hospital/test_grpc_server.py."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -128,25 +128,23 @@ def fetches_none(practice: str) -> None:
 
 OPTS_OUT = (
     r'practice "(?P<practice>[^"]+)" (?:opts|opted) sample "(?P<sample_id>[^"]+)"'
-    r" out of training(?P<later> an hour later)?$"
+    r" out of training$"
 )
 
 
 @when(parsers.re(OPTS_OUT))
 @given(parsers.re(OPTS_OUT))
-def opts_out(world: World, practice: str, sample_id: str, later: str | None) -> None:
+def opts_out(world: World, practice: str, sample_id: str) -> None:
     try:
         Sample.objects.opt_out(
-            practice=Practice.objects.get(name=practice),
-            sample_id=sample_id,
-            now=NOW + timedelta(hours=1) if later else NOW,
+            practice=Practice.objects.get(name=practice), sample_id=sample_id
         )
     except ValidationError as error:
         world["refused"] = error
 
 
-def opted_out_at(practice: str, sample_id: str) -> datetime | None:
-    return Sample.objects.get(practice__name=practice, sample_id=sample_id).opted_out_at
+def opted_out(practice: str, sample_id: str) -> bool:
+    return Sample.objects.get(practice__name=practice, sample_id=sample_id).opted_out
 
 
 @then(
@@ -155,14 +153,8 @@ def opted_out_at(practice: str, sample_id: str) -> datetime | None:
         " of training"
     )
 )
-@then(
-    parsers.parse(
-        '"{name}" holds sample "{sample_id}" of practice "{practice}" as opted out'
-        " since the first time"
-    )
-)
 def holds_as_opted_out(name: str, sample_id: str, practice: str) -> None:
-    assert opted_out_at(practice, sample_id) == NOW
+    assert opted_out(practice, sample_id)
 
 
 @then(
@@ -171,7 +163,7 @@ def holds_as_opted_out(name: str, sample_id: str, practice: str) -> None:
     )
 )
 def holds_as_not_opted_out(name: str, sample_id: str, practice: str) -> None:
-    assert opted_out_at(practice, sample_id) is None
+    assert not opted_out(practice, sample_id)
 
 
 @then("opting out is refused as naming an unknown sample")
