@@ -24,16 +24,18 @@ splits. And the budget epsilon one run spends on each training hospital
 The learning rate is chosen by looking at these same rows, so the best row of a
 model flatters it a little. The product's model does not change.
 
-Measured on the pinned NHANES revision (2026-11-24), large, medium and small
-hospital, the small one only fetching. The logistic regression at a learning
-rate of 0.03: +0.010, +0.011 and +0.021 without noise; +0.007, +0.006 and
-+0.014 at a noise of 2.0 (epsilon 1.3 and 1.8); +0.004, +0.003 and +0.011 at
-4.0 (epsilon 0.5 and 0.7). The product's network at its learning rate of 0.01:
--0.004, -0.003 and -0.001 at 1.0, -0.048, -0.047 and -0.053 at 4.0; at a
-learning rate of 0.03 it holds up to a noise of 2.0 (-0.004, -0.003, +0.001).
-So the logistic regression keeps its accuracy under four times the noise that
-the network bears at its own learning rate, and twice what the network bears at
-a larger one: part of the difference is the learning rate, not the model."""
+Measured on the pinned NHANES revision with the fixed reference values
+(2026-12-09), large, medium and small hospital, the small one only fetching.
+The product's network at its learning rate of 0.01: -0.002, -0.002 and -0.005
+at a noise of 1.0 (epsilon 4.4 and 5.8), -0.032, -0.043 and -0.050 at 4.0. At a
+learning rate of 0.03 it gains at 1.0 (+0.004, +0.004, +0.007) and holds at 2.0
+(-0.003, -0.003, -0.002; epsilon 1.3 and 1.8). The logistic regression at a
+learning rate of 0.03: +0.008, +0.010 and +0.010 without noise; +0.003, +0.005
+and +0.004 at 2.0; +0.001, +0.002 and +0.001 at 4.0 (epsilon 0.5 and 0.7). So
+the learning rate buys most of what the smaller model does; the smaller model
+adds the step from 2.0 to 4.0, by margins within this script's run-to-run
+spread. Before the fixed reference values the logistic regression's margins
+were larger (+0.004, +0.003 and +0.011 at 4.0)."""
 
 import copy
 from collections.abc import Callable
