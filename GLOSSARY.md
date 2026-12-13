@@ -61,6 +61,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | lab record | What the laboratory holds of a past patient; what the training cohort is extracted from. | Report |
 | past patient | An eligible woman with a complete CBC for a screened indication, a ferritin and a CRP in the lab records. | Report |
 | training cohort | The 13 CBC values, age and label per past patient, which the startup's code at the hospital trains on. | Report |
+| privacy budget spent | The epsilon every training run at this hospital has spent of its patients' privacy, summed; the startup's code at the hospital refuses a run that would take it to 10. Providing the training cohort again does not reset it. | Project decision 2026-12-14; Ponomareva et al. 2023 |
 | provide / withdraw | The laboratory director lets the startup's code at the hospital train on the training cohort, or takes it back. | Project decision |
 | local validation | A screening model on this hospital's held-out split: the confusion matrix at each score of that split, and AUROC. | Report |
 | sensitivity, specificity, positive and negative predictive value | How well a screening model finds iron deficiency at a threshold, shown as counts. | WHO LQMS 3-3, p. 40 |

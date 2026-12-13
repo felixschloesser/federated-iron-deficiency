@@ -104,6 +104,7 @@ PARTY_FOLDERS = {
     },
     "hospital": {
         "cohort",
+        "budget",  # the privacy budget's ledger
         "screening-models",
         "web.sqlite3",
         ".secret_key",

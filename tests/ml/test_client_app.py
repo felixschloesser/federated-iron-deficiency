@@ -32,8 +32,9 @@ rows = pd.DataFrame(
 )
 
 def hospital(name, cohort=rows, **settings):
-    folder = Path(sys.argv[1]) / name
+    folder = Path(sys.argv[1]) / name / "cohort"
     write_training_cohort(cohort, folder)
+    (folder.parent / "budget").mkdir()
     return Context(run_id=1, node_id=1, node_config={"data-path": str(folder)},
                    state=RecordDict(), run_config=dict(CONFIG) | settings)
 
@@ -57,6 +58,10 @@ report = {"rounds": [told(client_app.train(asked("train"), default))
           "evaluation": told(client_app.evaluate(asked("evaluate"), hospital("evaluated"))),
           "over_budget": client_app.OVER_BUDGET,
           "no_cohort": client_app.NO_TRAINING_COHORT}
+# The default run at the smallest cohort spends over half the hospital's budget.
+another_run = Context(run_id=2, node_id=1, node_config=default.node_config,
+                      state=RecordDict(), run_config=default.run_config)
+report["another_run"] = told(client_app.train(asked("train"), another_run))
 small = rows.head(300)
 report["small"] = {"train": told(client_app.train(asked("train"), hospital("small-train", small))),
                    "evaluate": told(client_app.evaluate(asked("evaluate"), hospital("small-evaluate", small)))}
@@ -107,6 +112,16 @@ def test_a_run_that_would_spend_too_much_is_refused(
     no part in a run that would spend ln 1000 or more on its cohort. Tried: ten
     local epochs, thirty rounds, and batches of 320."""
     assert told[setting] == {"error": told["over_budget"]}
+
+
+@pytest.mark.subprocess
+def test_a_run_that_would_take_the_hospital_past_its_privacy_budget_is_refused(
+    told: dict[str, Any],
+) -> None:
+    """All runs at a hospital together spend less than an epsilon of 10: after
+    one default run on the smallest training cohort, a second run there is
+    refused."""
+    assert told["another_run"] == {"error": told["over_budget"]}
 
 
 @pytest.mark.subprocess

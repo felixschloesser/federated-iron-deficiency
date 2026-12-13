@@ -15,6 +15,7 @@ from opacus.accountants import RDPAccountant
 from torch import nn
 
 from ml.final_model import FinalModel, model_file_path, write_final_model
+from ml.training_cohort import LIFETIME_BUDGET, budget_spent, record_spent
 from ml.validation import Loader
 
 # Differential privacy per record (DP-SGD): each record's gradient is clipped to
@@ -32,6 +33,9 @@ NOISE_MULTIPLIER = 1.0
 # may catch every member, so beyond it the guarantee no longer limits the
 # attacker Carlini et al. (2022) measure by. The 1 in 1,000 is a choice.
 BUDGET_BELOW = math.log(1000)
+# What all runs at a hospital may spend together stays below
+# ml.training_cohort.LIFETIME_BUDGET, kept there so the hospital's web app,
+# which may not import this module, can show it.
 DELTA = 1e-5
 # PyTorch's generator: its state as bytes, where the 624 words of the Mersenne
 # Twister lie in it, and how many bytes each takes (the word itself is 4).
@@ -43,7 +47,7 @@ WORD_BYTES = 8
 
 class OverBudget(RuntimeError):
     """Raised when training would spend more of a cohort's privacy budget than
-    a run may."""
+    a run may, or more of the hospital's than all its runs may together."""
 
 
 def budget(noise: float, batches: int, steps: int) -> float:
@@ -56,14 +60,17 @@ def budget(noise: float, batches: int, steps: int) -> float:
     return accountant.get_epsilon(DELTA)
 
 
-def within_budget(*, batches: int, epochs: int, rounds: int, trained: int) -> None:
-    """Refuse a round of a run that would spend too much on this cohort. The
-    startup writes the run configuration, and more rounds, more local epochs or
-    larger batches all spend more: so the hospital's side counts what the run
-    as stated would spend, and trains no round beyond those it states.
-    `trained` is how many rounds of the run this hospital has trained."""
+def within_budget(*, batches: int, epochs: int, rounds: int, trained: int) -> float:
+    """Refuse a round of a run that would spend too much on this cohort, and
+    return the epsilon the run as stated spends. The startup writes the run
+    configuration, and more rounds, more local epochs or larger batches all
+    spend more: so the hospital's side counts what the run as stated would
+    spend, and trains no round beyond those it states. `trained` is how many
+    rounds of the run this hospital has trained."""
     if batches == 0:
-        return  # train() refuses a split smaller than one batch, and says why.
+        # train() refuses a split smaller than one batch, and says why; the
+        # run's cohort cannot change, so none of its rounds trains.
+        return 0.0
     spends = budget(NOISE_MULTIPLIER, batches, rounds * epochs * batches)
     if spends >= BUDGET_BELOW:
         raise OverBudget(
@@ -75,6 +82,31 @@ def within_budget(*, batches: int, epochs: int, rounds: int, trained: int) -> No
         raise OverBudget(
             f"The run stated {rounds} rounds, and this hospital has trained {trained}."
         )
+    return spends
+
+
+def charge(directory: Path, run_id: int, spends: float) -> None:
+    """Charge a run's stated epsilon to the hospital's privacy budget, whose
+    ledger is in `directory`, before any of its rounds trains; refuse the run
+    if all runs together would spend LIFETIME_BUDGET or more. Called before
+    every round: a run already in the ledger paid in its first, so its later
+    rounds do not count again, and a run cannot train a round unrecorded.
+
+    The total is the hospital's, not a training cohort's: providing the cohort
+    again, as after an opt-out, does not reset it, or two runs on two cohorts
+    that differ by one patient could single her out. A cohort of entirely new
+    patients still counts against the same total: a simplification."""
+    spent = budget_spent(directory)
+    if run_id in spent:
+        return
+    total = sum(spent.values())
+    if total + spends >= LIFETIME_BUDGET:
+        raise OverBudget(
+            f"The run would spend an epsilon of {spends:.1f}, and this hospital's"
+            f" runs have spent {total:.1f} of its privacy budget; together they"
+            f" may spend less than {LIFETIME_BUDGET:.0f}."
+        )
+    record_spent(directory, run_id, spends)
 
 
 def hospital_randomness() -> torch.Generator:

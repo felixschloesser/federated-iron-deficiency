@@ -109,8 +109,10 @@ and
 [Connect SuperNodes to SuperGrid](https://flower.ai/docs/framework/how-to-connect-supernodes-to-supergrid.html).
 
 Each SuperNode reads the training cohort in its `data-path`, as a hospital's
-web app writes it when its laboratory director provides one. To write one per
-hospital from NHANES instead (`demo_data/2005-2010`, `demo_data/2015-2016`, ...):
+web app writes it when its laboratory director provides one, and records what
+each run spends of the hospital's privacy budget in the `budget` folder beside
+it, which must exist. To write one per hospital from NHANES instead
+(`demo_data/2005-2010/cohort`, ..., each with its `budget` folder):
 
 ```shell
 python -m ml.dataset --out-dir demo_data
@@ -122,7 +124,7 @@ Then start each SuperNode with its folder:
 flower-supernode \
   --superlink fleet-supergrid.flower.ai:443 \
   --auth-supernode-private-key ~/path/to/supernode/private/key \
-  --node-config "data-path='/path/to/demo_data/2005-2010'" \
+  --node-config "data-path='/path/to/demo_data/2005-2010/cohort'" \
   --allow-runtime-dependency-installation # optional
 ```
 

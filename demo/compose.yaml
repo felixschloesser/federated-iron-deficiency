@@ -191,6 +191,7 @@ services:
     command: [--runtime-api-address=uz-leuven-flower-supernode:9094, --insecure]
     volumes:
       - {type: volume, source: uz-leuven, target: /demo/hospitals/uz-leuven/cohort, read_only: true, volume: {subpath: cohort}}
+      - {type: volume, source: uz-leuven, target: /demo/hospitals/uz-leuven/budget, volume: {subpath: budget}}
     networks: [uz-leuven-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory
@@ -252,6 +253,7 @@ services:
     command: [--runtime-api-address=heilig-hart-leuven-flower-supernode:9094, --insecure]
     volumes:
       - {type: volume, source: heilig-hart-leuven, target: /demo/hospitals/heilig-hart-leuven/cohort, read_only: true, volume: {subpath: cohort}}
+      - {type: volume, source: heilig-hart-leuven, target: /demo/hospitals/heilig-hart-leuven/budget, volume: {subpath: budget}}
     networks: [heilig-hart-leuven-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory
@@ -311,6 +313,7 @@ services:
     command: [--runtime-api-address=az-diest-flower-supernode:9094, --insecure]
     volumes:
       - {type: volume, source: az-diest, target: /demo/hospitals/az-diest/cohort, read_only: true, volume: {subpath: cohort}}
+      - {type: volume, source: az-diest, target: /demo/hospitals/az-diest/budget, volume: {subpath: budget}}
     networks: [az-diest-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory

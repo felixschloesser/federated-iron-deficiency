@@ -5,7 +5,12 @@ provides it; the ClientApp, the startup's code running at the hospital, reads
 it. A folder holds at most one training cohort, in a subfolder named after its
 SHA-256, and none once it is withdrawn. This module does not import Flower, so
 the hospital's web app can write the one Parquet file the ClientApp reads using
-only pandas."""
+only pandas.
+
+Beside the training cohort's folder, never in it, lies the hospital's privacy
+budget's ledger, which the ClientApp writes and the web app shows. Providing
+or withdrawing a training cohort replaces what is in the cohort's folder and
+leaves the ledger alone."""
 
 import hashlib
 import shutil
@@ -15,6 +20,14 @@ import pandas as pd
 
 # The one file in a training cohort's folder.
 COHORT_FILE = "cohort.parquet"
+# The privacy budget's ledger: a line per training run that trained at this
+# hospital, its run ID and the epsilon it stated.
+LEDGER_FILE = "spent"
+# What all training runs at a hospital may spend together stays below this
+# epsilon (ml/training.py, charge): Ponomareva et al.'s (2023) "reasonable"
+# tier. At the noise built, a hospital with the smallest training cohort can
+# train its patients once.
+LIFETIME_BUDGET = 10.0
 
 
 class TrainingCohortUnavailable(RuntimeError):
@@ -82,3 +95,32 @@ def read_training_cohort(
         )
     (training_cohort,) = found
     return training_cohort.name, pd.read_parquet(training_cohort / COHORT_FILE)
+
+
+def budget_directory(cohort_directory: Path) -> Path:
+    """The folder of the hospital's privacy budget's ledger: `budget`, beside the
+    training cohort's folder, so the ClientApp finds it from the data-path it
+    already has."""
+    return cohort_directory.parent / "budget"
+
+
+def budget_spent(directory: Path) -> dict[int, float]:
+    """The epsilon each training run spent at this hospital, by run ID, from
+    the ledger in `directory`; none if no run has trained yet."""
+    ledger = directory / LEDGER_FILE
+    if not ledger.exists():
+        return {}
+    return {
+        int(run_id): float(epsilon)
+        for run_id, epsilon in (
+            line.split() for line in ledger.read_text().splitlines()
+        )
+    }
+
+
+def record_spent(directory: Path, run_id: int, epsilon: float) -> None:
+    """Add a run's epsilon to the ledger in `directory`. The folder must exist:
+    the hospital brings it, so a ledger missing its folder fails the round
+    rather than be kept where the next run does not look."""
+    with (directory / LEDGER_FILE).open("a") as ledger:
+        ledger.write(f"{run_id} {epsilon!r}\n")

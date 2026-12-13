@@ -22,7 +22,11 @@ from ml import training, validation
 from ml.cohort import MIN_PAST_PATIENTS
 from ml.dataset import cohorts
 from ml.final_model import Net
-from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
+from ml.training_cohort import (
+    TrainingCohortUnavailable,
+    budget_directory,
+    read_training_cohort,
+)
 
 app = ClientApp()
 
@@ -35,7 +39,7 @@ ROUNDS_TRAINED = "rounds-trained"
 # Flower's own ErrorCode values, so it names no failure of Flower's.
 NO_TRAINING_COHORT = 100
 # The error code of a reply from a hospital that a run would cost too much of
-# its training cohort's privacy budget.
+# its training cohort's privacy budget, or of the hospital's.
 OVER_BUDGET = 101
 
 
@@ -113,12 +117,20 @@ def train(msg: Message, context: Context) -> Message:
     counted = context.state.config_records.get(ROUNDS_TRAINED)
     trained = 0 if counted is None else int(str(counted["rounds"]))
     try:
-        training.within_budget(
+        spends = training.within_budget(
             batches=len(trainloader),
             epochs=epochs,
             rounds=int(context.run_config["num-server-rounds"]),
             trained=trained,
         )
+        # At a hospital, its privacy budget's ledger lies beside the training
+        # cohort; a simulation has no hospital to keep one.
+        if "data-path" in context.node_config:
+            training.charge(
+                budget_directory(Path(str(context.node_config["data-path"]))),
+                context.run_id,
+                spends,
+            )
     except training.OverBudget as error:
         log(INFO, "No part in this round: %s", error)
         return Message(error=Error(OVER_BUDGET, str(error)), reply_to=msg)

@@ -11,6 +11,7 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from ml.cohort import CBC_VARS
+from ml.training_cohort import LIFETIME_BUDGET, budget_directory, budget_spent
 from web.hospital.cohort.models import LabRecord, TrainingCohort
 from web.hospital.deployment.views import (
     IRON_DEFICIENCY,
@@ -32,6 +33,10 @@ class TrainingCohortView(LaboratoryDirectorRequiredMixin, TemplateView):
             "opted_out_since": None
             if provided is None
             else provided.opted_out_since(summary),
+            "budget_spent": sum(
+                budget_spent(budget_directory(settings.TRAINING_COHORT_DIR)).values()
+            ),
+            "lifetime_budget": LIFETIME_BUDGET,
             "cbc_values": len(CBC_VARS),
             "iron_deficiency": IRON_DEFICIENCY,
             "provide_url": reverse("cohort:provide"),

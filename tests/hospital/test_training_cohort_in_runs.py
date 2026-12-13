@@ -22,6 +22,9 @@ scenarios("training_cohort_in_runs.feature")
 
 @pytest.fixture
 def cohort_dir(tmp_path: Path) -> Path:
+    # As the hospital's volume holds them: the training cohort and, beside it,
+    # the privacy budget's ledger the ClientApp may write to.
+    (tmp_path / "budget").mkdir()
     return tmp_path / "cohort"
 
 
@@ -89,6 +92,43 @@ def provided_new(world: World, cohort_dir: Path) -> None:
 
     make_lab_records(5)
     TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
+
+
+@when(
+    parsers.parse(
+        'run "{run_id:d}", stating an epsilon of {epsilon:g}, trains its {which}'
+        " round at the hospital"
+    )
+)
+@given(
+    parsers.parse(
+        'run "{run_id:d}", stating an epsilon of {epsilon:g}, trained its {which}'
+        " round at the hospital"
+    )
+)
+def charged(world: World, cohort_dir: Path, run_id: int, epsilon: float) -> None:
+    """What the ClientApp does before a round trains: charge the run's stated
+    epsilon to the ledger beside the training cohort. The round is the same
+    call whichever it is: the ledger, keyed by run ID, tells them apart."""
+    from ml.training import OverBudget, charge
+    from ml.training_cohort import budget_directory
+
+    try:
+        charge(budget_directory(cohort_dir), run_id, epsilon)
+    except OverBudget as error:
+        world["refused"] = error
+
+
+@then(parsers.parse('training is refused, naming "{reason}"'))
+def refused(world: World, reason: str) -> None:
+    assert reason in str(world["refused"])
+
+
+@then(parsers.parse("the hospital's privacy budget spent is {epsilon:g}"))
+def spent(cohort_dir: Path, epsilon: float) -> None:
+    from ml.training_cohort import budget_directory, budget_spent
+
+    assert sum(budget_spent(budget_directory(cohort_dir)).values()) == epsilon
 
 
 @then("it reads the provided training cohort's rows")

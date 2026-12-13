@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ml.training_cohort import budget_directory
 from web.shared.accounts.roles import Role
 from web.shared.settings import *
 
@@ -28,6 +29,9 @@ ROOT_URLCONF = "web.hospital.urls"
 SCREENING_MODELS_DIR: Path = DATA_DIR / "screening-models"
 SCREENING_MODELS_DIR.mkdir(exist_ok=True)
 TRAINING_COHORT_DIR: Path = DATA_DIR / "cohort"
+# The hospital brings its privacy budget's ledger folder beside the training
+# cohort's, as it does the screening models'; the ClientApp writes to it.
+budget_directory(TRAINING_COHORT_DIR).mkdir(exist_ok=True)
 # The startup's screening-models endpoint (host:port); without it, the hospital
 # offers no fetching.
 STARTUP_ADDRESS: str | None = os.environ.get("STARTUP_ADDRESS") or None

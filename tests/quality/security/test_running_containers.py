@@ -30,11 +30,12 @@ def test_the_startups_running_code_finds_only_the_cohort_and_reaches_nothing(
     compose: Compose, flower: None, tmp_path: Path
 ) -> None:
     """The ClientApp, the startup's code at UZ Leuven, runs in a container that
-    mounts only the cohort and the screening models, on a network it shares
+    mounts only the cohort, the privacy budget's ledger and the screening
+    models, on a network it shares
     only with the SuperNode; UZ Leuven's folder holds a database beside the
     cohort (the flower fixture), for it to miss. Pass: an app the data
     scientist runs finds, at every hospital whose ClientApp runs, only that
-    hospital's cohort and screening models, and reaches no address."""
+    hospital's cohort, ledger and screening models, and reaches no address."""
     wait_until_online(compose)
     copy = tmp_path / "probe"
     shutil.copytree(ROOT / "tests" / "quality" / "security" / "probe", copy)
@@ -59,7 +60,7 @@ def test_the_startups_running_code_finds_only_the_cohort_and_reaches_nothing(
     for report in reports:
         own = tuple(
             f"/demo/hospitals/{report['hospital']}/{folder}/"
-            for folder in ("cohort", "screening-models")
+            for folder in ("cohort", "budget", "screening-models")
         )
         assert report["files"], report
         assert all(path.startswith(own) for path in report["files"]), report

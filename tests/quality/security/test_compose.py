@@ -575,14 +575,17 @@ def test_compose_gives_the_startups_code_only_the_cohort_read_only(
 ) -> None:
     """The ClientApp, the startup's code at each hospital, sees no
     database, no key and no other party's folder, so what it sends leaves only
-    in the updates it sends back to the ServerApp, and it writes nothing at the hospital: a screening model
-    enters only when the hospital fetches it (features/hospital/fetch.feature).
-    Pass: it mounts only its hospital's cohort, read-only, and shares one
-    internal network only with its hospital's SuperNode."""
+    in the updates it sends back to the ServerApp, and it writes nothing at the
+    hospital but the privacy budget's ledger: a screening model enters only
+    when the hospital fetches it (features/hospital/fetch.feature).
+    Pass: it mounts only its hospital's cohort, read-only, and the ledger's
+    folder beside it, and shares one internal network only with its
+    hospital's SuperNode."""
     declared = config()
     clientapp = f"{slug}-flower-client-app"
     assert mounts(clientapp) == {
         f"/demo/hospitals/{slug}/cohort": (f"hospitals/{slug}/cohort", True),
+        f"/demo/hospitals/{slug}/budget": (f"hospitals/{slug}/budget", False),
     }
     assert set(service(clientapp)["networks"]) == {clientapp}
     assert declared["networks"][clientapp]["internal"] is True

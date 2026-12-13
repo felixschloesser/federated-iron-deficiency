@@ -109,11 +109,12 @@ services:
     restart: unless-stopped
 
   # A hospital's SuperNode. Its ClientApp, the startup's code running at the
-  # hospital, mounts only the cohort folder, read-only, so it can write nothing
-  # at the hospital, and its network reaches nothing but the SuperNode
-  # (tests/quality/security/test_running_containers.py). The cohort folder
-  # belongs to the hospital; the hospital's image brings it. A SuperNode is
-  # ready when its ClientApp can connect.
+  # hospital, mounts only the cohort folder, read-only, and beside it the
+  # privacy budget's ledger folder, the one place at the hospital it can write
+  # (ml/training.py, charge); its network reaches nothing but the SuperNode
+  # (tests/quality/security/test_running_containers.py). Both folders belong
+  # to the hospital; the hospital's image brings them. A SuperNode is ready
+  # when its ClientApp can connect.
   supernode:
     extends: server
     image: flwr/supernode:1.40.0

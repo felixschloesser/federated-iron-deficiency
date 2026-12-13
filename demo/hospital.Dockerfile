@@ -6,7 +6,7 @@ FROM python:3.13.18-slim
 # Empty folders for this party's data. compose mounts a new volume on /data,
 # and Docker copies these folders into it, owned by app.
 RUN useradd --uid 1000 --create-home app \
-    && install -d -o app /app /data /data/cohort /data/screening-models
+    && install -d -o app /app /data /data/cohort /data/budget /data/screening-models
 WORKDIR /app
 USER app
 # UV_COMPILE_BYTECODE: compile .pyc files now, so containers start faster.
