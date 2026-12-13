@@ -292,8 +292,8 @@ def synthetic_cohort(hospital: str) -> str:
         " (hospital / 'screening-models').mkdir(exist_ok=True);"
         " import numpy as np, pandas as pd;"
         " from ml.cohort import FEATURES; rng = np.random.default_rng(0);"
-        " frame = pd.DataFrame(rng.normal(size=(300, len(FEATURES))), columns=FEATURES);"
-        " frame['iron_deficient'] = rng.integers(0, 2, size=300);"
+        " frame = pd.DataFrame(rng.normal(size=(520, len(FEATURES))), columns=FEATURES);"
+        " frame['iron_deficient'] = rng.integers(0, 2, size=520);"
         " (hospital / 'cohort' / 'synthetic').mkdir(parents=True);"
         " frame.to_parquet(hospital / 'cohort' / 'synthetic' / 'cohort.parquet', index=False)"
     )

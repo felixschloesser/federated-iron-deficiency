@@ -220,11 +220,11 @@ def second_hospital(compose: Compose) -> None:
 
 
 @given(
-    "AZ Diest's SuperNode and ClientApp, whose laboratory director provided no"
-    " training cohort"
+    "AZ Diest's SuperNode and ClientApp, whose laboratory director provided a"
+    " cohort too small to train on"
 )
-def hospital_without_cohort(compose: Compose) -> None:
-    # Its setup job provides no training cohort (tests/compose_project.py).
+def hospital_with_a_small_cohort(compose: Compose) -> None:
+    # Its setup job, the demo's own, provides its cohort: too small to train on.
     up(compose, f"{APP_HOSPITAL}-web")
     compose(
         "up",
@@ -243,7 +243,7 @@ def hospital_without_cohort(compose: Compose) -> None:
 @then("AZ Diest took no part, its ClientApp saying why without a traceback")
 def took_no_part(compose: Compose) -> None:
     logs = compose("logs", f"{APP_HOSPITAL}-flower-client-app").stdout
-    assert "No part in this round: This hospital has no training cohort" in logs, logs
+    assert "fewer than the 500 a training cohort needs" in logs, logs
     assert "Traceback" not in logs, logs
 
 
@@ -297,10 +297,8 @@ def release(compose: Compose, journey: dict[str, Any]) -> None:
     compose(
         "exec", "-T", "startup-web", "python", "manage.py", "shell", "-c", release_one
     )
-    # AZ Diest's own cohort, to validate on, in its own web app.
+    # AZ Diest validates on the cohort its laboratory director provided.
     up(compose, f"{APP_HOSPITAL}-web")
-    cohort = "from pathlib import Path" + synthetic_cohort(APP_HOSPITAL)
-    in_party(compose, f"{APP_HOSPITAL}-web", cohort)
 
 
 @then("AZ Diest stores none yet")
