@@ -29,7 +29,8 @@ name: iron-deficiency
 
 # Each image is built once, by the first service that names it
 # (nhanes-download, startup-web, the first hospital, flower-server-app, the
-# first practice); every other service uses it as built.
+# first practice); every other service uses it as built. pull_policy: build on
+# those five: no registry has these images, so compose must not ask one.
 
 services:
   # The one container that reaches the internet: it writes the public NHANES
@@ -41,6 +42,7 @@ services:
   nhanes-download:
     image: ${COMPOSE_PROJECT_NAME}-nhanes-download
     build: {context: .., dockerfile: demo/nhanes-download.Dockerfile}
+    pull_policy: build
     user: ${DEMO_USER:-1000:1000}
     # Each hospital and its practice: cycle, folder names, the practice's patients.
     # In the practices' name order: every hospital attributes its past samples
@@ -82,6 +84,7 @@ services:
   flower-server-app:
     extends: {file: base.yaml, service: superexec}
     build: {context: .., dockerfile: demo/superexec.Dockerfile}
+    pull_policy: build
     depends_on:
       flower-superlink: {condition: service_healthy}
     command:
@@ -132,6 +135,7 @@ services:
     extends: {file: base.yaml, service: web}
     image: ${COMPOSE_PROJECT_NAME}-startup-web
     build: {context: .., dockerfile: demo/startup.Dockerfile}
+    pull_policy: build
     depends_on:
       startup-setup: {condition: service_completed_successfully}
     environment:
@@ -211,6 +215,7 @@ services:
     depends_on:
       uz-leuven-setup: {condition: service_completed_successfully}
     build: {context: .., dockerfile: demo/hospital.Dockerfile}
+    pull_policy: build
     environment:
       # Its name: shown on its pages, and what it calls the startup as.
       PARTY_NAME: UZ Leuven
@@ -370,6 +375,7 @@ services:
     depends_on:
       huisartsenpraktijk-de-akker-setup: {condition: service_completed_successfully}
     build: {context: .., dockerfile: demo/practice.Dockerfile}
+    pull_policy: build
     environment:
       # Its name: shown on its pages, and what it calls each hospital as.
       PARTY_NAME: Huisartsenpraktijk De Akker
