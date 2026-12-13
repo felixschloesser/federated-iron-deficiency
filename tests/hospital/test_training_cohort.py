@@ -317,3 +317,12 @@ def earlier_withdrawn(world: World, name: str) -> None:
 @then(parsers.parse('providing is refused with code "{code}"'))
 def refused(world: World, code: str) -> None:
     assert [error.code for error in world["error"].error_list] == [code]
+
+
+@then("the provided training cohort is for validation only")
+def validation_only() -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert not provided.trains

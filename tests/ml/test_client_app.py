@@ -31,9 +31,9 @@ rows = pd.DataFrame(
     | {"iron_deficient": [row % 2 for row in range(MIN_PAST_PATIENTS)]}
 )
 
-def hospital(name, **settings):
+def hospital(name, cohort=rows, **settings):
     folder = Path(sys.argv[1]) / name
-    write_training_cohort(rows, folder)
+    write_training_cohort(cohort, folder)
     return Context(run_id=1, node_id=1, node_config={"data-path": str(folder)},
                    state=RecordDict(), run_config=dict(CONFIG) | settings)
 
@@ -55,7 +55,11 @@ default = hospital("default")
 report = {"rounds": [told(client_app.train(asked("train"), default))
                      for _ in range(CONFIG["num-server-rounds"] + 1)],
           "evaluation": told(client_app.evaluate(asked("evaluate"), hospital("evaluated"))),
-          "over_budget": client_app.OVER_BUDGET}
+          "over_budget": client_app.OVER_BUDGET,
+          "no_cohort": client_app.NO_TRAINING_COHORT}
+small = rows.head(310)
+report["small"] = {"train": told(client_app.train(asked("train"), hospital("small-train", small))),
+                   "evaluate": told(client_app.evaluate(asked("evaluate"), hospital("small-evaluate", small)))}
 for key, value in (("local-epochs", 10), ("num-server-rounds", 30), ("batch-size", 320)):
     report[key] = told(client_app.train(asked("train"), hospital(key, **{key: value})))
 print("REPORT " + json.dumps(report))
@@ -103,6 +107,20 @@ def test_a_run_that_would_spend_too_much_is_refused(
     no part in a run that would spend ln 1000 or more on its cohort. Tried: ten
     local epochs, thirty rounds, and batches of 320."""
     assert told[setting] == {"error": told["over_budget"]}
+
+
+@pytest.mark.subprocess
+def test_a_cohort_too_small_to_train_on_takes_no_part_in_the_run(
+    told: dict[str, Any],
+) -> None:
+    """A hospital may provide a cohort of fewer than ml.cohort.MIN_PAST_PATIENTS
+    to validate models on, as AZ Diest (310) does; the startup's code at that
+    hospital neither trains on it nor evaluates on it, so neither the noised
+    weights nor the evaluation figures of so small a cohort leave."""
+    assert told["small"] == {
+        "train": {"error": told["no_cohort"]},
+        "evaluate": {"error": told["no_cohort"]},
+    }
 
 
 @pytest.mark.subprocess

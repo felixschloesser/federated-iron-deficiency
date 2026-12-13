@@ -314,7 +314,8 @@ services:
     networks: [az-diest-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory
-  # director has not provided the training cohort yet.
+  # director provided the training cohort at start. At 310 past patients it is
+  # too small to train on, so it serves to validate released models only.
   az-diest-setup:
     extends: {file: base.yaml, service: hospital-setup}
     command:
@@ -326,7 +327,7 @@ services:
         && python manage.py add_practice 'Huisartsenpraktijk De Berk'
         && python manage.py add_practice 'Huisartsenpraktijk De Ceder'
         && python -m demo.seed hospital --rows /nhanes/participants.csv
-        --lab-records /nhanes/lab-records.csv
+        --lab-records /nhanes/lab-records.csv --provide
     volumes:
       - {type: volume, source: az-diest, target: /data}
       - ../.demo/nhanes/az-diest:/nhanes:ro

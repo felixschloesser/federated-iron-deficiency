@@ -52,15 +52,20 @@ def load_cohort(context: Context) -> pd.DataFrame:
             None if noted is None else str(noted["sha256"]),
         )
         context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest})
-        return rows
+        return large_enough(rows)
 
-    # Simulation Runtime: download the cohorts once, split by cycle. No web app
-    # stands before a simulated hospital, so its rule is applied here: a cohort
-    # with too few past patients takes no part in training.
+    # Simulation Runtime: download the cohorts once, split by cycle.
     global simulated
     if simulated is None:
         simulated = cohorts()
-    cohort = simulated[int(context.node_config["partition-id"])]
+    return large_enough(simulated[int(context.node_config["partition-id"])])
+
+
+def large_enough(cohort: pd.DataFrame) -> pd.DataFrame:
+    """The cohort, if it is large enough to train on. A hospital may provide a
+    smaller one to validate released models on, as AZ Diest does; the startup's
+    code then takes no part in the run there, in training or in evaluation, so
+    nothing computed from so few past patients leaves."""
     if len(cohort) < MIN_PAST_PATIENTS:
         raise TrainingCohortUnavailable(
             f"The cohort holds {len(cohort)} past patients, fewer than the"
@@ -71,9 +76,9 @@ def load_cohort(context: Context) -> pd.DataFrame:
 
 def no_training_cohort(msg: Message, error: TrainingCohortUnavailable) -> Message:
     """Reply that this hospital takes no part in the round. Its laboratory
-    director has not provided a training cohort, withdrew it or replaced it
-    during the run: an expected situation, not a crash, so it is one log line
-    here rather than a traceback. The ServerApp logs the reason as a failure and
+    director has not provided a training cohort, provided one too small to train
+    on, or withdrew or replaced it during the run: an expected situation, not a
+    crash, so it is one log line here rather than a traceback. The ServerApp logs the reason as a failure and
     FedAvg leaves the hospital out."""
     log(INFO, "No part in this round: %s", error)
     return Message(error=Error(NO_TRAINING_COHORT, str(error)), reply_to=msg)
