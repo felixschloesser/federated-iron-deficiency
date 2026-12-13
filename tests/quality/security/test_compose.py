@@ -689,9 +689,9 @@ def test_each_practice_sends_to_its_own_hospital_unless_told_otherwise(
         assert ("--primary" in command) is (hospital == paired)
 
 
-def test_two_hospitals_provide_their_training_cohort_at_start() -> None:
-    """AZ Diest's laboratory director has not, so a training run shows a hospital
-    taking no part until its director provides one."""
+def test_every_hospital_provides_its_training_cohort_at_start() -> None:
+    """AZ Diest's too, which at 310 past patients serves to validate released
+    models only: a training run shows its ClientApp taking no part."""
     provides = {
         slug: any("--provide" in step for step in setup_steps(slug))
         for slug in HOSPITAL_SLUGS
@@ -699,5 +699,5 @@ def test_two_hospitals_provide_their_training_cohort_at_start() -> None:
     assert provides == {
         "uz-leuven": True,
         "heilig-hart-leuven": True,
-        "az-diest": False,
+        "az-diest": True,
     }

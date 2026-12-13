@@ -85,7 +85,7 @@ Feature: Providing the training cohort
     When the laboratory director provides the training cohort
     Then providing is refused with code "unchanged"
 
-  Scenario Outline: Providing a training cohort too small to train on is refused
+  Scenario Outline: Providing a training cohort with too few of one class is refused
     Given the lab records hold only <past patients> eligible past patients, <deficient> of them iron deficient
     When the laboratory director provides the training cohort
     Then providing is refused with code "<code>"
@@ -93,9 +93,18 @@ Feature: Providing the training cohort
 
     Examples:
       | past patients | deficient | code                       |
-      | 499            | 20        | too_few_past_patients      |
       | 520           | 9         | too_few_iron_deficient     |
       | 520           | 511       | too_few_not_iron_deficient |
+
+  Scenario: A cohort too small to train on is provided for validation only
+    Below 500 past patients the noise of training would not protect each of
+    them, so the startup's code at this hospital trains on nothing; the hospital
+    still validates a released model on its own past patients before deploying
+    it, as AZ Diest (310) does.
+    Given the lab records hold only 310 eligible past patients, 20 of them iron deficient
+    When the laboratory director provides the training cohort
+    Then the startup's code at this hospital finds 310 rows of the 13 CBC values, age and the label, and nothing else
+    And the provided training cohort is for validation only
 
   Scenario: Only the laboratory director provides the training cohort
     Given laboratory staff member "Lab One"

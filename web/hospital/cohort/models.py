@@ -29,8 +29,8 @@ from web.shared.accounts.models import User
 from web.shared.vocabulary import RegisteredSex
 
 # Below this count of either class the startup's code cannot train and validate
-# on the cohort. ml.cohort.MIN_PAST_PATIENTS is the fewest past patients, below
-# which each would weigh too much in what the model learns.
+# on the cohort. A cohort of fewer than ml.cohort.MIN_PAST_PATIENTS is provided
+# for validation only: the startup's code trains on none of it (ml/client_app.py).
 MIN_PER_CLASS = 10
 
 
@@ -150,13 +150,6 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
             refusal
             for refusal in (
                 _too_few(
-                    len(rows),
-                    MIN_PAST_PATIENTS,
-                    "eligible past patients for the noise added in training to"
-                    " protect each of them",
-                    "too_few_past_patients",
-                ),
-                _too_few(
                     iron_deficient,
                     MIN_PER_CLASS,
                     "iron-deficient past patients",
@@ -268,6 +261,14 @@ class TrainingCohort(models.Model):
 
     def __str__(self) -> str:
         return self.sha256
+
+    @property
+    def trains(self) -> bool:
+        """Whether the startup's code at this hospital trains on this cohort.
+        Below ml.cohort.MIN_PAST_PATIENTS the noise of training would not
+        protect each past patient, so a smaller cohort only validates the
+        released models the hospital fetches."""
+        return self.past_patients >= MIN_PAST_PATIENTS
 
     def opted_out_since(self, summary: Summary) -> int:
         """How many of its past patients their practice opted out of training
