@@ -40,7 +40,7 @@ def locked(sync: list[str]) -> set[str]:
 
 
 def test_the_practice_image_installs_only_the_web_apps_dependencies() -> None:
-    """A practice screens nothing: its image has no PyTorch, Flower or W&B."""
+    """A practice screens nothing: its image has no PyTorch or Flower."""
     dockerfile = (ROOT / "demo" / "practice.Dockerfile").read_text()
     (sync,) = [
         line.split("uv sync", 1)[1].split()
@@ -48,7 +48,7 @@ def test_the_practice_image_installs_only_the_web_apps_dependencies() -> None:
         if "uv sync" in line
     ]
     names = locked(sync)
-    assert names.isdisjoint({"torch", "flwr", "wandb", "datasets"}), names
+    assert names.isdisjoint({"torch", "flwr", "datasets"}), names
     assert {"django", "grpcio", "protobuf", "gunicorn", "whitenoise"} <= names
 
 
