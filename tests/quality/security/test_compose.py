@@ -217,9 +217,10 @@ def test_every_service_runs_its_images_own_command() -> None:
 
 
 def test_every_image_the_demo_builds_is_built_never_pulled() -> None:
-    """Pass: each service that builds its image says so, so compose never asks
-    a registry for an image only this checkout can make (Compose 5 tries a pull
-    first and prints a "pull access denied" before it builds)."""
+    """Pass: each service that builds its image never pulls it, so compose never
+    asks a registry for an image only this checkout can make (Compose 5 tries a
+    pull first and prints a "pull access denied" before it builds). Not "build":
+    that rebuilds an image already there."""
     builders = {
         name: spec.get("pull_policy")
         for name, spec in config()["services"].items()
@@ -227,7 +228,7 @@ def test_every_image_the_demo_builds_is_built_never_pulled() -> None:
     }
     assert builders
     assert {
-        name: policy for name, policy in builders.items() if policy != "build"
+        name: policy for name, policy in builders.items() if policy != "never"
     } == {}
 
 
