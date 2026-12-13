@@ -19,7 +19,6 @@ from django.utils.text import slugify
 from ml.dataset import CYCLES
 
 ROOT = Path(__file__).resolve().parents[3]
-# Each practice sends to the hospital of the same cycle (demo/README.md).
 STARTUP_SERVICES = {
     "flower-superlink",
     "flower-server-app",
@@ -104,8 +103,8 @@ def setup_steps(party: str) -> list[list[str]]:
 
 
 def test_the_demo_pairs_exactly_the_hospitals_training_knows() -> None:
-    """Each hospital trains on its NHANES cycle (ml.dataset.CYCLES). Pass: compose
-    names each cycle once, in that order, each with a hospital and a practice
+    """Each hospital trains on its NHANES cycles (ml.dataset.CYCLES). Pass: compose
+    names each hospital's cycles once, in that order, each with a hospital and a practice
     whose web apps run."""
     assert [cycle for cycle, _, _, _ in pairs()] == list(CYCLES)
     for slug in HOSPITAL_SLUGS + PRACTICE_SLUGS:
@@ -690,8 +689,8 @@ def test_each_practice_sends_to_its_own_hospital_unless_told_otherwise(
 
 
 def test_every_hospital_provides_its_training_cohort_at_start() -> None:
-    """AZ Diest's too, which at 310 past patients serves to validate released
-    models only: a training run shows its ClientApp taking no part."""
+    """Every hospital's laboratory director provided its training cohort, so all
+    three train in the demo."""
     provides = {
         slug: any("--provide" in step for step in setup_steps(slug))
         for slug in HOSPITAL_SLUGS

@@ -100,10 +100,10 @@ Feature: Providing the training cohort
     Below 500 past patients the noise of training would not protect each of
     them, so the startup's code at this hospital trains on nothing; the hospital
     still validates a released model on its own past patients before deploying
-    it, as AZ Diest (310) does.
-    Given the lab records hold only 310 eligible past patients, 20 of them iron deficient
+    it.
+    Given the lab records hold only 300 eligible past patients, 20 of them iron deficient
     When the laboratory director provides the training cohort
-    Then the startup's code at this hospital finds 310 rows of the 13 CBC values, age and the label, and nothing else
+    Then the startup's code at this hospital finds 300 rows of the 13 CBC values, age and the label, and nothing else
     And the provided training cohort is for validation only
 
   Scenario: Only the laboratory director provides the training cohort

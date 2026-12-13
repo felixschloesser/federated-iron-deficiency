@@ -41,7 +41,7 @@ def participants_2021_2023() -> pd.DataFrame:
 # Pairs as compose passes them (demo/compose.yaml checks its own, in
 # tests/quality/security/test_compose.py).
 PAIRS = [
-    nhanes.Pair("2005-2006", "uz-leuven", "huisartsenpraktijk-de-akker", 40),
+    nhanes.Pair("2005-2010", "uz-leuven", "huisartsenpraktijk-de-akker", 40),
     nhanes.Pair("2015-2016", "heilig-hart-leuven", "huisartsenpraktijk-de-berk", 24),
     nhanes.Pair("2017-2018", "az-diest", "huisartsenpraktijk-de-ceder", 12),
 ]
@@ -92,7 +92,7 @@ def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> No
     """Every hospital attributes its past samples to the practices in turn
     (demo/seeding/parties.py's seed_lab_records), so a practice's share, which
     its past-samples.csv holds, is every len(pairs)-th."""
-    records = pd.DataFrame({"cycle": ["2005-2006"] * 7})
+    records = pd.DataFrame({"cycle": ["2005-2010"] * 7})
     files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023())
     shares = {
         pair.practice: files[Path(pair.practice, "past-samples.csv")]["sample_id"]
@@ -108,7 +108,7 @@ def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> No
 
 
 def test_only_some_patients_hold_a_past_sample() -> None:
-    records = pd.DataFrame({"cycle": ["2005-2006"] * 30})
+    records = pd.DataFrame({"cycle": ["2005-2010"] * 30})
     files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023())
     for pair in PAIRS:
         past = files[Path(pair.practice, "past-samples.csv")]

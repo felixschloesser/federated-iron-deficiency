@@ -4,7 +4,7 @@
 import pandas as pd
 
 from ml.cohort import FEATURES, iron_deficient
-from ml.dataset import in_cohort
+from ml.dataset import build_cohort, in_cohort
 
 
 def test_a_woman_pregnant_at_the_exam_is_not_in_the_cohort() -> None:
@@ -54,3 +54,23 @@ def test_with_inflammation_ferritin_below_70_is_iron_deficient() -> None:
         True,
         False,
     ]
+
+
+def test_uz_leuven_holds_three_cycles_whole_the_others_a_sample_of_one() -> None:
+    """Closer to the hospitals' relative sizes by beds: 2005–2010 whole, 60% of
+    2015–2016 and 50% of 2017–2018."""
+    years = [2005, 2007, 2009, 2015, 2017]
+    merged = pd.DataFrame(
+        {
+            "SEQN": range(100 * len(years)),
+            "YEAR": [year for year in years for _ in range(100)],
+            "RIAGENDR": "Female",
+            "RIDAGEYR": 30.0,
+            "RIDEXPRG": None,
+            "LBXFER": 20.0,
+            "CRP": 1.0,
+        }
+        | {var: 1.0 for var in FEATURES if var != "RIDAGEYR"}
+    )
+    sizes = build_cohort(merged)["cycle"].value_counts().to_dict()
+    assert sizes == {"2005-2010": 300, "2015-2016": 60, "2017-2018": 50}

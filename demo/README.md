@@ -25,7 +25,7 @@ not a process of the report's DFDs:
 
 | DFD element | Where it runs |
 |---|---|
-| Lab records | each hospital's NHANES cycle, which its web app seeds into its database when it first starts |
+| Lab records | each hospital's NHANES cycles, which its web app seeds into its database when it first starts |
 | Extract training cohort | *Provide the training cohort* on `<hospital>-web`, by its laboratory director; *Withdraw* takes it back |
 | Train locally | two containers: `<hospital>-flower-supernode`, and `<hospital>-flower-client-app` for the startup's code |
 | Relay messages | `flower-superlink` |
@@ -65,7 +65,7 @@ startup's Flower app with PyTorch, CPU only), then runs these steps in order:
 
 1. **nhanes-download** writes the public NHANES extracts each party seeds
    from, one folder per party in `.demo/nhanes/`: each hospital's lab records
-   (its cycle) and its analyser's participants, each practice's patients
+   (its cycles) and its analyser's participants, each practice's patients
    (from the 2021–2023 blood counts). It is the only container that reaches
    the internet, besides the proxy (Hugging Face; set `HF_TOKEN` in `.env` if
    it refuses), and like the proxy it sees no party's folder. Once the extracts exist, it is done in a second.
@@ -120,12 +120,8 @@ addresses.
 
 ## 5. Train, deploy, order
 
-UZ Leuven's and Heilig Hart Leuven's laboratory directors have provided
-their training cohorts; AZ Diest's has not, so it takes no part in a
-training run (its SuperNode answers each round with an error, which FedAvg
-leaves out) until you log in there as `director` and provide it on the
-*Training cohort* page. Until then, transmitting a final model fails at AZ
-Diest, as its ClientApp has no cohort to validate the model on.
+Each hospital's laboratory director has provided its training cohort, so all
+three train.
 
 Log in to http://startup.localhost as `data-scientist` and submit a training
 run, or from a second terminal:

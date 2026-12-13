@@ -12,8 +12,8 @@ training alone, mean ± standard error.
 This is a cost, not the benefit of training together: the three cohorts are
 samples of one population, so what hospitals with different patients would
 learn from each other cannot show here. One split alone misleads: on the split
-of ml.validation.SEED the smallest hospital seemed to gain 0.06 without noise,
-where over 20 splits it gains 0.02."""
+of ml.validation.SEED the medium hospital seemed to gain 0.002 without noise,
+where over 20 splits it gains 0.019."""
 
 import numpy as np
 import numpy.typing as npt

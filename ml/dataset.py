@@ -12,17 +12,20 @@ HF_DATASET = "gracemyu/nhanes-merged"
 HF_REVISION = "2069b6643803fdf1a110b3c632dfc0fe3bb0b08d"
 HF_DATA_FILE = "merged_deduped.parquet"
 
-# Each hospital trains on one NHANES cycle (demo/compose.yaml assigns them). The
-# value is the cycle's first survey year.
+# The NHANES cycles each hospital trains on, named by the years they span
+# (demo/compose.yaml assigns them); the values are the cycles' first survey
+# years. Only these cycles before 2021 have ferritin and CRP in the pinned file.
 CYCLES = {
-    "2005-2006": 2005,
-    "2015-2016": 2015,
-    "2017-2018": 2017,
+    "2005-2010": (2005, 2007, 2009),
+    "2015-2016": (2015,),
+    "2017-2018": (2017,),
 }
-# The cycles are about the same size, so the second and third hospitals keep
-# only a fixed random sample of theirs. That makes a large, a medium and a small
-# hospital, roughly 5:2:1.
-CYCLE_FRACTIONS = {"2015-2016": 0.5, "2017-2018": 0.25}
+# The cycles are about the same size (1,200 to 1,650 women each), so the second
+# and third hospitals keep only a fixed random sample of theirs. With the first
+# hospital's three cycles whole, the cohorts come closer to the real hospitals'
+# relative sizes by beds (UZ Leuven 1,800, Heilig Hart Leuven 287, AZ Diest 224)
+# while the smallest still holds ml.cohort.MIN_PAST_PATIENTS.
+CYCLE_FRACTIONS = {"2015-2016": 0.6, "2017-2018": 0.5}
 # No hospital trains on the latest cycle, 2021–2023, so the demo uses it for the
 # new routine blood counts (any sex and age) that are screened after training.
 NEW_CYCLE_YEAR = 2021
@@ -67,7 +70,7 @@ def in_cohort(participants: pd.DataFrame) -> "pd.Series[bool]":
 
 
 def hospital_share(participants: pd.DataFrame, cycle: str) -> pd.DataFrame:
-    """The hospital's fixed random sample of its cycle's participants, in SEQN
+    """The hospital's fixed random sample of its cycles' participants, in SEQN
     order. The simulation's cohort and the hospital's seeded lab records both
     use this draw, so a training cohort the hospital provides from its lab
     records holds the same rows a simulation trains on."""
@@ -81,14 +84,14 @@ def hospital_share(participants: pd.DataFrame, cycle: str) -> pd.DataFrame:
 
 
 def build_cohort(merged: pd.DataFrame) -> pd.DataFrame:
-    """Reduce the merged NHANES table to each cycle's labelled training cohort,
-    in SEQN order."""
+    """Reduce the merged NHANES table to each hospital's labelled training
+    cohort, in SEQN order."""
     cohort = pd.concat(
         [
             hospital_share(
-                merged[(merged["YEAR"] == year) & in_cohort(merged)], cycle
+                merged[merged["YEAR"].isin(years) & in_cohort(merged)], cycle
             ).assign(cycle=cycle)
-            for cycle, year in sorted(CYCLES.items())
+            for cycle, years in sorted(CYCLES.items())
         ]
     ).sort_values("SEQN")
     cohort = cohort.assign(
@@ -110,24 +113,24 @@ def _merged() -> pd.DataFrame:
 
 
 def cohorts() -> list[pd.DataFrame]:
-    """Each cycle's cohort, in `CYCLES` order; a simulation's partition ID indexes
+    """Each hospital's cohort, in `CYCLES` order; a simulation's partition ID indexes
     this list."""
     cohort = build_cohort(_merged())
     return [cohort[cohort["cycle"] == cycle].reset_index(drop=True) for cycle in CYCLES]
 
 
-def _load_cycle(year: int) -> pd.DataFrame:
-    """Every participant of the NHANES cycle that starts in `year`."""
+def _load_cycles(*years: int) -> pd.DataFrame:
+    """Every participant of the NHANES cycles that start in `years`."""
     merged = _merged()
-    return merged[merged["YEAR"] == year]
+    return merged[merged["YEAR"].isin(years)]
 
 
 def participants(cycle: str) -> pd.DataFrame:
-    """The hospital's share of `cycle`'s participants who have every feature,
-    which the demo seeds as the hospital's past lab records. Each row has
-    ferritin and CRP (mg/L) where NHANES measured them, and whether the
-    participant was pregnant; rows are in SEQN order."""
-    measured = _load_cycle(CYCLES[cycle]).dropna(subset=FEATURES)
+    """The hospital's share of the participants of `cycle` (one or more NHANES
+    cycles) who have every feature, which the demo seeds as the hospital's past
+    lab records. Each row has ferritin and CRP (mg/L) where NHANES measured
+    them, and whether the participant was pregnant; rows are in SEQN order."""
+    measured = _load_cycles(*CYCLES[cycle]).dropna(subset=FEATURES)
     cohort = in_cohort(measured)
     sampled = pd.concat(
         [
@@ -150,7 +153,7 @@ def participants(cycle: str) -> pd.DataFrame:
 def new_cycle_participants() -> pd.DataFrame:
     """The 2021–2023 participants with a complete CBC and an age, which the demo
     seeds as new blood counts."""
-    samples = _load_cycle(NEW_CYCLE_YEAR).dropna(subset=CBC_VARS + ["RIDAGEYR"])
+    samples = _load_cycles(NEW_CYCLE_YEAR).dropna(subset=CBC_VARS + ["RIDAGEYR"])
     # The NHANES respondent number stands in for the laboratory's sample ID.
     return pd.DataFrame(
         {
@@ -166,7 +169,7 @@ def new_cycle_ferritin_and_crp() -> pd.DataFrame:
     """The 2021–2023 participants' ferritin and CRP (mg/L), keyed by sample ID.
     Kept apart from new_cycle_participants because the screening must never see
     them."""
-    iron = _load_cycle(NEW_CYCLE_YEAR)[["SEQN", "LBXFER", "CRP"]]
+    iron = _load_cycles(NEW_CYCLE_YEAR)[["SEQN", "LBXFER", "CRP"]]
     return iron.rename(columns={"SEQN": "sample_id"})
 
 
@@ -176,7 +179,7 @@ if __name__ == "__main__":
     from ml.training_cohort import write_training_cohort
 
     parser = argparse.ArgumentParser(
-        description="Save each cycle's cohort as the training cohort a SuperNode's"
+        description="Save each hospital's cohort as the training cohort a SuperNode's"
         " data-path reads."
     )
     parser.add_argument("--out-dir", type=Path, default=Path("demo_data"))

@@ -57,7 +57,7 @@ report = {"rounds": [told(client_app.train(asked("train"), default))
           "evaluation": told(client_app.evaluate(asked("evaluate"), hospital("evaluated"))),
           "over_budget": client_app.OVER_BUDGET,
           "no_cohort": client_app.NO_TRAINING_COHORT}
-small = rows.head(310)
+small = rows.head(300)
 report["small"] = {"train": told(client_app.train(asked("train"), hospital("small-train", small))),
                    "evaluate": told(client_app.evaluate(asked("evaluate"), hospital("small-evaluate", small)))}
 for key, value in (("local-epochs", 10), ("num-server-rounds", 30), ("batch-size", 320)):
@@ -114,7 +114,7 @@ def test_a_cohort_too_small_to_train_on_takes_no_part_in_the_run(
     told: dict[str, Any],
 ) -> None:
     """A hospital may provide a cohort of fewer than ml.cohort.MIN_PAST_PATIENTS
-    to validate models on, as AZ Diest (310) does; the startup's code at that
+    to validate models on; the startup's code at that
     hospital neither trains on it nor evaluates on it, so neither the noised
     weights nor the evaluation figures of so small a cohort leave."""
     assert told["small"] == {
