@@ -345,8 +345,7 @@ def server_app_keeps_configured(
     from ml.training import keep_final_model, training_parameters
 
     run_config = {
-        key: value if key == "wandb-api-key" else tomllib.loads(f"v = {value}")["v"]
-        for key, value in datatable[1:]
+        key: tomllib.loads(f"v = {value}")["v"] for key, value in datatable[1:]
     }
     keep_final_model(
         world["final_models_dir"],
@@ -368,15 +367,6 @@ def shows_configuration(world: World, run_id: str, shown: str) -> None:
         if model.run_id == run_id
     ]
     assert model.run_configuration_shown == shown
-
-
-@then(parsers.parse('the startup\'s copy of final model "{run_id}" holds no W&B key'))
-def holds_no_secret(world: World, run_id: str) -> None:
-    from ml.final_model import model_file_path, read_final_model
-
-    kept = read_final_model(model_file_path(world["final_models_dir"], run_id))
-    assert kept is not None
-    assert "wandb-api-key" not in kept.run_configuration
 
 
 @then("the submission gives the run's ID")

@@ -132,18 +132,6 @@ describes.
 The cohorts hold women aged 18–49 with complete measurements: 13 blood-count
 variables plus age as features.
 
-### Weights & Biases
-
-To upload the aggregated metrics after a run, pass your W&B API key when you
-submit; without it, W&B logging is off. The ServerApp runs on SuperGrid, so it
-cannot read your environment, and the key must not go in `pyproject.toml`,
-which is packaged with the app:
-
-```shell
-flwr run . supergrid --federation @<username>/<federation-name> \
-  -c "wandb-api-key='$WANDB_API_KEY'"
-```
-
 ## Tests
 
 ```shell

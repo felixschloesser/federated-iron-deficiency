@@ -92,9 +92,7 @@ Feature: The startup's training runs
       | batch-size        | 128                |
       | model-seed        | 7                  |
       | fraction-evaluate | 1.0                |
-      | wandb-api-key     | secret             |
     Then final model "7" shows run configuration "Rounds 5, Local epochs 2, Learning rate 0.05, Weight decay 0.0, Batch size 128, Seed 7"
-    And the startup's copy of final model "7" holds no W&B key
 
   Scenario: A SuperLink that refuses the run
     Given the SuperLink refuses runs
