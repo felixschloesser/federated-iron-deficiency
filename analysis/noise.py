@@ -108,7 +108,7 @@ def main() -> None:
         product.NOISE_MULTIPLIER = configured
 
     print(f"\nbudget of one run at noise {configured}, by past patients in the cohort:")
-    for size in (310, 400, 500, 712, 1000, 1267, 2000, 5000):
+    for size in (400, 500, 620, 855, 1000, 2000, 4283, 5000):
         print(f"  {size:>5}: {budget(configured, size):.1f}")
     print(
         f"smallest cohort with a budget below ln 1000 = {product.BUDGET_BELOW:.1f}:"

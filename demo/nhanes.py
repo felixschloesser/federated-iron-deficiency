@@ -5,12 +5,13 @@
 It writes one folder per party (demo/README.md). It runs in the only demo
 container that reaches the internet, and that container mounts no party's volume.
 
-Each --pair names a hospital and the practice that shares its NHANES cycle, by
-folder name, and how many patients the practice seeds. demo/compose.yaml passes
+Each --pair names a hospital's NHANES cycles (a key of ml.dataset.CYCLES), the
+hospital and the practice that shares them, by folder name, and how many
+patients the practice seeds. demo/compose.yaml passes
 the pairs, so this script holds no list of parties and its image needs no
 rebuild when the demo's parties change.
 
-A hospital's folder holds its past lab records (its share of its cycle) and the
+A hospital's folder holds its past lab records (its share of its cycles) and the
 participants its analyser stand-in measures; that pool is the same at every
 hospital. A practice's folder holds its stock of sample IDs, drawn from the
 pool, its patients (demo/seeding/participants.py), and the past samples some of
@@ -50,8 +51,8 @@ FINGERPRINT = "fingerprint"
 
 @dataclass(frozen=True)
 class Pair:
-    """A hospital and the practice that shares its NHANES cycle, by folder name;
-    the practice seeds `patients` of the 2021-2023 participants."""
+    """A hospital's NHANES cycles, the hospital and the practice that shares them,
+    by folder name; the practice seeds `patients` of the 2021-2023 participants."""
 
     cycle: str
     hospital: str
@@ -85,10 +86,11 @@ def extracts(
     lab_records: Callable[[str], pd.DataFrame],
     nhanes: pd.DataFrame,
 ) -> dict[Path, pd.DataFrame]:
-    """Each extract's rows. `lab_records` gives a cycle's share of participants;
-    `nhanes` holds the 2021-2023 participants that practices and analysers seed
-    from. Each practice's draws are seeded with its pair's position in `pairs`,
-    so the same pairs always give the same draws."""
+    """Each extract's rows. `lab_records` gives a hospital's share of its
+    cycles' participants; `nhanes` holds the 2021-2023 participants that
+    practices and analysers seed from. Each practice's draws are seeded with
+    its pair's position in `pairs`, so the same pairs always give the same
+    draws."""
     # Any practice may send a sample to any hospital, so every hospital holds the
     # whole pool.
     participants = pool(nhanes)

@@ -110,7 +110,7 @@ def test_the_page_says_how_many_were_opted_out_since_it_was_provided(
 def test_the_page_says_a_cohort_too_small_to_train_on_is_for_validation_only(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    make_lab_records(310, iron_deficient=20)
+    make_lab_records(300, iron_deficient=20)
     client.post(reverse("cohort:provide"))
     response = client.get(reverse("cohort:training_cohort"))
     assertContains(

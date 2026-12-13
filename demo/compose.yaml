@@ -21,7 +21,7 @@
 # only that party's facts: its name and colour (a Pico theme), its setup job's
 # steps (whom it knows, whether its laboratory director provided the training
 # cohort), its volume and its networks. nhanes-download's --pair arguments give
-# each hospital its NHANES cycle and each practice its number of patients. How a
+# each hospital its NHANES cycles and each practice its number of patients. How a
 # hospital trains is the startup's choice, made in its Flower app; nothing in
 # this file reaches the FAB.
 
@@ -45,10 +45,10 @@ services:
     build: {context: .., dockerfile: demo/nhanes-download.Dockerfile}
     pull_policy: never
     user: ${DEMO_USER:-1000:1000}
-    # Each hospital and its practice: cycle, folder names, the practice's patients.
+    # Each hospital and its practice: cycles, folder names, the practice's patients.
     # In the practices' name order: every hospital attributes its past samples
     # to the practices in turn, and a practice's past-samples.csv is its share.
-    command: [python, -m, demo.nhanes, --out-dir, /demo/nhanes, --pair, 2005-2006, uz-leuven, huisartsenpraktijk-de-akker, "40", --pair, 2015-2016, heilig-hart-leuven, huisartsenpraktijk-de-berk, "24", --pair, 2017-2018, az-diest, huisartsenpraktijk-de-ceder, "12"]
+    command: [python, -m, demo.nhanes, --out-dir, /demo/nhanes, --pair, 2005-2010, uz-leuven, huisartsenpraktijk-de-akker, "40", --pair, 2015-2016, heilig-hart-leuven, huisartsenpraktijk-de-berk, "24", --pair, 2017-2018, az-diest, huisartsenpraktijk-de-ceder, "12"]
     environment:
       # Hugging Face may refuse unauthenticated downloads of the NHANES data.
       HF_TOKEN: ${HF_TOKEN:-}
@@ -314,8 +314,7 @@ services:
     networks: [az-diest-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory
-  # director provided the training cohort at start. At 310 past patients it is
-  # too small to train on, so it serves to validate released models only.
+  # director provided the training cohort at start.
   az-diest-setup:
     extends: {file: base.yaml, service: hospital-setup}
     command:
@@ -353,9 +352,9 @@ services:
 
   # The practices. Each general practitioner's practice can send samples to
   # every hospital's laboratory; its paired hospital's laboratory is its
-  # primary laboratory. The practices paired with a hospital that trains (not
-  # AZ Diest) seed some patients with a past sample there, so the demo can
-  # show an opt-out of training reaching a training cohort.
+  # primary laboratory. Each practice seeds some patients with a past sample
+  # at its paired hospital, so the demo can show an opt-out of training
+  # reaching a training cohort.
   huisartsenpraktijk-de-akker-setup:
     extends: {file: base.yaml, service: practice-setup}
     command:
@@ -425,6 +424,7 @@ services:
         && python manage.py add_laboratory 'Heilig Hart Leuven' heilig-hart-leuven-grpc:8441
         && python manage.py add_laboratory 'AZ Diest' az-diest-grpc:8441 --primary
         && python -m demo.seed practice --sample-ids /nhanes/sample-ids.csv --patients /nhanes/patients.csv
+        --past-samples /nhanes/past-samples.csv
     volumes:
       - {type: volume, source: huisartsenpraktijk-de-ceder, target: /data}
       - ../.demo/nhanes/huisartsenpraktijk-de-ceder:/nhanes:ro

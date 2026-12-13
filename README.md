@@ -9,9 +9,11 @@ The model is a [PyTorch](https://pytorch.org/) binary classifier on the 13
 values of a complete blood count (CBC) and age. Iron deficiency is ferritin
 below 15 ng/mL, or below 70 ng/mL with inflammation (CRP above 5 mg/L), as the
 WHO ferritin guideline (2020) defines it for adults. The data is
-[NHANES](https://www.cdc.gov/nchs/nhanes/): each hospital holds one survey
-cycle (2005–2006, 2015–2016, 2017–2018, about 5:2:1 in size), and the 2021–2023
-cycle, which never trains, stands in for new patients. The app extends
+[NHANES](https://www.cdc.gov/nchs/nhanes/): UZ Leuven holds the survey cycles
+2005–2010, Heilig Hart Leuven a 60% sample of 2015–2016 and AZ Diest a 50%
+sample of 2017–2018 (4,283, 855 and 620 women, closer to the hospitals' relative
+sizes by beds), and the 2021–2023 cycle, which never trains, stands in for new
+patients. The app extends
 [`@javier/iron-deficiency`](https://flower.ai/apps/javier/iron-deficiency/)
 (see [Changes from upstream](#changes-from-upstream)).
 
@@ -71,7 +73,7 @@ The whole scenario, every party in its own containers: see `demo/README.md`.
 
 ## Run in simulation
 
-Each virtual SuperNode loads the cycle matching its `partition-id` from a
+Each virtual SuperNode loads the cycles matching its `partition-id` from a
 pinned revision of the
 [`gracemyu/nhanes-merged`](https://huggingface.co/datasets/gracemyu/nhanes-merged)
 dataset (CC0). The first run downloads about 280 MB; set `HF_TOKEN` for faster
@@ -108,7 +110,7 @@ and
 
 Each SuperNode reads the training cohort in its `data-path`, as a hospital's
 web app writes it when its laboratory director provides one. To write one per
-cycle from NHANES instead (`demo_data/2005-2006`, `demo_data/2015-2016`, ...):
+hospital from NHANES instead (`demo_data/2005-2010`, `demo_data/2015-2016`, ...):
 
 ```shell
 python -m ml.dataset --out-dir demo_data
@@ -120,7 +122,7 @@ Then start each SuperNode with its folder:
 flower-supernode \
   --superlink fleet-supergrid.flower.ai:443 \
   --auth-supernode-private-key ~/path/to/supernode/private/key \
-  --node-config "data-path='/path/to/demo_data/2005-2006'" \
+  --node-config "data-path='/path/to/demo_data/2005-2010'" \
   --allow-runtime-dependency-installation # optional
 ```
 
@@ -168,9 +170,9 @@ v1.3.0:
   evaluated on a global test set built from every cycle, so each client loaded
   the others' data. Each client now evaluates on its own validation split only.
 - **W&B key at submit time**, with `-c`, not in `pyproject.toml`.
-- **Three hospitals instead of four cycles.** The 2015–2016 and 2017–2018
-  cycles keep fixed 50% and 25% samples, giving a large, a medium and a small
-  hospital. The 2021–2023 cycle no longer trains, so it can stand in for new
+- **Three hospitals instead of four cycles.** The first holds 2005–2010 whole;
+  the 2015–2016 and 2017–2018 cycles keep fixed 60% and 50% samples, giving a
+  large, a medium and a small hospital. The 2021–2023 cycle no longer trains, so it can stand in for new
   blood counts.
 - **Final models.** The original stops after training. Here the startup keeps
   each final model and its data scientist releases one. A hospital's laboratory

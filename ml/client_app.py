@@ -54,7 +54,7 @@ def load_cohort(context: Context) -> pd.DataFrame:
         context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest})
         return large_enough(rows)
 
-    # Simulation Runtime: download the cohorts once, split by cycle.
+    # Simulation Runtime: download the cohorts once, split by hospital.
     global simulated
     if simulated is None:
         simulated = cohorts()
