@@ -25,17 +25,18 @@ The learning rate is chosen by looking at these same rows, so the best row of a
 model flatters it a little. The product's model does not change.
 
 Measured on the pinned NHANES revision with the fixed reference values
-(2026-12-09), large, medium and small hospital, the small one only fetching.
-The product's network at its learning rate of 0.01: -0.002, -0.002 and -0.005
-at a noise of 1.0 (epsilon 4.4 and 5.8), -0.032, -0.043 and -0.050 at 4.0. At a
-learning rate of 0.03 it gains at 1.0 (+0.004, +0.004, +0.007) and holds at 2.0
-(-0.003, -0.003, -0.002; epsilon 1.3 and 1.8). The logistic regression at a
-learning rate of 0.03: +0.008, +0.010 and +0.010 without noise; +0.003, +0.005
-and +0.004 at 2.0; +0.001, +0.002 and +0.001 at 4.0 (epsilon 0.5 and 0.7). So
-the learning rate buys most of what the smaller model does; the smaller model
-adds the step from 2.0 to 4.0, by margins within this script's run-to-run
-spread. Before the fixed reference values the logistic regression's margins
-were larger (+0.004, +0.003 and +0.011 at 4.0)."""
+(2026-12-13), large, medium and small hospital, all three training. The
+product's network at its learning rate of 0.01: -0.005, +0.007 and +0.007 at a
+noise of 1.0 (epsilon 2.2, 5.4 and 6.2), -0.010, +0.004 and +0.003 at 2.0
+(epsilon 0.6, 1.7 and 2.0), -0.021, -0.006 and -0.007 at 4.0. A learning rate
+of 0.03 no longer helps it: -0.010, +0.006 and +0.002 at 1.0. The logistic
+regression at a learning rate of 0.03: -0.001, +0.017 and +0.011 without
+noise; -0.001, +0.014 and +0.010 at 2.0; -0.004, +0.009 and +0.009 at 4.0
+(epsilon 0.3, 0.7 and 0.8). So the smaller model holds at four times the
+noise what the product's network holds at 1.0, by margins within this script's
+run-to-run spread; the large hospital, whose cohort trains well alone, loses a
+little with either. On the earlier split, one NHANES cycle per hospital with the small one only
+fetching, the learning rate bought most of what the smaller model did."""
 
 import copy
 from collections.abc import Callable

@@ -14,9 +14,10 @@ production leaves to Flower's FedAvg, nor the run configuration. It measures a
 cost, not the benefit of training together, which cohorts drawn from one
 population cannot show.
 
-Measured on the pinned NHANES revision (2026-11-24), large, medium and small
-hospital, the small one only fetching: −0.004, −0.003 and −0.001, each ± 0.003
-to 0.005. At a noise of 2.0: −0.019, −0.017 and −0.021."""
+Measured on the pinned NHANES revision (2026-12-13), large, medium and small
+hospital, all three training: −0.005, +0.007 and +0.007, each ± 0.001 to
+0.003. At a noise of 2.0: −0.010, +0.004 and +0.003; the large hospital's
+−0.0102 just misses the limit."""
 
 import pytest
 
