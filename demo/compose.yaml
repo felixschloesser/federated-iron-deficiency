@@ -146,6 +146,7 @@ services:
       DJANGO_SETTINGS_MODULE: web.startup.settings
       DATA_DIR: /data
       FLWR_HOME: /data/flwr-home
+      PARTY_NAME: Leuven health-AI startup
     # The startup's volume, with the final models read-only and the SuperLink's
     # state hidden under a tmpfs, because it belongs to the SuperLink alone. The
     # screening-models endpoint mounts it the same way.
