@@ -186,6 +186,15 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         records = LabRecord.objects.exclude(pk__in=exhausted).eligible()
         rows = records.training_cohort()
         opted_out = LabRecord.objects.summary(exhausted).opted_out
+        if rows.empty and LabRecord.objects.eligible().exists():
+            # Too few of each class, but because every lab record has spent its
+            # budget: that is the reason the director can act on.
+            raise ValidationError(
+                f"Every eligible past patient's lab record has trained in"
+                f" {RUNS_PER_PATIENT} runs, its whole privacy budget; a training"
+                " cohort can hold only lab records that arrive from now on.",
+                code="budget_spent",
+            )
         iron_deficient = int(rows["iron_deficient"].sum())
         refusals = [
             refusal
