@@ -14,10 +14,10 @@ hospital) but small against a batch's summed step, so the model still learns.
 Run: uv run --frozen python -m analysis.learning_curve (about a minute).
 
 Measured on the pinned NHANES revision (2026-12-14), mean public AUROC of
-the starting model (0.458) and after rounds 1 to 3: standard training 0.822,
-0.821, 0.820; random batches 0.817, 0.817, 0.816; with clipping too 0.820,
-0.819, 0.817; with the noise 0.804, 0.816, 0.818. The noise costs about 0.02 after the first round and nothing by the
-third; the seeds' ranges overlap from round 2."""
+the starting model (0.458) and after rounds 1 to 3: standard training 0.823,
+0.825, 0.825; random batches 0.819, 0.821, 0.818; with clipping too 0.820,
+0.822, 0.819; with the noise 0.805, 0.816, 0.819. The noise costs about 0.02
+after the first round and under 0.01 by the third."""
 
 import numpy as np
 import torch

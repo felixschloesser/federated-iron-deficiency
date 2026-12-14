@@ -7,14 +7,16 @@ would allow; it is the yardstick. Compared: the product's network trained on
 the pool for several numbers of epochs, a logistic regression, gradient
 boosting and a random forest, all without noise; and the federated model
 without the noise per record and with it. AUROC on the pooled validation split,
-on the pooled test split and on each hospital's test split; seeded models are
-the mean over 5 seeds. No model is tuned.
+on the pooled test split and on each hospital's test split, each the mean ±
+sd over 10 seeds, each drawing its own split of every cohort and seeding the
+models: one split alone moves an AUROC by about 0.016. No model is tuned.
 
 Measured on the pinned NHANES revision (2026-12-14), AUROC on the pooled test
-split: federated without noise 0.818, with the noise each hospital derives
-0.810; the central network 0.815, 0.824, 0.821 and 0.817 at 3, 10, 30 and 100
-epochs; logistic regression 0.821; random forest 0.807; gradient boosting
-0.799. The task saturates near 0.82, so the noise has little to take away."""
+split over 10 splits: federated without noise 0.804 ± 0.016, with the noise
+each hospital derives 0.794 ± 0.022; the central network 0.802, 0.802, 0.805
+and 0.801 at 3, 10, 30 and 100 epochs; logistic regression 0.804; random
+forest 0.789; gradient boosting 0.782. The task saturates near 0.80, so the
+noise has little to take away."""
 
 from collections.abc import Callable
 
@@ -32,9 +34,10 @@ from analysis.simulation import CONFIG, federated
 from ml.cohort import FEATURES
 from ml.dataset import cohorts
 from ml.final_model import Net
-from ml.validation import SEED, TabularDataset, _split_frames, evaluate, load_data
+from ml.validation import TabularDataset, _split_frames, evaluate, load_data
 
-SEEDS = range(5)
+# Each seed draws its own split of every cohort and seeds its models.
+SPLITS = range(10)
 
 Numbers = npt.NDArray[np.float64]
 # A fitted model: the probability of iron deficiency for each row of a frame.
@@ -45,9 +48,11 @@ def labels(rows: pd.DataFrame) -> Numbers:
     return rows["iron_deficient"].to_numpy(dtype=np.float64)
 
 
-def main() -> None:
+def results(split: int) -> dict[str, list[float]]:
+    """Every model's AUROCs on one split: pooled validation, pooled test, and
+    each hospital's test split."""
     all_cohorts = cohorts()
-    frames = [_split_frames(cohort, SEED) for cohort in all_cohorts]
+    frames = [_split_frames(cohort, split) for cohort in all_cohorts]
     pool = pd.concat([frame.train for frame in frames])
     validation = pd.concat([frame.validation for frame in frames])
     tests = [frame.test for frame in frames]
@@ -119,8 +124,8 @@ def main() -> None:
     def federated_aurocs(seed: int, *, noisy: bool) -> list[float]:
         """The federated model, evaluated through the hospitals' own loaders."""
         randomness = torch.Generator().manual_seed(seed) if noisy else None
-        model = federated(all_cohorts, seed, randomness)
-        splits = [load_data(cohort) for cohort in all_cohorts]
+        model = federated(all_cohorts, seed, randomness, split)
+        splits = [load_data(cohort, seed=split) for cohort in all_cohorts]
         on_validation = [evaluate(model, split.validation) for split in splits]
         on_test = [evaluate(model, split.test) for split in splits]
         return [
@@ -134,31 +139,29 @@ def main() -> None:
             *(result.auroc for result in on_test),
         ]
 
-    rows: dict[str, list[list[float]]] = {
-        "federated, no noise": [federated_aurocs(seed, noisy=False) for seed in SEEDS],
-        "federated, noise (the product)": [
-            federated_aurocs(seed, noisy=True) for seed in SEEDS
-        ],
+    return {
+        "federated, no noise": federated_aurocs(split, noisy=False),
+        "federated, noise (the product)": federated_aurocs(split, noisy=True),
         **{
-            f"central network, {epochs} epochs": [
-                aurocs(network(epochs)(seed)) for seed in SEEDS
-            ]
+            f"central network, {epochs} epochs": aurocs(network(epochs)(split))
             for epochs in (3, 10, 30, 100)
         },
-        "central logistic regression": [aurocs(regression(0))],
-        "central gradient boosting": [aurocs(boosting(seed)) for seed in SEEDS],
-        "central random forest": [aurocs(forest(seed)) for seed in SEEDS],
+        "central logistic regression": aurocs(regression(split)),
+        "central gradient boosting": aurocs(boosting(split)),
+        "central random forest": aurocs(forest(split)),
     }
-    print(
-        f"training rows {len(pool)}, validation {len(validation)},"
-        f" test {sum(len(test) for test in tests)}"
-    )
-    print(f"{'':<31} | valid | test  | test per hospital (L, M, S)")
-    for name, values in rows.items():
-        valid, test, *per_hospital = np.array(values).mean(axis=0)
+
+
+def main() -> None:
+    by_split = [results(split) for split in SPLITS]
+    print(f"mean ± sd over {len(SPLITS)} splits of every cohort")
+    print(f"{'':<31} | valid         | test          | test per hospital (L, M, S)")
+    for name in by_split[0]:
+        values = np.array([each[name] for each in by_split])
+        mean, sd = values.mean(axis=0), values.std(axis=0)
         print(
-            f"{name:<31} | {valid:.3f} | {test:.3f} | "
-            + ", ".join(f"{value:.3f}" for value in per_hospital)
+            f"{name:<31} | {mean[0]:.3f} ± {sd[0]:.3f} | {mean[1]:.3f} ± {sd[1]:.3f} | "
+            + ", ".join(f"{value:.3f}" for value in mean[2:])
         )
 
 

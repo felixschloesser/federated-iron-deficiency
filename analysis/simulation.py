@@ -169,8 +169,11 @@ def rounds(
 
 
 def federated(
-    cohorts: list[pd.DataFrame], seed: int, randomness: torch.Generator | None
+    cohorts: list[pd.DataFrame],
+    seed: int,
+    randomness: torch.Generator | None,
+    split: int = SEED,
 ) -> Net:
-    """The model a run ends with."""
-    *_, last = rounds(cohorts, seed, randomness)
+    """The model a run ends with, each cohort split by `split`."""
+    *_, last = rounds(cohorts, seed, randomness, split=split)
     return last.average
