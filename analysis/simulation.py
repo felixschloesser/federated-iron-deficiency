@@ -8,7 +8,7 @@ import tomllib
 from collections.abc import Iterator
 from functools import reduce
 from pathlib import Path
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import pandas as pd
 import torch
@@ -22,6 +22,13 @@ from ml.validation import SEED, load_data
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"][
     "config"
 ]
+
+
+# How a hospital with randomness trains: "noise" as the ClientApp does (DP-SGD);
+# "clipped" with the same random batches and clipping but no noise; "shuffled"
+# with its batches shuffled and nothing clipped or noised, as training without
+# protection is. Measurements compare the protection against the other two.
+Protection = Literal["shuffled", "clipped", "noise"]
 
 
 def training(cohorts: list[pd.DataFrame]) -> list[int]:
@@ -66,17 +73,24 @@ def trained(
     epochs: int = CONFIG["local-epochs"],
     split: int = SEED,
     rounds: int = CONFIG["num-server-rounds"],
+    protection: Protection = "noise",
 ) -> dict[str, torch.Tensor]:
     """One hospital's round, as the ClientApp trains it: dropout seeded, the
     cohort loaded afresh, and the batches and the noise drawn from `randomness`,
     which a hospital seeds itself and a measurement seeds per run, at the noise
     the ClientApp derives for a run of `rounds` rounds. Without
     `randomness` the round trains without the noise: every round shuffles the
-    cohort from the same seed and trains on its full batches."""
+    cohort from the same seed and trains on its full batches. With
+    `randomness`, `protection` says which of the noise, the clipping and the
+    random batches the round keeps (Protection)."""
     torch.manual_seed(seed)
     batches = load_data(cohort, CONFIG["batch-size"], split).train
-    if randomness is not None:
-        noise = run_noise(batches=len(batches), epochs=epochs, rounds=rounds, trained=0)
+    if randomness is not None and protection != "shuffled":
+        noise = (
+            run_noise(batches=len(batches), epochs=epochs, rounds=rounds, trained=0)
+            if protection == "noise"
+            else 0.0
+        )
         train(
             net,
             batches,
@@ -87,6 +101,8 @@ def trained(
             weight_decay=CONFIG["weight-decay"],
         )
         return net.state_dict()
+    if randomness is not None:
+        batches.generator = randomness
     net.train()
     criterion = nn.BCEWithLogitsLoss()
     optimiser = torch.optim.Adam(
@@ -117,9 +133,11 @@ def rounds(
     epochs: int = CONFIG["local-epochs"],
     number: int = CONFIG["num-server-rounds"],
     split: int = SEED,
+    protection: Protection = "noise",
 ) -> Iterator[Round]:
     """FedAvg over the hospitals for `number` rounds, one Round at a time;
-    without `randomness`, without the noise."""
+    without `randomness`, without the noise; with it, at the given protection
+    (trained)."""
     torch.manual_seed(seed)
     model = Net()
     examples = [dataset_size(load_data(cohort, seed=split).train) for cohort in cohorts]
@@ -133,6 +151,7 @@ def rounds(
                 epochs=epochs,
                 split=split,
                 rounds=number,
+                protection=protection,
             )
             for cohort in cohorts
         ]

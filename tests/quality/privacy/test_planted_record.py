@@ -6,7 +6,8 @@ drops in that hospital's updates. Every run starts from the same model, as the
 startup sends it.
 
 Measured on the pinned NHANES revision, 200 runs a side: without protection
-the startup tells every run with her from every run without (AUC 1.000); with
+the startup tells every run with her from every run without (AUC 1.000), with
+the batches shuffled at random as without (2026-12-14); with
 each record's gradient clipped and the batches drawn at random, but no noise,
 0.614 (2026-12-13); with the noise her hospital derives for a run of half of
 ln 10 (ml/training.py), 0.487 (2026-12-14). With 200 runs a side, guessing
@@ -39,7 +40,7 @@ def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
     (AUC 0.55; guessing gives 0.5; without protection 1.000, with clipping
     alone about 0.61), from the hospital's own update. The runs are simulated without
     Flower, with the training the ClientApp runs; about a minute."""
-    found = detected(SEEDS, noisy=True)
+    found = detected(SEEDS, protection="noise")
     assert found <= DETECTED_AT_MOST, found
 
 
@@ -49,5 +50,21 @@ def test_the_startup_cannot_tell_an_average_record_was_trained_on() -> None:
     her hospital's median values. Pass: as for the outlier, at most 55 of 100
     pairs over 200 seeds (measured 2026-12-14: 0.529; without the noise 1.000,
     since training then has no randomness and the startup knows where it began)."""
-    found = detected(SEEDS, noisy=True, canary_at=AVERAGE)
+    found = detected(SEEDS, protection="noise", canary_at=AVERAGE)
     assert found <= DETECTED_AT_MOST, found
+
+
+# How well the startup must find her without protection for the two tests above
+# to mean anything: well above guessing, so the attack has power.
+FOUND_AT_LEAST = 0.7
+
+
+@pytest.mark.nhanes
+def test_without_protection_the_startup_finds_a_planted_record() -> None:
+    """The audit's power (issue A): trained with random batches, as training
+    without protection is, but without clipping or noise. Pass: over 200 seeds
+    the startup puts a run with the planted woman above a run without her in at
+    least 70 of 100 pairs. Without this, the tests above could pass because
+    the attack finds nothing at all."""
+    found = detected(SEEDS, protection="shuffled")
+    assert found >= FOUND_AT_LEAST, found

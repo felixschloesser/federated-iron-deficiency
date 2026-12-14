@@ -64,7 +64,7 @@ def main() -> None:
     print(f"\ntrained by {', '.join(names)}")
     print("noise   | planted record found | validation AUROC")
     for noisy in (False, True):
-        found = detected(PLANTED_SEEDS, noisy=noisy)
+        found = detected(PLANTED_SEEDS, protection="noise" if noisy else "none")
         pooled = []
         for seed in SEEDS:
             randomness = torch.Generator().manual_seed(seed) if noisy else None
