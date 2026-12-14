@@ -192,8 +192,7 @@ def dataset_size(loader: Loader) -> int:
     return len(loader.dataset)
 
 
-# The run configuration keys that say how a model was trained. The run
-# configuration also carries the W&B key, which is left out.
+# The run configuration keys that say how a model was trained.
 TRAINING_PARAMETERS = (
     "num-server-rounds",
     "local-epochs",

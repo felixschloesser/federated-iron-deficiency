@@ -1,6 +1,6 @@
 # The web app of a general practitioner's practice. A practice runs no
-# screening model, so it gets only the `web` dependency group (no PyTorch,
-# Flower or W&B) and only the practice's and the shared Django apps
+# screening model, so it gets only the `web` dependency group (no PyTorch or
+# Flower) and only the practice's and the shared Django apps
 # (tests/quality/security/test_running_containers.py checks this).
 FROM python:3.13.18-slim
 RUN useradd --uid 1000 --create-home app && install -d -o app /app /data

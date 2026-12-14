@@ -189,15 +189,19 @@ def sample_has_ferritin(world: World, ferritin: float) -> None:
 
 
 @then(
-    "the lab's samples hold sample ID, registered sex, age, test, clinical"
-    " indication and results, and no general practitioner"
+    "the lab's samples hold sample ID, test, whether to screen, registered sex,"
+    " age, the sample's age and results, and no general practitioner or clinical"
+    " indication"
 )
 def lab_rows_hold(world: World) -> None:
     (test_request,) = TestRequest.objects.to_analyse()
     assert test_request.sample.sample_id == world["test_request"].sample.sample_id
     # The practice, by its name, stands for its one general practitioner.
     fields = {field.name for field in TestRequest._meta.fields}
-    assert not {"general_practitioner", "name", "patient"} & fields
+    assert (
+        not {"general_practitioner", "name", "patient", "clinical_indication"} & fields
+    )
+    assert "sample_age_hours" in fields
     assert test_request.get_registered_sex_display() == "Female"
     assert test_request.get_test_display() == "CBC"
     assert test_request.screened is True

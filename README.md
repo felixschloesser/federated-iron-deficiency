@@ -25,7 +25,7 @@ practitioner's **practice**, the **hospital** (its laboratory), and the
 
 | From → to | What | Carries | Over |
 |---|---|---|---|
-| practice → hospital | lab order | sample ID, test, clinical indication, registered sex, age; no name, no values | gRPC, `SendLabOrder` |
+| practice → hospital | lab order | sample ID, test, screened yes or no, registered sex, age, the sample's age in hours; no name, no clinical indication, no values | gRPC, `SendLabOrder` |
 | hospital → practice | lab report | sample ID, test, results, whether ferritin is suggested; never the score | gRPC, `FetchNewLabReports` |
 | practice → hospital | acknowledgement | sample ID and test of each lab report received | gRPC, `AcknowledgeLabReports` |
 | startup → SuperLink | training run | the app and its run configuration | `flwr run` |
@@ -173,7 +173,8 @@ v1.3.0:
   the others' data, and each reported its exact validation loss and AUROC. The
   ClientApp now has no evaluation; the ServerApp evaluates each round on public
   data, the eligible women of NHANES 2021–2023, which no hospital trains on.
-- **W&B key at submit time**, with `-c`, not in `pyproject.toml`.
+- **No W&B.** The original sent each run's metrics to W&B, a US service; this
+  app sends none.
 - **Three hospitals instead of four cycles.** The first holds 2005–2010 whole;
   the 2015–2016 and 2017–2018 cycles keep fixed 60% and 50% samples, giving a
   large, a medium and a small hospital. The 2021–2023 cycle no longer trains, so it can stand in for new
