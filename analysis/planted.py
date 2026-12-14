@@ -226,6 +226,19 @@ def standardize_by_own() -> None:
     OWN_STANDARDIZATION = True
 
 
+# The canary index that stands for the average canary, which is no part of
+# canaries(): the audit's tries stay those its numbers were measured with.
+AVERAGE = -1
+
+
+def average_canary(cohort: pd.DataFrame) -> Canary:
+    """A planted record at the cohort's median values, iron deficient: an
+    ordinary woman rather than an outlier. Without the noise she is found as
+    surely as the outlier, because training then has no randomness and the
+    startup knows where each run began; with it, she is as hidden."""
+    return Canary("median values, iron deficient", cohort[FEATURES].median(), 1)
+
+
 @functools.cache
 def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]:
     """Among the hospitals that train, the smallest one's place, a canary, and
@@ -233,7 +246,11 @@ def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]
     everyone = cycle_cohorts()
     cohorts = [everyone[at] for at in training(everyone)]
     smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
-    canary = canaries(cohorts[smallest])[canary_at]
+    canary = (
+        average_canary(cohorts[smallest])
+        if canary_at == AVERAGE
+        else canaries(cohorts[smallest])[canary_at]
+    )
     with_her = [
         *cohorts[:smallest],
         with_planted(cohorts[smallest], canary),
@@ -294,15 +311,16 @@ def learned(with_her: Steps, without: Steps) -> Numbers:
     return scores
 
 
-def detected(seeds: Iterable[int], *, noisy: bool) -> float:
-    """The share of pairs, a run with the first canary and a run without her,
+def detected(seeds: Iterable[int], *, noisy: bool, canary_at: int = 0) -> float:
+    """The share of pairs, a run with the canary (the first, unless another is
+    named) and a run without her,
     that the startup puts in the right order by her loss drop in the update of
     the smallest hospital that trains: 0.5 is guessing, 1.0 is telling every time."""
     trained_on, drops = [], []
     for planted in (True, False):
         for seed in seeds:
             trained_on.append(planted)
-            drops.append(observed((0, planted, seed, noisy))[0][0])
+            drops.append(observed((canary_at, planted, seed, noisy))[0][0])
     return float(roc_auc_score(trained_on, drops))
 
 
