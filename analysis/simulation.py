@@ -12,6 +12,7 @@ from typing import Literal, NamedTuple
 
 import pandas as pd
 import torch
+from opacus.data_loader import DPDataLoader
 from torch import nn
 
 from ml.cohort import MIN_PAST_PATIENTS
@@ -24,11 +25,13 @@ CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"
 ]
 
 
-# How a hospital with randomness trains: "noise" as the ClientApp does (DP-SGD);
-# "clipped" with the same random batches and clipping but no noise; "shuffled"
-# with its batches shuffled and nothing clipped or noised, as training without
-# protection is. Measurements compare the protection against the other two.
-Protection = Literal["shuffled", "clipped", "noise"]
+# How a hospital with randomness trains, each adding one part of DP-SGD to the
+# one before: "shuffled", its batches shuffled and nothing clipped or noised, as
+# training without protection is; "sampled", with DP-SGD's random batches (each
+# record joins each step at random); "clipped", with its clipping too; "noise",
+# with its noise too, as the ClientApp trains. Measurements show what each part
+# adds.
+Protection = Literal["shuffled", "sampled", "clipped", "noise"]
 
 
 def training(cohorts: list[pd.DataFrame]) -> list[int]:
@@ -85,7 +88,7 @@ def trained(
     random batches the round keeps (Protection)."""
     torch.manual_seed(seed)
     batches = load_data(cohort, CONFIG["batch-size"], split).train
-    if randomness is not None and protection != "shuffled":
+    if randomness is not None and protection in ("clipped", "noise"):
         noise = (
             run_noise(batches=len(batches), epochs=epochs, rounds=rounds, trained=0)
             if protection == "noise"
@@ -103,6 +106,11 @@ def trained(
         return net.state_dict()
     if randomness is not None:
         batches.generator = randomness
+    loader = (
+        DPDataLoader.from_data_loader(batches, generator=randomness)
+        if randomness is not None and protection == "sampled"
+        else batches
+    )
     net.train()
     criterion = nn.BCEWithLogitsLoss()
     optimiser = torch.optim.Adam(
@@ -111,7 +119,9 @@ def trained(
         weight_decay=CONFIG["weight-decay"],
     )
     for _ in range(epochs):
-        for features, labels in batches:
+        for features, labels in loader:
+            if len(labels) == 0:  # A random draw can come up empty.
+                continue
             optimiser.zero_grad()
             criterion(net(features), labels).backward()
             optimiser.step()
