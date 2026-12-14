@@ -72,7 +72,7 @@ import os
 from collections.abc import Iterable
 from multiprocessing import Pool
 from multiprocessing.pool import Pool as PoolType
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -83,6 +83,7 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 
 from analysis.simulation import CONFIG, rounds, training
+from analysis.simulation import Protection as WithRandomness
 from ml import validation
 from ml.cohort import FEATURES
 from ml.dataset import cohorts as cycle_cohorts
@@ -95,6 +96,10 @@ STATISTICS = ("loss drop", "loss", "gradient", "learned")
 FAR = 10
 RUNS = 1000
 CONFIDENCE = 0.95
+
+# How a run is trained: "none" without randomness, so every run is the same,
+# or with randomness at one of the simulation's protections.
+Protection = Literal["none", WithRandomness]
 
 Numbers = npt.NDArray[np.float64]
 Steps = npt.NDArray[np.float32]
@@ -233,9 +238,9 @@ AVERAGE = -1
 
 def average_canary(cohort: pd.DataFrame) -> Canary:
     """A planted record at the cohort's median values, iron deficient: an
-    ordinary woman rather than an outlier. Without the noise she is found as
-    surely as the outlier, because training then has no randomness and the
-    startup knows where each run began; with it, she is as hidden."""
+    ordinary woman rather than an outlier. Without protection she is found as
+    surely as the outlier, with random batches as without (AUC 1.000 over 200
+    runs a side, 2026-12-14); with the noise, she is as hidden."""
     return Canary("median values, iron deficient", cohort[FEATURES].median(), 1)
 
 
@@ -266,12 +271,12 @@ def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]
     return smallest, canary, {True: with_her, False: cohorts}
 
 
-def observed(run: tuple[int, bool, int, bool]) -> tuple[list[float], Steps]:
+def observed(run: tuple[int, bool, int, Protection]) -> tuple[list[float], Steps]:
     """What the startup has of a canary after one run: the three fixed
     statistics, in STATISTICS order, and the step each round's update took from
     the model sent, every weight of every round in one row. The run is with her
-    or without, by its seed, with the noise per record or without it."""
-    canary_at, planted, seed, noisy = run
+    or without, by its seed, trained with the given protection."""
+    canary_at, planted, seed, protection = run
     torch.set_num_threads(1)
     smallest, canary, cohorts = worlds(canary_at)
     features = standardized(canary.values).unsqueeze(0)
@@ -279,10 +284,20 @@ def observed(run: tuple[int, bool, int, bool]) -> tuple[list[float], Steps]:
     # Each run draws its own batches and noise, with her or without. Every run
     # starts from the same model: the startup sends it and chooses its seed, so
     # it knows where each hospital's training began.
-    randomness = torch.Generator().manual_seed(2 * seed + planted) if noisy else None
+    randomness = (
+        None
+        if protection == "none"
+        else torch.Generator().manual_seed(2 * seed + planted)
+    )
     drop = gradient = last = 0.0
     steps = []
-    for sent, updates, _ in rounds(cohorts[planted], CONFIG["model-seed"], randomness):
+    for sent, updates, _ in rounds(
+        cohorts[planted],
+        CONFIG["model-seed"],
+        randomness,
+        # Without randomness the protection is not read.
+        protection="shuffled" if protection == "none" else protection,
+    ):
         received = updates[smallest]
         gradient += step_along_gradient(sent, received, features, label)
         with torch.no_grad():
@@ -311,7 +326,9 @@ def learned(with_her: Steps, without: Steps) -> Numbers:
     return scores
 
 
-def detected(seeds: Iterable[int], *, noisy: bool, canary_at: int = 0) -> float:
+def detected(
+    seeds: Iterable[int], *, protection: Protection, canary_at: int = 0
+) -> float:
     """The share of pairs, a run with the canary (the first, unless another is
     named) and a run without her,
     that the startup puts in the right order by her loss drop in the update of
@@ -320,7 +337,7 @@ def detected(seeds: Iterable[int], *, noisy: bool, canary_at: int = 0) -> float:
     for planted in (True, False):
         for seed in seeds:
             trained_on.append(planted)
-            drops.append(observed((canary_at, planted, seed, noisy))[0][0])
+            drops.append(observed((canary_at, planted, seed, protection))[0][0])
     return float(roc_auc_score(trained_on, drops))
 
 
@@ -381,7 +398,9 @@ def report(pool: PoolType, at: int, name: str, tries: int) -> None:
     fixed, steps = {}, {}
     for planted in (True, False):
         runs = pool.map(
-            observed, [(at, planted, seed, True) for seed in range(RUNS)], chunksize=25
+            observed,
+            [(at, planted, seed, "noise") for seed in range(RUNS)],
+            chunksize=25,
         )
         fixed[planted] = np.array([run[0] for run in runs])
         steps[planted] = np.stack([run[1] for run in runs])
