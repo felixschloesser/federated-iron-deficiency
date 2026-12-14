@@ -1,12 +1,12 @@
-"""What crosses between practice and hospital: data minimisation
-read from the gRPC contract itself, no database and no process. The cheapest
+"""What crosses between practice and hospital (the report's R6: DD6, DD1, DD2
+and I2): data minimisation read from the gRPC contract itself, no database and no process. The cheapest
 tier: a privacy property the contract decides is tested on the contract."""
 
 import pytest
 
 
 def test_a_lab_order_carries_only_screened_and_the_sample_age() -> None:
-    """Threats DD6 and DD2 (issue B). Pass: a lab order carries a yes/no
+    """Threats DD6 and DD2 (R6). Pass: a lab order carries a yes/no
     `screened` in place of the clinical indication, and no timestamp: the
     laboratory needs the sample's age to judge its values, not the moment the
     general practitioner ordered."""
@@ -57,8 +57,9 @@ def test_a_lab_order_carries_only_screened_and_the_sample_age() -> None:
 def test_a_message_between_practice_and_hospital_carries_only_these_fields(
     message: str, fields: set[str]
 ) -> None:
-    """What crosses from the practice to the hospital and back:
-    a new field fails this until it is added here on purpose."""
+    """Threats DD1 and I2 (R6). Pass: each message between practice and hospital
+    carries exactly these fields; a new field fails this until it is added here
+    on purpose."""
     from web.shared.grpc import messages_pb2
 
     descriptor = getattr(messages_pb2, message).DESCRIPTOR

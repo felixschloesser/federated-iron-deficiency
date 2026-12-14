@@ -1,5 +1,5 @@
-"""Examples of privacy tests in the hospital's Django app. Keep, rename under a
-threat ID, or delete them."""
+"""Nothing the hospital stores or hands the startup's code names a patient (the
+report's I1 and I3, which do not apply while these tests hold)."""
 
 from pathlib import Path
 
@@ -63,7 +63,7 @@ from web.hospital.lab.models import Sample, TestRequest
 def test_the_hospital_stores_nothing_that_names_a_patient(
     model: type[models.Model], fields: set[str]
 ) -> None:
-    """Example. Threat: identifiability at the hospital. Pass: the hospital's
+    """Threat I1 (does not apply while this holds). Pass: the hospital's
     records about patients have exactly these fields, none naming a patient; a
     new field fails this until it is added here on purpose."""
     assert {field.name for field in model._meta.concrete_fields} == fields
@@ -71,8 +71,8 @@ def test_the_hospital_stores_nothing_that_names_a_patient(
 
 @pytest.mark.django_db
 def test_the_training_cohort_holds_no_identifier(tmp_path: Path) -> None:
-    """Example. Threat: identifiability in the training cohort the startup's
-    code reads. Pass: a provided training cohort's columns are the CBC
+    """Threat I3 (does not apply while this holds), in the training cohort the
+    startup's code reads. Pass: a provided training cohort's columns are the CBC
     values, age and the label, nothing else."""
     make_lab_records(520, iron_deficient=20)
     TrainingCohort.objects.provide(

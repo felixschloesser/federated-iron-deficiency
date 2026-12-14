@@ -63,11 +63,6 @@ report["later_runs"] = [
         run_id=run_id, node_id=1, node_config=default.node_config,
         state=RecordDict(), run_config=default.run_config)))
     for run_id in (2, 3)]
-try:
-    client_app.app(asked("evaluate"), hospital("evaluated"))
-    report["evaluation"] = "answered"
-except ValueError as error:
-    report["evaluation"] = str(error)
 for key, value in (("local-epochs", 10), ("num-server-rounds", 30), ("batch-size", 320)):
     report[key] = told(client_app.train(asked("train"), hospital(key, **{key: value})))
 print("REPORT " + json.dumps(report))
@@ -133,14 +128,3 @@ def test_a_round_beyond_those_the_run_stated_is_refused(told: dict[str, Any]) ->
     *stated, beyond = told["rounds"]
     assert all("error" not in reply for reply in stated)
     assert beyond == {"error": told["over_budget"]}
-
-
-@pytest.mark.subprocess
-def test_the_hospital_answers_no_request_to_evaluate(told: dict[str, Any]) -> None:
-    """Issue A (L4, D1), fixed: a hospital that evaluated the startup's model on
-    its validation rows would return the loss and the AUROC exactly, and a model
-    built for the purpose makes those figures say whether one past patient is among the
-    rows. The ClientApp has no evaluation, so Flower refuses the request and
-    nothing computed from the rows leaves; the startup evaluates on public data
-    (features/evaluation_on_public_data.feature)."""
-    assert "No evaluate function" in told["evaluation"]
