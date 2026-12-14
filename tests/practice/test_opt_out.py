@@ -7,7 +7,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory
-from web.practice.models import Order, Patient, Sample
+from web.practice.models import Patient, Sample
 from web.shared.vocabulary import ClinicalIndication
 from web.shared.vocabulary import Test as OrderedTest
 
@@ -81,13 +81,13 @@ def order_cbc(
 @when("the laboratory confirms the lab order")
 @given("the laboratory confirmed the lab order")
 def laboratory_confirms_lab_order(world: World) -> None:
-    Order.objects.filter(pk=world["order"].pk).update(sent_at=NOW)
+    world["order"].confirm(now=NOW)
 
 
 @when("the laboratory confirms the sample's opt-out")
 @given("the laboratory confirmed the sample's opt-out")
 def laboratory_confirms_opt_out(world: World) -> None:
-    Sample.objects.filter(pk=world["sample"].pk).update(opt_out_sent_at=NOW)
+    world["sample"].confirm_opt_out(now=NOW)
 
 
 @then(

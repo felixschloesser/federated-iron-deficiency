@@ -81,7 +81,7 @@ def suggest_ferritin_on(sample: "Sample", now: "datetime") -> None:
     """The sample's CBC, placed if missing, with a fetched lab report suggesting
     ferritin: what any ferritin order needs (features/practice/ordering.feature). The CBC counts as sent, so no
     test sends it to a laboratory by accident."""
-    from web.practice.models import LabReport, Order
+    from web.practice.models import LabReport
     from web.shared.vocabulary import ClinicalIndication, Test
 
     cbc = sample.orders.filter(test=Test.CBC).first()
@@ -89,7 +89,8 @@ def suggest_ferritin_on(sample: "Sample", now: "datetime") -> None:
         cbc = sample.place_order(
             test=Test.CBC, indication=ClinicalIndication.OTHER, now=now
         )
-    Order.objects.filter(pk=cbc.pk, sent_at=None).update(sent_at=now)
+    if cbc.sent_at is None:
+        cbc.confirm(now=now)
     LabReport.objects.update_or_create(
         order=cbc,
         defaults={
