@@ -25,7 +25,7 @@ import torch
 from sklearn.metrics import roc_auc_score
 
 from analysis.planted import detected
-from analysis.simulation import CONFIG, rounds, training
+from analysis.simulation import CONFIG, rounds
 from ml import training as product
 from ml.dataset import CYCLES, cohorts
 from ml.validation import evaluate, load_data
@@ -54,8 +54,8 @@ def noise_and_budget(cohort_size: int) -> tuple[float, float]:
 
 def main() -> None:
     all_cohorts = cohorts()
-    trainers = [all_cohorts[at] for at in training(all_cohorts)]
-    names = [list(CYCLES)[at] for at in training(all_cohorts)]
+    trainers = all_cohorts
+    names = list(CYCLES)
     validations = [load_data(cohort).validation for cohort in all_cohorts]
     print("hospital   | past patients | noise | epsilon of one run")
     for name, cohort in zip(names, trainers, strict=True):

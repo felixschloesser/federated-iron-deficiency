@@ -32,7 +32,7 @@ from flwr.app import ArrayRecord, Context, Message, RecordDict
 from flwr.serverapp import Grid
 from flwr.supercore.task_identity import TaskIdentity
 from ml import client_app, server_app
-from ml.cohort import FEATURES, MIN_PAST_PATIENTS
+from ml.cohort import FEATURES
 from ml.final_model import Net, model_file_path, read_final_model
 from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
 from ml.validation import evaluate_on
@@ -51,7 +51,7 @@ def rows(count, step):
 hospitals = {}
 for node_id in (1, 2):
     cohort = folder / str(node_id) / "cohort"
-    write_training_cohort(rows(MIN_PAST_PATIENTS, node_id), cohort, RUNS_PER_PATIENT)
+    write_training_cohort(rows(500, node_id), cohort, RUNS_PER_PATIENT)
     (cohort.parent / "budget").mkdir()
     hospitals[node_id] = Context(run_id=1, node_id=node_id,
                                  node_config={"data-path": str(cohort)},

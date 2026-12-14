@@ -108,20 +108,6 @@ def test_the_page_says_how_many_were_opted_out_since_it_was_provided(
     assertContains(response, "It leaves out 3 past patients opted out of training.")
 
 
-def test_the_page_says_a_cohort_too_small_to_train_on_is_for_validation_only(
-    client: Client, director: User, cohort_dir: Path
-) -> None:
-    make_lab_records(300, iron_deficient=20)
-    client.post(reverse("cohort:provide"))
-    response = client.get(reverse("cohort:training_cohort"))
-    assertContains(
-        response,
-        "Too few past patients to train on: the startup's code at this hospital"
-        " trains on none of them, and the hospital validates released models on"
-        " them before deploying one.",
-    )
-
-
 def test_providing_redirects_with_a_message(
     client: Client, director: User, cohort_dir: Path
 ) -> None:

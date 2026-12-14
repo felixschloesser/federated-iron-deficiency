@@ -21,7 +21,6 @@ from ml.cohort import (
     FERRITIN_CUTOFF,
     INFLAMED_FERRITIN_CUTOFF,
     INFLAMMATION_CRP,
-    MIN_PAST_PATIENTS,
     iron_deficient,
 )
 from ml.training_cohort import (
@@ -37,8 +36,7 @@ from web.shared.accounts.models import User
 from web.shared.vocabulary import RegisteredSex
 
 # Below this count of either class the startup's code cannot train and validate
-# on the cohort. A cohort of fewer than ml.cohort.MIN_PAST_PATIENTS is provided
-# for validation only: the startup's code trains on none of it (ml/client_app.py).
+# on the cohort: a model learns no boundary, and AUROC needs both classes.
 MIN_PER_CLASS = 10
 
 
@@ -330,14 +328,6 @@ class TrainingCohort(models.Model):
 
     def __str__(self) -> str:
         return self.sha256
-
-    @property
-    def trains(self) -> bool:
-        """Whether the startup's code at this hospital trains on this cohort.
-        Below ml.cohort.MIN_PAST_PATIENTS the noise of training would not
-        protect each past patient, so a smaller cohort only validates the
-        released models the hospital fetches."""
-        return self.past_patients >= MIN_PAST_PATIENTS
 
     def opted_out_since(self, summary: Summary) -> int:
         """How many of its past patients their practice opted out of training

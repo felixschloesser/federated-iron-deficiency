@@ -22,7 +22,7 @@ third; the seeds' ranges overlap from round 2."""
 import numpy as np
 import torch
 
-from analysis.simulation import Protection, rounds, training
+from analysis.simulation import Protection, rounds
 from ml.dataset import cohorts, public_evaluation_rows
 from ml.validation import evaluate_on
 
@@ -32,7 +32,7 @@ SEEDS = range(5)
 def curve(protection: Protection, seed: int) -> list[float]:
     """The public AUROC of the starting model and of each round's average."""
     everyone = cohorts()
-    trainers = [everyone[at] for at in training(everyone)]
+    trainers = everyone
     public = public_evaluation_rows()
     randomness = torch.Generator().manual_seed(1000 + seed)
     run = list(rounds(trainers, seed, randomness, protection=protection))

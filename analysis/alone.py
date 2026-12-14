@@ -3,8 +3,7 @@ against the model it could train alone on its own cohort without noise, as it
 then sends its weights to no one.
 
 Varied: the noise (none, and the noise each hospital derives so that a run
-spends half its promise, ml/training.py) and who trains (every hospital, or only those whose cohort holds
-ml.cohort.MIN_PAST_PATIENTS, the others fetching the model). Each hospital's
+spends half its promise, ml/training.py); every hospital trains. Each hospital's
 AUROC on the rows it held out, test and validation split together, over 20
 redrawn splits, the split's seed also seeding the models: the difference to
 training alone, mean ± standard error.
@@ -27,7 +26,7 @@ import torch
 from sklearn.metrics import roc_auc_score
 from torch import nn
 
-from analysis.simulation import CONFIG, rounds, trained, training
+from analysis.simulation import CONFIG, rounds, trained
 from ml.dataset import CYCLES, cohorts
 from ml.final_model import Net
 from ml.validation import evaluate, load_data
@@ -79,10 +78,7 @@ def differences(
 
 def main() -> None:
     all_cohorts = cohorts()
-    groups = {
-        "every hospital": list(range(len(all_cohorts))),
-        "those with enough past patients": training(all_cohorts),
-    }
+    groups = {"every hospital": list(range(len(all_cohorts)))}
     print(
         f"difference to training alone, mean ± standard error over {len(SEEDS)}"
         f" splits; hospitals: {', '.join(CYCLES)}"

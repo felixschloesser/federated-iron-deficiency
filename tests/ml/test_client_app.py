@@ -21,14 +21,14 @@ from pathlib import Path
 import pandas as pd
 from flwr.app import ArrayRecord, ConfigRecord, Context, Message, Metadata, RecordDict
 from ml import client_app
-from ml.cohort import FEATURES, MIN_PAST_PATIENTS
+from ml.cohort import FEATURES
 from ml.final_model import Net
 from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
 rows = pd.DataFrame(
-    {var: [float(row % 7) for row in range(MIN_PAST_PATIENTS)] for var in FEATURES}
-    | {"iron_deficient": [row % 2 for row in range(MIN_PAST_PATIENTS)]}
+    {var: [float(row % 7) for row in range(500)] for var in FEATURES}
+    | {"iron_deficient": [row % 2 for row in range(500)]}
 )
 
 def hospital(name, cohort=rows, **settings):
@@ -63,8 +63,6 @@ report["later_runs"] = [
         run_id=run_id, node_id=1, node_config=default.node_config,
         state=RecordDict(), run_config=default.run_config)))
     for run_id in (2, 3)]
-small = rows.head(300)
-report["small"] = told(client_app.train(asked("train"), hospital("small", small)))
 try:
     client_app.app(asked("evaluate"), hospital("evaluated"))
     report["evaluation"] = "answered"
@@ -126,16 +124,6 @@ def test_a_third_run_at_a_hospital_is_refused(told: dict[str, Any]) -> None:
     second, third = told["later_runs"]
     assert second == told["rounds"][0]
     assert third == {"error": told["over_budget"]}
-
-
-@pytest.mark.subprocess
-def test_a_cohort_too_small_to_train_on_takes_no_part_in_the_run(
-    told: dict[str, Any],
-) -> None:
-    """A hospital may provide a cohort of fewer than ml.cohort.MIN_PAST_PATIENTS
-    to validate models on; the startup's code at that hospital does not train
-    on it, so not even the noised weights of so small a cohort leave."""
-    assert told["small"] == {"error": told["no_cohort"]}
 
 
 @pytest.mark.subprocess

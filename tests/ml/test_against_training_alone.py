@@ -23,7 +23,6 @@ before (an epsilon of 2.2 to 6.2 per run): -0.005, +0.007 and +0.007."""
 import pytest
 
 from analysis.alone import differences
-from analysis.simulation import training
 from ml.dataset import cohorts as cycle_cohorts
 
 pytestmark = pytest.mark.nhanes
@@ -35,5 +34,5 @@ NO_WORSE_BY = 0.01
 
 def test_no_hospital_does_worse_than_training_alone() -> None:
     cohorts = cycle_cohorts()
-    worse = differences(cohorts, training(cohorts), noisy=True).mean(axis=0)
+    worse = differences(cohorts, list(range(len(cohorts))), noisy=True).mean(axis=0)
     assert worse.min() >= -NO_WORSE_BY, worse
