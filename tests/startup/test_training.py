@@ -249,7 +249,7 @@ def receives_configuration(superlink: World, datatable: list[list[str]]) -> None
         assert str(sent[key]) == value, (key, sent)
 
 
-@then("the run configuration sets no W&B key and no folder")
+@then("the run configuration sets nothing but the training parameters")
 def sets_nothing_else(superlink: World) -> None:
     from ml.training import TRAINING_PARAMETERS
 

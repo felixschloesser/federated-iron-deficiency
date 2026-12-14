@@ -66,7 +66,7 @@ Feature: The startup's training runs
       | weight-decay      | 0.0   |
       | batch-size        | 128   |
       | model-seed        | 7     |
-    And the run configuration sets no W&B key and no folder
+    And the run configuration sets nothing but the training parameters
 
   Scenario Outline: A run configuration out of bounds is refused
     When the data scientist submits a training run with <parameter> <value>
