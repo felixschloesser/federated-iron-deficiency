@@ -64,6 +64,15 @@ spends an epsilon of ln 10 / 2, about 1.15), 40 tries:
 The audit trains the honest model: a model the startup built to single a record
 out is not tried.
 
+Each part of the protection in turn (2026-12-14), the loss-drop statistic
+(detected(), first column of observed()), 200 runs a side, for the average
+canary (AVERAGE), the highest-values one (index 0) and a far-out one (index 6,
+far out, iron deficient); protection "shuffled" / "sampled" / "clipped" /
+"noise": average 1.000, 0.525, 0.573, 0.529; highest values 1.000, 0.799,
+0.614, 0.487; far out 1.000, 0.961, 0.875, 0.494. Random batches alone hide an
+average record, clipping cuts the outlier's push, and only the noise hides a
+record far out.
+
 1,000 runs a side: about twenty minutes on eight cores."""
 
 import functools
