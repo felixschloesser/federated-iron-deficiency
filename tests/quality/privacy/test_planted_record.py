@@ -22,7 +22,7 @@ tried."""
 
 import pytest
 
-from analysis.planted import detected
+from analysis.planted import AVERAGE, detected
 
 SEEDS = range(200)
 # The share of pairs, a run with her and a run without, that the startup may
@@ -40,4 +40,14 @@ def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
     alone about 0.61), from the hospital's own update. The runs are simulated without
     Flower, with the training the ClientApp runs; about a minute."""
     found = detected(SEEDS, noisy=True)
+    assert found <= DETECTED_AT_MOST, found
+
+
+@pytest.mark.nhanes
+def test_the_startup_cannot_tell_an_average_record_was_trained_on() -> None:
+    """Threats L4 and D1 (issue A), for an ordinary woman: a planted record at
+    her hospital's median values. Pass: as for the outlier, at most 55 of 100
+    pairs over 200 seeds (measured 2026-12-14: 0.529; without the noise 1.000,
+    since training then has no randomness and the startup knows where it began)."""
+    found = detected(SEEDS, noisy=True, canary_at=AVERAGE)
     assert found <= DETECTED_AT_MOST, found
