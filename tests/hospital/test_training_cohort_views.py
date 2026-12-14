@@ -180,9 +180,8 @@ def test_the_page_shows_the_privacy_budget_spent(
     from ml.training_cohort import budget_directory, record_spent
 
     response = client.get(reverse("cohort:training_cohort"))
-    assertContains(response, "Privacy budget spent: 0.0 of 10")
+    assertContains(response, "Privacy budget spent: 0.00 of 2.30")
     budget_directory(cohort_dir).mkdir()
-    record_spent(budget_directory(cohort_dir), 1, 4.25)
-    record_spent(budget_directory(cohort_dir), 2, 2.5)
+    record_spent(budget_directory(cohort_dir), 1, 1.15)
     response = client.get(reverse("cohort:training_cohort"))
-    assertContains(response, "Privacy budget spent: 6.8 of 10")
+    assertContains(response, "Privacy budget spent: 1.15 of 2.30")

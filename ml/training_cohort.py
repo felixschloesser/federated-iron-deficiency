@@ -13,6 +13,7 @@ or withdrawing a training cohort replaces what is in the cohort's folder and
 leaves the ledger alone."""
 
 import hashlib
+import math
 import shutil
 from pathlib import Path
 
@@ -23,11 +24,14 @@ COHORT_FILE = "cohort.parquet"
 # The privacy budget's ledger: a line per training run that trained at this
 # hospital, its run ID and the epsilon it stated.
 LEDGER_FILE = "spent"
-# What all training runs at a hospital may spend together stays below this
-# epsilon (ml/training.py, charge): Ponomareva et al.'s (2023) "reasonable"
-# tier. At the noise built, a hospital with the smallest training cohort can
-# train its patients once.
-LIFETIME_BUDGET = 10.0
+# The promise: over all training, whatever someone suspects about whether a
+# patient's record was used, everything the training reveals can raise those
+# odds at most tenfold. An epsilon of ln 10, at ml.training.DELTA.
+LIFETIME_BUDGET = math.log(10)
+# The runs the promise covers, each spending an equal share of it: one training
+# and one retraining. Developing and tuning the model belongs on public data.
+RUNS_PER_PATIENT = 2
+RUN_BUDGET = LIFETIME_BUDGET / RUNS_PER_PATIENT
 
 
 class TrainingCohortUnavailable(RuntimeError):

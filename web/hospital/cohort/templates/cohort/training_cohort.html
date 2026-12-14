@@ -19,7 +19,7 @@
 <p>No training cohort is provided: the startup's code at this hospital finds none, and this hospital takes no part in training.</p>
 {% endif %}
 
-<p>Privacy budget spent: {{ budget_spent|floatformat:1 }} of {{ lifetime_budget|floatformat:0 }}. <small>The epsilon every training run at this hospital has spent of its patients' privacy, together; the startup's code here refuses a run that would take it to {{ lifetime_budget|floatformat:0 }}. Providing the training cohort again does not reset it.</small></p>
+<p>Privacy budget spent: {{ budget_spent|floatformat:2 }} of {{ lifetime_budget|floatformat:2 }}. <small>The promise: whatever someone suspects about whether a patient's record was used, everything training reveals can raise those odds at most tenfold, an epsilon of ln 10. Each training run spends half of it, so the startup's code here refuses a third run. Providing the training cohort again does not reset it.</small></p>
 
 <h2>From the lab records</h2>
 <p>Providing now would hold {{ summary.past_patients }} past patients, {{ summary.iron_deficient }} of them iron deficient.{% if summary.without_crp %} It leaves out {{ summary.without_crp }} eligible past patients without a CRP result.{% endif %}{% if summary.opted_out %} It leaves out {{ summary.opted_out }} past patients opted out of training.{% endif %}</p>

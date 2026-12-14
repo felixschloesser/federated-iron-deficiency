@@ -38,8 +38,8 @@ ROUNDS_TRAINED = "rounds-trained"
 # The error code of a reply from a hospital without a training cohort; above
 # Flower's own ErrorCode values, so it names no failure of Flower's.
 NO_TRAINING_COHORT = 100
-# The error code of a reply from a hospital that a run would cost too much of
-# its training cohort's privacy budget, or of the hospital's.
+# The error code of a reply from a hospital that refuses a round: one beyond
+# those the run stated, or a run beyond those its privacy budget allows.
 OVER_BUDGET = 101
 
 
@@ -117,7 +117,7 @@ def train(msg: Message, context: Context) -> Message:
     counted = context.state.config_records.get(ROUNDS_TRAINED)
     trained = 0 if counted is None else int(str(counted["rounds"]))
     try:
-        spends = training.within_budget(
+        noise = training.run_noise(
             batches=len(trainloader),
             epochs=epochs,
             rounds=int(context.run_config["num-server-rounds"]),
@@ -129,7 +129,6 @@ def train(msg: Message, context: Context) -> Message:
             training.charge(
                 budget_directory(Path(str(context.node_config["data-path"]))),
                 context.run_id,
-                spends,
             )
     except training.OverBudget as error:
         log(INFO, "No part in this round: %s", error)
@@ -139,6 +138,7 @@ def train(msg: Message, context: Context) -> Message:
         model,
         trainloader,
         randomness,
+        noise,
         epochs=epochs,
         lr=config_float(msg, "lr"),
         weight_decay=float(context.run_config["weight-decay"]),

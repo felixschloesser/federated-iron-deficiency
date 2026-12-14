@@ -47,7 +47,7 @@ import torch
 from torch import nn
 
 from analysis.alone import SEEDS, alone, held_out_auroc
-from analysis.noise import budget
+from analysis.noise import batches_of
 from analysis.simulation import CONFIG, averaged, training
 from ml import training as product
 from ml.cohort import FEATURES
@@ -99,7 +99,7 @@ def federated(
     seed: int,
     learning_rate: float,
     *,
-    noisy: bool,
+    noise: float | None,
 ) -> nn.Module:
     """The model a run of the training hospitals ends with."""
     randomness = torch.Generator().manual_seed(seed)
@@ -112,11 +112,12 @@ def federated(
             local = copy.deepcopy(model)
             torch.manual_seed(seed)
             batches = load_data(cohort, CONFIG["batch-size"], seed).train
-            if noisy:
+            if noise is not None:
                 train(
                     local,
                     batches,
                     randomness,
+                    noise,
                     epochs=CONFIG["local-epochs"],
                     lr=learning_rate,
                     weight_decay=CONFIG["weight-decay"],
@@ -139,6 +140,13 @@ def federated(
     return model
 
 
+def spent_at(noise: float, cohort_size: int) -> float:
+    """The epsilon one default run spends on a cohort of that size at `noise`."""
+    batches = batches_of(cohort_size)
+    steps = CONFIG["num-server-rounds"] * CONFIG["local-epochs"] * batches
+    return product.budget(noise, batches, steps)
+
+
 def main() -> None:
     all_cohorts = cohorts()
     trainers = [all_cohorts[at] for at in training(all_cohorts)]
@@ -151,55 +159,49 @@ def main() -> None:
             for seed in SEEDS
         ]
     )
-    configured = product.NOISE_MULTIPLIER
     print(
         f"difference to the product's network trained alone, mean over {len(SEEDS)}"
         f" splits ({', '.join(CYCLES)}); epsilon for the training hospitals"
     )
-    try:
-        for name, make in MODELS.items():
-            weights = sum(parameter.numel() for parameter in make().parameters())
-            print(f"\n{name}, {weights} weights")
-            for learning_rate in LEARNING_RATES:
-                for level in LEVELS:
-                    if level is not None:
-                        product.NOISE_MULTIPLIER = level
-                    scores = np.array(
+    for name, make in MODELS.items():
+        weights = sum(parameter.numel() for parameter in make().parameters())
+        print(f"\n{name}, {weights} weights")
+        for learning_rate in LEARNING_RATES:
+            for level in LEVELS:
+                scores = np.array(
+                    [
                         [
-                            [
-                                held_out_auroc(
-                                    federated(
-                                        make,
-                                        trainers,
-                                        seed,
-                                        learning_rate,
-                                        noisy=level is not None,
-                                    ),
-                                    cohort,
+                            held_out_auroc(
+                                federated(
+                                    make,
+                                    trainers,
                                     seed,
-                                )
-                                for cohort in all_cohorts
-                            ]
-                            for seed in SEEDS
+                                    learning_rate,
+                                    noise=level,
+                                ),
+                                cohort,
+                                seed,
+                            )
+                            for cohort in all_cohorts
                         ]
+                        for seed in SEEDS
+                    ]
+                )
+                spent = (
+                    "none"
+                    if level is None
+                    else ", ".join(
+                        f"{spent_at(level, len(cohort)):.1f}" for cohort in trainers
                     )
-                    spent = (
-                        "none"
-                        if level is None
-                        else ", ".join(
-                            f"{budget(level, len(cohort)):.1f}" for cohort in trainers
-                        )
+                )
+                print(
+                    f"  learning rate {learning_rate:<5} noise"
+                    f" {'none' if level is None else level:<4} | "
+                    + ", ".join(
+                        f"{value:+.3f}" for value in (scores - own).mean(axis=0)
                     )
-                    print(
-                        f"  learning rate {learning_rate:<5} noise"
-                        f" {'none' if level is None else level:<4} | "
-                        + ", ".join(
-                            f"{value:+.3f}" for value in (scores - own).mean(axis=0)
-                        )
-                        + f" | {spent}"
-                    )
-    finally:
-        product.NOISE_MULTIPLIER = configured
+                    + f" | {spent}"
+                )
 
 
 if __name__ == "__main__":

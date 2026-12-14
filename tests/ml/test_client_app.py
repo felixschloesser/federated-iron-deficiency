@@ -58,10 +58,12 @@ report = {"rounds": [told(client_app.train(asked("train"), default))
           "evaluation": told(client_app.evaluate(asked("evaluate"), hospital("evaluated"))),
           "over_budget": client_app.OVER_BUDGET,
           "no_cohort": client_app.NO_TRAINING_COHORT}
-# The default run at the smallest cohort spends over half the hospital's budget.
-another_run = Context(run_id=2, node_id=1, node_config=default.node_config,
-                      state=RecordDict(), run_config=default.run_config)
-report["another_run"] = told(client_app.train(asked("train"), another_run))
+# Each run spends half the hospital's budget: a second run trains, a third not.
+report["later_runs"] = [
+    told(client_app.train(asked("train"), Context(
+        run_id=run_id, node_id=1, node_config=default.node_config,
+        state=RecordDict(), run_config=default.run_config)))
+    for run_id in (2, 3)]
 small = rows.head(300)
 report["small"] = {"train": told(client_app.train(asked("train"), hospital("small-train", small))),
                    "evaluate": told(client_app.evaluate(asked("evaluate"), hospital("small-evaluate", small)))}
@@ -104,24 +106,23 @@ def test_the_training_reply_carries_the_weights_and_the_example_count_only(
 
 @pytest.mark.subprocess
 @pytest.mark.parametrize("setting", ["local-epochs", "num-server-rounds", "batch-size"])
-def test_a_run_that_would_spend_too_much_is_refused(
+def test_a_longer_run_trains_with_more_noise_rather_than_spend_more(
     told: dict[str, Any], setting: str
 ) -> None:
     """The startup writes the run configuration, and longer training or larger
-    batches spend more of a cohort's privacy budget: the hospital's side takes
-    no part in a run that would spend ln 1000 or more on its cohort. Tried: ten
-    local epochs, thirty rounds, and batches of 320."""
-    assert told[setting] == {"error": told["over_budget"]}
+    batches would spend more of the privacy budget at the same noise: the
+    hospital's side derives more noise instead, so the run still trains. Tried:
+    ten local epochs, thirty rounds, and batches of 320."""
+    assert told[setting] == told["rounds"][0]
 
 
 @pytest.mark.subprocess
-def test_a_run_that_would_take_the_hospital_past_its_privacy_budget_is_refused(
-    told: dict[str, Any],
-) -> None:
-    """All runs at a hospital together spend less than an epsilon of 10: after
-    one default run on the smallest training cohort, a second run there is
-    refused."""
-    assert told["another_run"] == {"error": told["over_budget"]}
+def test_a_third_run_at_a_hospital_is_refused(told: dict[str, Any]) -> None:
+    """Each run spends half of the hospital's privacy budget of ln 10: after the
+    default run, a second trains, and a third is refused."""
+    second, third = told["later_runs"]
+    assert second == told["rounds"][0]
+    assert third == {"error": told["over_budget"]}
 
 
 @pytest.mark.subprocess

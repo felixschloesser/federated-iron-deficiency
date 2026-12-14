@@ -4,9 +4,12 @@ load_cohort calls; a run's state is the SHA-256 it noted, as load_cohort keeps
 it in Flower's context.state from round to round. Flower itself is not
 imported here: it warns on import (click 8.3), and the containers run it."""
 
+import math
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -16,6 +19,10 @@ from tests.hospital.conftest import make_lab_records, make_laboratory_director
 
 NOW = datetime(2026, 11, 6, 9, 0, tzinfo=UTC)
 pytestmark = pytest.mark.django_db
+
+CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"][
+    "config"
+]
 
 scenarios("training_cohort_in_runs.feature")
 
@@ -96,25 +103,50 @@ def provided_new(world: World, cohort_dir: Path) -> None:
 
 @when(
     parsers.parse(
-        'run "{run_id:d}", stating an epsilon of {epsilon:g}, trains its {which}'
-        " round at the hospital"
+        "a run of {rounds:d} rounds of {epochs:d} local epochs trains on a training"
+        " cohort of {size:d} past patients"
     )
 )
-@given(
-    parsers.parse(
-        'run "{run_id:d}", stating an epsilon of {epsilon:g}, trained its {which}'
-        " round at the hospital"
+def run_on(world: World, rounds: int, epochs: int, size: int) -> None:
+    """What the ClientApp derives before a round trains: the noise of a run as
+    configured, on this cohort's batches."""
+    from ml.training import run_noise
+    from ml.validation import load_data
+
+    rows = pd.DataFrame(
+        {var: [float(row % 7) for row in range(size)] for var in FEATURES}
+        | {"iron_deficient": [row % 2 for row in range(size)]}
     )
-)
-def charged(world: World, cohort_dir: Path, run_id: int, epsilon: float) -> None:
-    """What the ClientApp does before a round trains: charge the run's stated
-    epsilon to the ledger beside the training cohort. The round is the same
-    call whichever it is: the ledger, keyed by run ID, tells them apart."""
+    batches = len(load_data(rows, CONFIG["batch-size"]).train)
+    noise = run_noise(batches=batches, epochs=epochs, rounds=rounds, trained=0)
+    world.setdefault("runs", []).append((noise, batches, rounds * epochs * batches))
+
+
+@then("the run spends an epsilon of ln 10 / 2, at most 0.01 below it")
+def spends_half(world: World) -> None:
+    from ml.training import budget
+
+    ((noise, batches, steps),) = world["runs"]
+    assert math.log(10) / 2 - 0.01 <= budget(noise, batches, steps) <= math.log(10) / 2
+
+
+@then(parsers.parse("the first run's noise is {comparison} than the second's"))
+def compared(world: World, comparison: str) -> None:
+    (first, *_), (second, *_) = world["runs"]
+    assert first > second if comparison == "larger" else first < second
+
+
+@when(parsers.parse('run "{run_id:d}" trains its {which} round at the hospital'))
+@given(parsers.parse('run "{run_id:d}" trained its {which} round at the hospital'))
+def charged(world: World, cohort_dir: Path, run_id: int) -> None:
+    """What the ClientApp does before a round trains: charge the run to the
+    ledger beside the training cohort. The round is the same call whichever it
+    is: the ledger, keyed by run ID, tells them apart."""
     from ml.training import OverBudget, charge
     from ml.training_cohort import budget_directory
 
     try:
-        charge(budget_directory(cohort_dir), run_id, epsilon)
+        charge(budget_directory(cohort_dir), run_id)
     except OverBudget as error:
         world["refused"] = error
 
@@ -124,11 +156,12 @@ def refused(world: World, reason: str) -> None:
     assert reason in str(world["refused"])
 
 
-@then(parsers.parse("the hospital's privacy budget spent is {epsilon:g}"))
-def spent(cohort_dir: Path, epsilon: float) -> None:
+@then(parsers.re(r"the hospital's privacy budget spent is ln 10(?P<half>( / 2)?)$"))
+def spent(cohort_dir: Path, half: str) -> None:
     from ml.training_cohort import budget_directory, budget_spent
 
-    assert sum(budget_spent(budget_directory(cohort_dir)).values()) == epsilon
+    spent = sum(budget_spent(budget_directory(cohort_dir)).values())
+    assert spent == math.log(10) / (2 if half else 1)
 
 
 @then("it reads the provided training cohort's rows")

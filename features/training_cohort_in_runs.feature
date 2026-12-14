@@ -41,28 +41,52 @@ Feature: A training run trains on one training cohort per hospital
     When the startup's code at the hospital reads the training cohort in another run's first round
     Then it reads the provided training cohort's rows
 
-  # The hospital's privacy budget: what every run at this hospital spends of its
-  # patients' privacy, summed, stays below an epsilon of 10. A run's stated
-  # epsilon is recorded before its first round trains, keyed by its run ID.
+  # The promise: over all training, whatever someone suspects about whether a
+  # patient's record was used, what the training reveals raises those odds at
+  # most tenfold, an epsilon of ln 10 at delta 1e-5. Each run spends half of it,
+  # so a patient's record trains two runs: a training and a retraining.
+
+  Scenario Outline: Every run spends half the promise, whatever its cohort and configuration
+    When a run of <rounds> rounds of <epochs> local epochs trains on a training cohort of <past patients> past patients
+    Then the run spends an epsilon of ln 10 / 2, at most 0.01 below it
+
+    Examples:
+      | past patients | rounds | epochs |
+      | 500           | 3      | 1      |
+      | 855           | 3      | 1      |
+      | 4283          | 3      | 1      |
+      | 4283          | 10     | 5      |
+
+  Scenario: A smaller training cohort trains with more noise
+    When a run of 3 rounds of 1 local epochs trains on a training cohort of 855 past patients
+    And a run of 3 rounds of 1 local epochs trains on a training cohort of 4283 past patients
+    Then the first run's noise is larger than the second's
+
+  Scenario: A longer run trains with more noise
+    When a run of 3 rounds of 1 local epochs trains on a training cohort of 855 past patients
+    And a run of 10 rounds of 5 local epochs trains on a training cohort of 855 past patients
+    Then the first run's noise is smaller than the second's
 
   Scenario: A run's first round records what the run spends of the hospital's privacy budget
-    When run "1", stating an epsilon of 6, trains its first round at the hospital
-    Then the hospital's privacy budget spent is 6
+    When run "1" trains its first round at the hospital
+    Then the hospital's privacy budget spent is ln 10 / 2
 
   Scenario: A later round of the same run does not count again
-    Given run "1", stating an epsilon of 6, trained its first round at the hospital
-    When run "1", stating an epsilon of 6, trains its next round at the hospital
-    Then the hospital's privacy budget spent is 6
+    Given run "1" trained its first round at the hospital
+    When run "1" trains its next round at the hospital
+    Then the hospital's privacy budget spent is ln 10 / 2
 
-  Scenario: A run that would take the hospital's total past an epsilon of 10 is refused
-    Given run "1", stating an epsilon of 6, trained its first round at the hospital
-    When run "2", stating an epsilon of 4, trains its first round at the hospital
+  Scenario: A third run at a hospital is refused
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    When run "3" trains its first round at the hospital
     Then training is refused, naming "privacy budget"
-    And the hospital's privacy budget spent is 6
+    And the hospital's privacy budget spent is ln 10
 
   Scenario: Providing the training cohort again does not reset the budget spent
-    Given run "1", stating an epsilon of 6, trained its first round at the hospital
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
     And the laboratory director provided a new training cohort after new lab records arrived
-    When run "2", stating an epsilon of 4, trains its first round at the hospital
+    When run "3" trains its first round at the hospital
     Then training is refused, naming "privacy budget"
-    And the hospital's privacy budget spent is 6
+    And the hospital's privacy budget spent is ln 10
