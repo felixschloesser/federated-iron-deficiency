@@ -296,3 +296,50 @@ def reads_provided(world: World) -> None:
 def fails(world: World, reason: str) -> None:
     assert "rows" not in world
     assert reason in str(world["error"])
+
+
+@when("the practice opts out the sample of a past patient in the training cohort")
+def opts_out_held(world: World) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+    from web.hospital.lab.models import Sample
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    record = provided.lab_records.select_related("sample__practice").first()
+    assert record is not None
+    Sample.objects.opt_out(
+        practice=record.sample.practice, sample_id=record.sample.sample_id
+    )
+
+
+@when("the practice opts out the sample of a past patient left out as spent")
+def opts_out_spent() -> None:
+    from web.hospital.cohort.models import LabRecord, TrainingCohort
+    from web.hospital.lab.models import Sample
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    record = (
+        LabRecord.objects.exclude(pk__in=provided.lab_records.all())
+        .select_related("sample__practice")
+        .eligible()
+        .first()
+    )
+    assert record is not None
+    Sample.objects.opt_out(
+        practice=record.sample.practice, sample_id=record.sample.sample_id
+    )
+
+
+@then(
+    parsers.parse(
+        "the provided training cohort holds {count:d} past patients opted out of"
+        " training since"
+    )
+)
+def opted_out_since(count: int) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert provided.opted_out_since() == count

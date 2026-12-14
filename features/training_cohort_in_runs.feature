@@ -113,6 +113,22 @@ Feature: A training run trains on one training cohort per hospital
     When run "3" trains its first round at the hospital
     Then the training cohort has been charged 1 run
 
+  Scenario: An opt-out of a past patient in the training cohort is counted since it was provided
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    And the laboratory director provided the training cohort
+    When the practice opts out the sample of a past patient in the training cohort
+    Then the provided training cohort holds 1 past patients opted out of training since
+
+  Scenario: An opt-out of a past patient left out as spent is not counted
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    And the laboratory director provided the training cohort
+    When the practice opts out the sample of a past patient left out as spent
+    Then the provided training cohort holds 0 past patients opted out of training since
+
   Scenario: Providing the training cohort again after one run allows one more
     Re-providing after an opt-out must not reset what the other lab records
     have spent, or two runs on cohorts that differ by one patient could single

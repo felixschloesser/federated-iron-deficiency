@@ -180,7 +180,6 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         exhausted = _exhausted(runs)
         records = LabRecord.objects.exclude(pk__in=exhausted).eligible()
         rows = records.training_cohort()
-        opted_out = LabRecord.objects.summary(exhausted).opted_out
         if rows.empty and LabRecord.objects.eligible().exists():
             # Too few of each class, but because every lab record has spent its
             # budget: that is the reason the director can act on.
@@ -221,7 +220,6 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
             sha256=digest,
             past_patients=len(rows),
             iron_deficient=iron_deficient,
-            opted_out=opted_out,
             provided_at=now,
             provided_by=by,
         )
@@ -259,9 +257,6 @@ class TrainingCohort(models.Model):
     sha256 = models.CharField(max_length=64)
     past_patients = models.PositiveIntegerField()
     iron_deficient = models.PositiveIntegerField()
-    # How many past patients providing left out as opted out of training. Opting
-    # out is one-way, so any more since are in this cohort but opted out.
-    opted_out = models.PositiveIntegerField()
     # Which lab records it holds, so that the runs charged to it count against
     # each of them however often the director provides again.
     lab_records = models.ManyToManyField(LabRecord, related_name="+")
@@ -303,12 +298,13 @@ class TrainingCohort(models.Model):
     def __str__(self) -> str:
         return self.sha256
 
-    def opted_out_since(self, summary: Summary) -> int:
-        """How many of its past patients their practice opted out of training
-        after it was provided, from the lab records' `summary`. They stay in it
-        until the director provides again: nothing happens by itself, so one
-        request cannot stop the hospital's training."""
-        return summary.opted_out - self.opted_out
+    def opted_out_since(self) -> int:
+        """How many of its own past patients their practice opted out of
+        training after it was provided. Opting out is one-way, and providing
+        leaves out the opted-out, so every one counted was in it when provided.
+        They stay in it until the director provides again: nothing happens by
+        itself, so one request cannot stop the hospital's training."""
+        return self.lab_records.filter(sample__opted_out=True).count()
 
     @transaction.atomic
     def withdraw(self, *, by: User, now: datetime) -> None:
