@@ -74,6 +74,9 @@ def nhanes_rows() -> "pd.DataFrame":
             "sex": sex,
             "age": age,
             **dict.fromkeys(CBC_VARS, float(group)),
+            # Each copy a record of its own: a record's split follows its values
+            # (ml/validation.py), so identical copies would all share one.
+            CBC_VARS[0]: group + copy / 1000,
             "LBXFER": ferritin,
             "CRP": None if ferritin is None else 1.0,
         }

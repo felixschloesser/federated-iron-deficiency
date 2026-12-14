@@ -69,7 +69,10 @@ def test_seeds_every_eligible_woman_with_ferritin(seeded: None) -> None:
         assert participants.count() == 20
         for participant in participants:
             assert participant.ferritin == ferritin
-            assert participant.cbc == dict.fromkeys(CBC_VARS, float(group))
+            copy = participant.seqn - (1000 + 100 * group)
+            assert participant.cbc == dict.fromkeys(CBC_VARS, float(group)) | {
+                CBC_VARS[0]: group + copy / 1000
+            }
 
 
 def test_running_twice_changes_nothing(seeded: None, extract: Path) -> None:

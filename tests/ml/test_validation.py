@@ -6,7 +6,7 @@ import torch
 
 from ml.cohort import FEATURES
 from ml.final_model import Net
-from ml.validation import _split_frames, auroc
+from ml.validation import _split_frames, auroc, trained_on
 
 
 def cohort(rows: int, deficient_every: int = 2) -> pd.DataFrame:
@@ -48,4 +48,14 @@ def test_a_test_split_of_one_class_is_refused_with_its_reason() -> None:
         auroc(
             {key: torch.zeros_like(value) for key, value in Net().state_dict().items()},
             no_one_deficient,
+        )
+
+
+def test_trained_on_agrees_with_the_split() -> None:
+    """The audit plants its canary by this rule, so it must be the split's."""
+    rows = cohort(300)
+    training = set(_split_frames(rows, seed=42).train[FEATURES[0]])
+    for _, row in rows.iterrows():
+        assert trained_on(row, int(row["iron_deficient"]), 42) == (
+            row[FEATURES[0]] in training
         )

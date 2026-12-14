@@ -80,6 +80,13 @@ def _split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
     )
 
 
+def trained_on(values: pd.Series, iron_deficient: int, seed: int = SEED) -> bool:
+    """Whether a record with these FEATURES values and label falls in the
+    training split."""
+    row = np.array([*values[FEATURES].to_numpy(dtype=np.float64), iron_deficient])
+    return _draw(row, seed) < 0.64
+
+
 def splits_hold_both_classes(cohort: pd.DataFrame, seed: int = SEED) -> bool:
     """Whether every split of the cohort holds iron-deficient past patients and
     others: training needs both to learn from, and validation both for its
