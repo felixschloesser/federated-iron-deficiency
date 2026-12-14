@@ -47,8 +47,25 @@ PAIRS = [
 ]
 
 
+def held(**override: object) -> dict[str, object]:
+    """A lab record a training cohort holds: a woman aged 30 with a complete CBC,
+    ferritin and CRP, not pregnant; `override` changes columns."""
+    return {
+        "sex": "Female",
+        "age": 30,
+        **dict.fromkeys(CBC_VARS, 1.0),
+        "LBXFER": 20.0,
+        "CRP": 1.0,
+        "pregnant": False,
+    } | override
+
+
+def records(count: int) -> pd.DataFrame:
+    return pd.DataFrame([held()] * count)
+
+
 def lab_records(cycle: str) -> pd.DataFrame:
-    return pd.DataFrame({"cycle": [cycle]})
+    return pd.DataFrame([held(cycle=cycle)])
 
 
 PUBLIC = pd.DataFrame({"iron_deficient": [0, 1]})
@@ -104,8 +121,9 @@ def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> No
     """Every hospital attributes its past samples to the practices in turn
     (demo/seeding/parties.py's seed_lab_records), so a practice's share, which
     its past-samples.csv holds, is every len(pairs)-th."""
-    records = pd.DataFrame({"cycle": ["2005-2010"] * 7})
-    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023(), PUBLIC)
+    files = nhanes.extracts(
+        PAIRS, lambda _: records(7), participants_2021_2023(), PUBLIC
+    )
     shares = {
         pair.practice: files[Path(pair.practice, "past-samples.csv")]["sample_id"]
         for pair in PAIRS
@@ -119,9 +137,32 @@ def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> No
     assert shares["huisartsenpraktijk-de-ceder"].tolist() == ["past-3", "past-6"]
 
 
+def test_a_practices_past_samples_are_records_its_hospitals_cohort_holds() -> None:
+    """An opt-out reaches a training cohort only through a past sample whose lab
+    record the cohort holds, so a practice's past samples skip the records its
+    hospital leaves out: a man, a woman outside 18-49, a missing CRP or CBC
+    value, a pregnancy."""
+    left_out = [
+        held(sex="Male"),
+        held(age=60),
+        held(CRP=None),
+        held(**{CBC_VARS[0]: None}),
+        held(pregnant=True),
+    ]
+    # De Akker's share is every third record: the five left out, then held ones.
+    mixed = pd.DataFrame(
+        [row for left in left_out for row in (left, held(), held())] + [held()] * 3
+    )
+    files = nhanes.extracts(PAIRS, lambda _: mixed, participants_2021_2023(), PUBLIC)
+    akker = files[Path("huisartsenpraktijk-de-akker", "past-samples.csv")]
+    shares = [f"past-{number + 1}" for number in range(len(mixed)) if number % 3 == 0]
+    assert akker["sample_id"].tolist() == shares[5:]
+
+
 def test_only_some_patients_hold_a_past_sample() -> None:
-    records = pd.DataFrame({"cycle": ["2005-2010"] * 30})
-    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023(), PUBLIC)
+    files = nhanes.extracts(
+        PAIRS, lambda _: records(30), participants_2021_2023(), PUBLIC
+    )
     for pair in PAIRS:
         past = files[Path(pair.practice, "past-samples.csv")]
         assert len(past) == PAST_SAMPLES
