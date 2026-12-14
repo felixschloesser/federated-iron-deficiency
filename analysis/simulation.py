@@ -5,7 +5,7 @@ hospital training alone does, and what every hospital did before the noise."""
 
 import copy
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import reduce
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -32,6 +32,11 @@ CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"
 # with its noise too, as the ClientApp trains. Measurements show what each part
 # adds.
 Protection = Literal["shuffled", "sampled", "clipped", "noise"]
+
+
+# How a simulated hospital derives its noise for a round: as the ClientApp does,
+# unless an analysis derives it otherwise (analysis/epsilon.py, at other budgets).
+noise_of: Callable[..., float] = run_noise
 
 
 def training(cohorts: list[pd.DataFrame]) -> list[int]:
@@ -90,7 +95,7 @@ def trained(
     batches = load_data(cohort, CONFIG["batch-size"], split).train
     if randomness is not None and protection in ("clipped", "noise"):
         noise = (
-            run_noise(batches=len(batches), epochs=epochs, rounds=rounds, trained=0)
+            noise_of(batches=len(batches), epochs=epochs, rounds=rounds, trained=0)
             if protection == "noise"
             else 0.0
         )
