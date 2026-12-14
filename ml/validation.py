@@ -151,9 +151,10 @@ def evaluate_on(net: nn.Module, rows: pd.DataFrame) -> Evaluation:
 
 
 def _held_out(state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame) -> Evaluation:
-    """Evaluate the weights on the cohort's test split. A run reports the
-    validation split every round and its final model is chosen by it, so only
-    the test split is unseen."""
+    """Evaluate the weights on the cohort's test split. No run trains on it, and
+    the analyses choose their settings on the validation split (analysis/), so
+    the test split is the part nothing was fitted or chosen on. The product
+    itself reads the validation split nowhere."""
     net = Net()
     net.load_state_dict(state_dict)
     return evaluate(net, load_data(cohort).test)
