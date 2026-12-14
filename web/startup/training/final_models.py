@@ -34,12 +34,6 @@ class KeptFinalModel:
             if (key := name.replace("_", "-")) in self.run_configuration
         ]
 
-    @property
-    def run_configuration_shown(self) -> str | None:
-        """The same parameters on one line, or None if there are none."""
-        shown = [f"{label} {value}" for label, value in self.run_configuration_items]
-        return ", ".join(shown) or None
-
 
 def final_models(directory: Path) -> list[KeptFinalModel]:
     """Every readable final model the startup kept, newest first."""

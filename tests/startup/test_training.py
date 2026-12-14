@@ -362,7 +362,11 @@ def shows_configuration(world: World, run_id: str, shown: str) -> None:
         for model in final_models(world["final_models_dir"])
         if model.run_id == run_id
     ]
-    assert model.run_configuration_shown == shown
+    # The page lists the parameters one per row; the scenario writes them on one line.
+    assert (
+        ", ".join(f"{label} {value}" for label, value in model.run_configuration_items)
+        == shown
+    )
 
 
 @then("the submission gives the run's ID")

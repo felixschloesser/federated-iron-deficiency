@@ -4,10 +4,11 @@ features/practice/reports.feature)."""
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import NamedTuple
+from typing import NamedTuple, TypedDict
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django_stubs_ext import WithAnnotations
 
 from web.shared.vocabulary import ClinicalIndication, RegisteredSex, ResultName, Test
 
@@ -72,12 +73,14 @@ def _awaits_ferritin() -> models.Exists:
     )
 
 
-class PatientQuerySet(models.QuerySet["Patient"]):
-    def awaiting_ferritin(self) -> "PatientQuerySet":
-        """Patients with a ferritin suggestion the doctor has not acted on yet."""
-        return self.filter(_awaits_ferritin())
+class FerritinSuggested(TypedDict):
+    ferritin_suggested: bool
 
-    def with_ferritin_suggested(self) -> "PatientQuerySet":
+
+class PatientManager(models.Manager["Patient"]):
+    def with_ferritin_suggested(
+        self,
+    ) -> "models.QuerySet[WithAnnotations[Patient, FerritinSuggested]]":
         """Annotate each patient with `ferritin_suggested`, which the patient list
         marks."""
         return self.annotate(ferritin_suggested=_awaits_ferritin())
@@ -99,7 +102,7 @@ class Patient(models.Model):
     # standing choice, one-way for now.
     opted_out_at = models.DateTimeField(null=True, blank=True)
 
-    objects = PatientQuerySet.as_manager()
+    objects = PatientManager()
 
     def __str__(self) -> str:
         return self.name
