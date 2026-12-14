@@ -239,8 +239,10 @@ AVERAGE = -1
 def average_canary(cohort: pd.DataFrame) -> Canary:
     """A planted record at the cohort's median values, iron deficient: an
     ordinary woman rather than an outlier. Without protection she is found as
-    surely as the outlier, with random batches as without (AUC 1.000 over 200
-    runs a side, 2026-12-14); with the noise, she is as hidden."""
+    surely as the outlier, with her batches shuffled as without (AUC 1.000
+    over 200 runs a side, 2026-12-14). DP-SGD's random batches alone hide her
+    (0.525), where the outlier is still found in 0.799 of pairs; with the
+    noise, she is as hidden."""
     return Canary("median values, iron deficient", cohort[FEATURES].median(), 1)
 
 

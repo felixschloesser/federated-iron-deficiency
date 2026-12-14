@@ -7,7 +7,8 @@ startup sends it.
 
 Measured on the pinned NHANES revision, 200 runs a side: without protection
 the startup tells every run with her from every run without (AUC 1.000), with
-the batches shuffled at random as without (2026-12-14); with
+the batches shuffled at random as without (2026-12-14); with DP-SGD's random
+batches but no clipping or noise, 0.799; with
 each record's gradient clipped and the batches drawn at random, but no noise,
 0.614 (2026-12-13); with the noise her hospital derives for a run of half of
 ln 10 (ml/training.py), 0.487 (2026-12-14). With 200 runs a side, guessing
