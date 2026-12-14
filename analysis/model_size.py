@@ -37,7 +37,7 @@ noise what the product's network holds at 1.0, by margins within this script's
 run-to-run spread; the large hospital, whose cohort trains well alone, loses a
 little with either. On the earlier split, one NHANES cycle per hospital with
 the small one only fetching, the learning rate bought most of what the smaller
-model did. The product now derives its noise per hospital, 1.36 to 2.97
+model did. The product now derives its noise per hospital, 1.37 to 2.97
 (analysis/noise.py); this script was not rerun at those."""
 
 import copy

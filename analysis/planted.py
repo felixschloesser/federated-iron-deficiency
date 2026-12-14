@@ -50,13 +50,13 @@ chooses its seed. From random starting models the same attacks find less
 Measured on the pinned NHANES revision (2026-12-14), at the smallest hospital
 that trains (620 past patients, at the noise of 2.97 it derives so that one run
 spends an epsilon of ln 10 / 2, about 1.15), 40 tries:
-- no canary is found in more than 0.56 of pairs, the far-out ones included, and
+- no canary is found in more than 0.55 of pairs, the far-out ones included, and
   no epsilon is certified. At the fixed noise of 1.0 before (one run's epsilon
   6.2) it was 0.60, and none either;
 - as before the fixed reference values, each hospital standardizing by its own
-  training split, the two far-out canaries are found in 0.74 of pairs by the
-  learned statistic, certifying an epsilon of 0.5; at the noise of 1.0 it was
-  0.998 and 3.6, near the most this audit can. One of them the model is sure
+  training split, the two far-out canaries are found in 0.79 and 0.78 of pairs
+  by the learned statistic, certifying an epsilon of 0.79; at the noise of 1.0
+  it was 0.998 and 3.6, near the most this audit can. One of them the model is sure
   of, so she has no gradient for the noise to hide: she inflated a std of her
   hospital to more than three times, which changed how the model read every
   other record there. That is why the standardization is fixed now
@@ -68,12 +68,12 @@ Each part of the protection in turn (2026-12-14), the loss-drop statistic
 (detected(), first column of observed()), 200 runs a side, for the average
 canary (AVERAGE), the highest-values one (index 0) and a far-out one (index 6,
 far out, iron deficient); protection "shuffled" / "sampled" / "clipped" /
-"noise": average 1.000, 0.525, 0.573, 0.529; highest values 1.000, 0.799,
-0.614, 0.487; far out 1.000, 0.961, 0.875, 0.494. Random batches alone hide an
+"noise": average 1.000, 0.496, 0.510, 0.545; highest values 1.000, 0.829,
+0.618, 0.508; far out 1.000, 0.945, 0.860, 0.548. Random batches alone hide an
 average record, clipping cuts the outlier's push, and only the noise hides a
 record far out.
 
-1,000 runs a side: about twenty minutes on eight cores."""
+1,000 runs a side: about twenty-two minutes on eight cores."""
 
 import functools
 import math
@@ -264,8 +264,8 @@ def average_canary(cohort: pd.DataFrame) -> Canary:
     ordinary woman rather than an outlier. Without protection she is found as
     surely as the outlier, with her batches shuffled as without (AUC 1.000
     over 200 runs a side, 2026-12-14). DP-SGD's random batches alone hide her
-    (0.525), where the outlier is still found in 0.799 of pairs; with the
-    noise, she is as hidden."""
+    (0.496), where the outlier is still found in 0.829 of pairs; with the
+    noise, she is as hidden (0.545)."""
     return Canary("median values, iron deficient", cohort[FEATURES].median(), 1)
 
 

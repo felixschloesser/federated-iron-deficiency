@@ -16,8 +16,8 @@ cost, not the benefit of training together, which cohorts drawn from one
 population cannot show.
 
 Measured on the pinned NHANES revision (2026-12-14), large, medium and small
-hospital, all three training, at their derived noise of 1.36, 2.61 and 2.97:
--0.007, +0.005 and +0.005, each ± 0.002 to 0.003. At the fixed noise of 1.0
+hospital, all three training, at their derived noise of 1.37, 2.61 and 2.97:
+-0.006, +0.002 and +0.004, each ± 0.002 to 0.004. At the fixed noise of 1.0
 before (an epsilon of 2.2 to 6.2 per run): -0.005, +0.007 and +0.007."""
 
 import pytest

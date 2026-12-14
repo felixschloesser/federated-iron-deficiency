@@ -15,14 +15,15 @@ with it, and the AUROC is pooled over the validation splits of every hospital.
 Mean ± standard deviation over SEEDS.
 
 Why: the product's ln 10 costs about 0.01 AUROC, because the task saturates
-near 0.82 (analysis/central.py: logistic regression on the pooled records
-reaches 0.821). This shows where the cost starts to grow.
+near 0.80 (analysis/central.py: logistic regression on the pooled records
+reaches 0.804). This shows where the cost starts to grow.
 
-Measured on the pinned NHANES revision (2026-12-14), lifetime epsilon: AUROC
-(noise at the large, medium and small hospital): no noise 0.804; 0.25: 0.762
-(8, 18, 20); 0.5: 0.785 (4.25, 9.5, 11); 1: 0.796 (2.34, 5.12, 5.88); ln 10:
-0.800 (1.36, 2.61, 2.97, the product); 5: 0.802; 10 and 20: 0.803. The cost
-stays within 0.01 down to an epsilon of 1, and grows below it.
+Measured on the pinned NHANES revision (2026-12-14), each seed drawing its own
+split, lifetime epsilon: AUROC (noise at the large, medium and small hospital):
+no noise 0.809; 0.25: 0.763 (8, 18, 20); 0.5: 0.785 (4.25, 9.5, 11); 1: 0.797
+(2.38, 5.12, 5.88); ln 10: 0.802 (1.37, 2.61, 2.97, the product); 5: 0.804; 10:
+0.805; 20: 0.806. The cost is 0.007 at ln 10 and 0.012 at an epsilon of 1, and
+grows below it.
 
 Run: uv run --frozen python -m analysis.epsilon (a few minutes on eight cores)."""
 
@@ -86,18 +87,19 @@ def spend(lifetime: float) -> None:
 
 def pooled_auroc(run: tuple[float | None, int]) -> float:
     """The validation AUROC, pooled over every hospital, of one run at the given
-    lifetime budget, or without the noise at None."""
+    lifetime budget, or without the noise at None; the seed also draws the
+    split, so the mean over seeds does not rest on one split."""
     lifetime, seed = run
     torch.set_num_threads(1)
     everyone = cohorts()
     trainers = everyone
-    validations = [load_data(cohort).validation for cohort in everyone]
+    validations = [load_data(cohort, seed=seed).validation for cohort in everyone]
     if lifetime is None:
         randomness = None
     else:
         spend(lifetime)
         randomness = torch.Generator().manual_seed(seed)
-    *_, last = rounds(trainers, seed, randomness)
+    *_, last = rounds(trainers, seed, randomness, split=seed)
     results = [evaluate(last.average, part) for part in validations]
     return float(
         roc_auc_score(
