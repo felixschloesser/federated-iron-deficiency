@@ -85,16 +85,18 @@ Feature: Providing the training cohort
     When the laboratory director provides the training cohort
     Then providing is refused with code "unchanged"
 
-  Scenario Outline: Providing a training cohort with too few of one class is refused
+  Scenario Outline: Providing a training cohort with a split of one class is refused
+    Training needs iron-deficient past patients and others to learn from, and
+    the hospital's validation needs both for an AUROC, in each split.
     Given the lab records hold only <past patients> eligible past patients, <deficient> of them iron deficient
     When the laboratory director provides the training cohort
-    Then providing is refused with code "<code>"
+    Then providing is refused with code "one_class_in_a_split"
     And the startup's code at this hospital finds no training cohort
 
     Examples:
-      | past patients | deficient | code                       |
-      | 520           | 9         | too_few_iron_deficient     |
-      | 520           | 511       | too_few_not_iron_deficient |
+      | past patients | deficient |
+      | 520           | 0         |
+      | 520           | 520       |
 
   Scenario: Only the laboratory director provides the training cohort
     Given laboratory staff member "Lab One"

@@ -2,6 +2,7 @@
 evaluate a model on a split. Training and validation both use this module, so
 they always split a cohort the same way."""
 
+import hashlib
 from typing import NamedTuple
 
 import numpy as np
@@ -9,7 +10,6 @@ import numpy.typing as npt
 import pandas as pd
 import torch
 from sklearn.metrics import roc_auc_score
-from sklearn.model_selection import train_test_split
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
@@ -42,7 +42,7 @@ class TabularDataset(Dataset[Batch]):
 
 
 class Splits[Part](NamedTuple):
-    """A cohort's training, validation and test rows, split 64/16/20."""
+    """A cohort's training, validation and test rows, 64/16/20 on average."""
 
     train: Part
     validation: Part
@@ -59,21 +59,34 @@ class Evaluation(NamedTuple):
     labels: npt.NDArray[np.float32]
 
 
+def _draw(row: npt.NDArray[np.float64], seed: int) -> float:
+    """A number in [0, 1) that depends only on the record's own values and the
+    seed: where the record falls among the splits."""
+    digest = hashlib.sha256(seed.to_bytes(8, "big") + row.tobytes()).digest()
+    return int.from_bytes(digest[:8], "big") / 2**64
+
+
 def _split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
-    # Stratified on the binary label, so every split holds both classes.
-    train_df, test_df = train_test_split(
-        dataframe,
-        test_size=0.20,
-        stratify=dataframe["iron_deficient"],
-        random_state=seed,
+    """Each record goes to a split by its own values, 64/16/20 on average: the
+    privacy budget counts what adding or removing one record changes, so no
+    record may decide where another goes, as a split drawn over the whole cohort
+    would (tests/quality/privacy/shared/test_split.py)."""
+    values = dataframe[[*FEATURES, "iron_deficient"]].to_numpy(dtype=np.float64)
+    draws = np.array([_draw(row, seed) for row in values])
+    return Splits(
+        dataframe[draws < 0.64],
+        dataframe[(draws >= 0.64) & (draws < 0.80)],
+        dataframe[draws >= 0.80],
     )
-    train_df, val_df = train_test_split(
-        train_df,
-        test_size=0.20,
-        stratify=train_df["iron_deficient"],
-        random_state=seed,
+
+
+def splits_hold_both_classes(cohort: pd.DataFrame, seed: int = SEED) -> bool:
+    """Whether every split of the cohort holds iron-deficient past patients and
+    others: training needs both to learn from, and validation both for its
+    AUROC."""
+    return all(
+        frame["iron_deficient"].nunique() == 2 for frame in _split_frames(cohort, seed)
     )
-    return Splits(train_df, val_df, test_df)
 
 
 def standardization() -> tuple[pd.Series, pd.Series]:
@@ -155,6 +168,11 @@ def _held_out(state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame) -> Eval
     the analyses choose their settings on the validation split (analysis/), so
     the test split is the part nothing was fitted or chosen on. The product
     itself reads the validation split nowhere."""
+    if not splits_hold_both_classes(cohort):
+        raise ValueError(
+            "The cohort's test split holds only one class, so no AUROC can be"
+            " computed on it."
+        )
     net = Net()
     net.load_state_dict(state_dict)
     return evaluate(net, load_data(cohort).test)

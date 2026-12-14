@@ -1,8 +1,7 @@
-"""Whether one past patient's record decides how the others are used (an open
-issue of the report's R1 and R5: L4, D1 and U3)."""
+"""Whether one past patient's record decides how the others are used (the
+report's R1 and R5: L4, D1 and U3)."""
 
 import pandas as pd
-import pytest
 
 from ml.cohort import FEATURES, REFERENCE
 from ml.training import dataset_size
@@ -27,7 +26,6 @@ def trained_on(rows: pd.DataFrame) -> set[int]:
     }
 
 
-@pytest.mark.privacy_issue
 def test_removing_one_record_leaves_the_others_training_split_alone() -> None:
     """Threats L4 and U3 (R1, R5). The budget of the noise counts what adding or removing one record may
     change. The split into training, validation and test rows is drawn over the
