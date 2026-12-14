@@ -8,6 +8,7 @@ import math
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -151,6 +152,57 @@ def charged(world: World, cohort_dir: Path, run_id: int) -> None:
         charge(budget_directory(cohort_dir), run_id, digest, runs)
     except OverBudget as error:
         world["refused"] = error
+
+
+@when(
+    parsers.parse(
+        'runs "{first:d}" and "{second:d}" train their first rounds at the hospital'
+        " at once"
+    )
+)
+def charged_at_once(
+    world: World,
+    cohort_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    first: int,
+    second: int,
+) -> None:
+    """Two ClientApps charge at the same moment, each pausing between its check
+    and its write, as a slow disk would make them: a charge not held against the
+    other lets both pass the check."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ml.training import OverBudget, charge
+    from ml.training_cohort import (
+        budget_directory,
+        read_training_cohort,
+        record_spent,
+    )
+
+    def slow_record_spent(*args: Any) -> None:
+        time.sleep(0.2)
+        record_spent(*args)
+
+    monkeypatch.setattr("ml.training.record_spent", slow_record_spent)
+    digest, _, runs = read_training_cohort(cohort_dir, None)
+
+    def attempt(run_id: int) -> OverBudget | None:
+        try:
+            charge(budget_directory(cohort_dir), run_id, digest, runs)
+        except OverBudget as error:
+            return error
+        return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(attempt, [first, second]))
+    world["refusals"] = [error for error in outcomes if error is not None]
+
+
+@then(parsers.parse('exactly one of them is refused, naming "{reason}"'))
+def one_refused(world: World, reason: str) -> None:
+    (error,) = world["refusals"]
+    assert reason in str(error)
 
 
 @then(parsers.parse('training is refused, naming "{reason}"'))

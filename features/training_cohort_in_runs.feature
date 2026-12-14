@@ -85,6 +85,12 @@ Feature: A training run trains on one training cohort per hospital
     Then training is refused, naming "runs its lab records allow"
     And the training cohort has been charged 2 runs
 
+  Scenario: Two runs charged at once do not both take the last run
+    Given run "1" trained its first round at the hospital
+    When runs "2" and "3" train their first rounds at the hospital at once
+    Then exactly one of them is refused, naming "runs its lab records allow"
+    And the training cohort has been charged 2 runs
+
   Scenario: A lab record used in two runs is left out when the cohort is provided again
     Given run "1" trained its first round at the hospital
     And run "2" trained its first round at the hospital
