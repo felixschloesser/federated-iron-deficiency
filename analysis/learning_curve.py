@@ -2,7 +2,8 @@
 public data (ml.dataset.public_evaluation_rows, the 2021–2023 women the
 startup evaluates each round on) of each round's model, federated over the
 hospitals that train: with standard training (nothing clipped or noised), with
-clipping only, and with the noise each derives (ml/training.py), as for the
+DP-SGD's random batches, with clipping too, and with the noise each derives
+(ml/training.py), as for the
 planted record (analysis/planted.py). Per round, the mean over SEEDS and the
 range.
 
@@ -14,8 +15,8 @@ Run: uv run --frozen python -m analysis.learning_curve (about a minute).
 
 Measured on the pinned NHANES revision (2026-12-14), mean public AUROC of
 the starting model (0.458) and after rounds 1 to 3: standard training 0.822,
-0.821, 0.820; clipping only 0.820, 0.819, 0.817; with the noise 0.804, 0.816,
-0.818. The noise costs about 0.02 after the first round and nothing by the
+0.821, 0.820; random batches 0.817, 0.817, 0.816; with clipping too 0.820,
+0.819, 0.817; with the noise 0.804, 0.816, 0.818. The noise costs about 0.02 after the first round and nothing by the
 third; the seeds' ranges overlap from round 2."""
 
 import numpy as np
@@ -41,7 +42,7 @@ def curve(protection: Protection, seed: int) -> list[float]:
 
 def main() -> None:
     print("training | public AUROC per round, mean (min to max)")
-    protections: tuple[Protection, ...] = ("shuffled", "clipped", "noise")
+    protections: tuple[Protection, ...] = ("shuffled", "sampled", "clipped", "noise")
     for protection in protections:
         aurocs = np.array([curve(protection, seed) for seed in SEEDS])
         cells = [
