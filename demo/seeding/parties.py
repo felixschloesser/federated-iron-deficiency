@@ -220,7 +220,11 @@ def seed_lab_records(csv_path: Path, provide: bool) -> str:
             directory=settings.TRAINING_COHORT_DIR, by=director, now=timezone.now()
         )
     except ValidationError as error:
-        # Already provided on an earlier start, so there is nothing to do.
-        if [refusal.code for refusal in error.error_list] != ["unchanged"]:
+        # Already provided on an earlier start, or every lab record has spent its
+        # budget in earlier runs: either way there is nothing new to provide.
+        if [refusal.code for refusal in error.error_list] not in (
+            ["unchanged"],
+            ["budget_spent"],
+        ):
             raise SystemExit(" ".join(error.messages)) from error
     return f"{summary}; training cohort provided"
