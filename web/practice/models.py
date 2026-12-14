@@ -11,7 +11,31 @@ from django.db import models, transaction
 from django_stubs_ext import WithAnnotations
 
 from web.shared.parsing import once_each, parsed
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex, ResultName, Test
+from web.shared.vocabulary import RegisteredSex, ResultName, Test
+
+
+class ClinicalIndication(models.TextChoices):
+    """Why a general practitioner orders a CBC, in the guidelines' words. The
+    practice decides from it, by the shared rule (is_screened), whether the CBC
+    is screened; the hospital hears only that yes/no, never the indication."""
+
+    SUSPECTED_ANAEMIA = "suspected_anaemia", "Suspected anaemia"
+    SUSPECTED_IBS = "suspected_ibs", "Suspected irritable bowel syndrome"
+    UNEXPLAINED_FATIGUE = "unexplained_fatigue", "Unexplained fatigue"
+    START_OF_PREGNANCY = "start_of_pregnancy", "Start of pregnancy"
+    CKD_FOLLOW_UP = "ckd_follow_up", "Chronic kidney disease follow-up"
+    OTHER = "other", "Other"
+
+    def is_screened(self) -> bool:
+        """Whether a CBC ordered for this indication is screened: for these the
+        guidelines order a CBC without ferritin first, so a ferritin suggestion
+        can add something."""
+        return self in (
+            ClinicalIndication.SUSPECTED_ANAEMIA,
+            ClinicalIndication.SUSPECTED_IBS,
+            ClinicalIndication.UNEXPLAINED_FATIGUE,
+        )
+
 
 INDICATION_REQUIRED = "A CBC needs a clinical indication."
 NOT_SUGGESTED = "Ferritin is ordered only beside a lab report suggesting it."

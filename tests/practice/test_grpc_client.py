@@ -23,10 +23,16 @@ from tests.practice.conftest import (
 )
 from tests.practice.fake_laboratory import FakeLaboratory, Key, key_of
 from web.practice import grpc_client
-from web.practice.models import Laboratory, LabReport, Order, Patient
+from web.practice.models import (
+    ClinicalIndication,
+    Laboratory,
+    LabReport,
+    Order,
+    Patient,
+)
 from web.shared.accounts.models import User
 from web.shared.grpc import messages_pb2
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 10, 0, tzinfo=UTC)

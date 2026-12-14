@@ -10,8 +10,13 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from ml.cohort import CBC_VARS
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory, collect_and_order
-from web.practice.models import Laboratory, LabReport, Order, Patient
-from web.shared.vocabulary import ClinicalIndication
+from web.practice.models import (
+    ClinicalIndication,
+    Laboratory,
+    LabReport,
+    Order,
+    Patient,
+)
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 12, 0, tzinfo=UTC)

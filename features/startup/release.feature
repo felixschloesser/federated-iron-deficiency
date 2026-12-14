@@ -14,6 +14,10 @@ Feature: The startup releases final models; recipient hospitals fetch them as sc
     When data scientist "Data One" releases final model "7"
     Then final model "7" is released by "Data One"
 
+  Scenario: A final model the startup did not keep cannot be released
+    When data scientist "Data One" releases final model "9"
+    Then releasing is refused as no final model
+
   Scenario: A final model not released cannot be fetched as a screening model
     When "UZ Leuven" fetches new screening models
     Then it receives no screening model

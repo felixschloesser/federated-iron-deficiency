@@ -263,12 +263,14 @@ def kept_not_stored(compose: Compose, journey: dict[str, Any]) -> None:
 # every hospital a recipient by its folder's name. AZ Diest never trained here:
 # any hospital the startup registers may fetch.
 RELEASE = """
+from django.conf import settings
 from django.utils import timezone
 from web.shared.accounts.models import User
 from web.startup.training.models import Release
 Release.objects.release(
     final_model_run_id={run_id!r},
     released_by=User.objects.get(username="data-scientist"),
+    directory=settings.FINAL_MODELS_DIR,
     now=timezone.now(),
 )
 """

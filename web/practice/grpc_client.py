@@ -10,12 +10,12 @@ import grpc
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from web.practice.models import Laboratory, LabReport, Order, Sample
+from web.practice.models import ClinicalIndication, Laboratory, LabReport, Order, Sample
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, moment, to_proto
 from web.shared.grpc.identity import calling_as
 from web.shared.grpc.rejection import reason_for_rejection
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex, ResultName, Test
+from web.shared.vocabulary import RegisteredSex, ResultName, Test
 
 TIMEOUT_SECONDS = 10
 # Shorter timeout for sending during the order's own web request, because the

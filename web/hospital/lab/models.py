@@ -263,8 +263,8 @@ class TestRequest(models.Model):
         Sample, on_delete=models.PROTECT, related_name="test_requests"
     )
     test = models.CharField(max_length=8, choices=Test.choices)
-    # The practice's decision by the shared rule (ClinicalIndication.is_screened),
-    # which is all the hospital learns of the clinical indication; None for
+    # The practice's decision by the shared rule (the practice's
+    # ClinicalIndication.is_screened), which is all the hospital learns of the clinical indication; None for
     # ferritin, which is never screened.
     screened = models.BooleanField(null=True, blank=True)
     registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)

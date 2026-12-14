@@ -117,8 +117,15 @@ def seed_past_samples(rows: Rows, by_seqn: dict[int, "Patient"]) -> None:
     holds no values, which stay at the hospital."""
     if not rows:
         return
-    from web.practice.models import Laboratory, LabReport, Order, Sample, SampleId
-    from web.shared.vocabulary import ClinicalIndication, Test
+    from web.practice.models import (
+        ClinicalIndication,
+        Laboratory,
+        LabReport,
+        Order,
+        Sample,
+        SampleId,
+    )
+    from web.shared.vocabulary import Test
 
     laboratory = Laboratory.objects.primary()
     if laboratory is None:
