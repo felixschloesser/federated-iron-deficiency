@@ -300,6 +300,18 @@ def test_the_server_app_writes_final_models_where_the_startups_web_app_reads_the
         assert mounts(reader)[folder] == ("startup/final-models", True), reader
 
 
+def test_the_server_app_evaluates_on_the_startups_own_public_extract() -> None:
+    """Without it the ServerApp would download the public data, which no
+    container but nhanes-download can. Pass: PUBLIC_DATA_FILE names the
+    startup's public extract, mounted read-only."""
+    path = Path(service("flower-server-app")["environment"]["PUBLIC_DATA_FILE"])
+    assert path.name == "public-data.csv"
+    assert mounts("flower-server-app")[str(path.parent)] == (
+        "bind:.demo/nhanes/startup",
+        True,
+    )
+
+
 def test_the_startups_web_app_reads_the_final_models_and_not_the_superlinks_state() -> (
     None
 ):
@@ -421,7 +433,7 @@ def test_down_v_deletes_every_partys_data_and_keeps_the_host_folders() -> None:
     extracts = {
         (f"{slug}-setup", f"bind:.demo/nhanes/{slug}")
         for slug in HOSPITAL_SLUGS + PRACTICE_SLUGS
-    }
+    } | {("flower-server-app", "bind:.demo/nhanes/startup")}
     assert binds == {
         ("nhanes-download", f"bind:.demo/{name}") for name in HOST_FOLDERS
     } | extracts | {("proxy", "bind:demo/proxy.conf")}

@@ -92,11 +92,14 @@ services:
       - --runtime-api-address=flower-superlink:9092
       - --insecure
     # Where the ServerApp keeps final models: the startup's folder, at the path
-    # its web app reads it.
+    # its web app reads it. And the public data it evaluates each round's model
+    # on, the startup's own NHANES extract: no hospital evaluates for it.
     environment:
       FINAL_MODELS_DIR: /data/final-models
+      PUBLIC_DATA_FILE: /nhanes/public-data.csv
     volumes:
       - {type: volume, source: startup, target: /data/final-models, volume: {subpath: final-models}}
+      - ../.demo/nhanes/startup:/nhanes:ro
     networks: [internet]
 
   # The data scientist submits a training run from inside the startup:

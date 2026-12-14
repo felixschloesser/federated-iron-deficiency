@@ -29,7 +29,7 @@ not a process of the report's DFDs:
 | Extract training cohort | *Provide the training cohort* on `<hospital>-web`, by its laboratory director; *Withdraw* takes it back |
 | Train locally | two containers: `<hospital>-flower-supernode`, and `<hospital>-flower-client-app` for the startup's code |
 | Relay messages | `flower-superlink` |
-| Average weights (FedAvg) | `flower-server-app` |
+| Average weights (FedAvg) | `flower-server-app`, which also evaluates each round's model on the startup's public data |
 | Release final models | `startup-web`, its pages, where the data scientist releases; and `startup-grpc`, the screening-models endpoint the hospitals fetch screening models from |
 | Validate and deploy model, Receive lab orders, Analyse samples, Screen CBC, Send lab reports | two containers of one Django app, on one database: `<hospital>-web`, its pages, which screen a CBC as they record the analysis; and `<hospital>-grpc`, the lab-order endpoint the practices call |
 | Order tests, Show lab reports | one container, `<practice>-web`; it fetches lab reports on *Check for reports* |
@@ -66,7 +66,9 @@ startup's Flower app with PyTorch, CPU only), then runs these steps in order:
 1. **nhanes-download** writes the public NHANES extracts each party seeds
    from, one folder per party in `.demo/nhanes/`: each hospital's lab records
    (its cycles) and its analyser's participants, each practice's patients
-   (from the 2021–2023 blood counts). It is the only container that reaches
+   (from the 2021–2023 blood counts), and the startup's public data, the
+   2021–2023 women a training cohort would hold, which `flower-server-app`
+   evaluates each round's model on. It is the only container that reaches
    the internet, besides the proxy (Hugging Face; set `HF_TOKEN` in `.env` if
    it refuses), and like the proxy it sees no party's folder. Once the extracts exist, it is done in a second.
 2. **Each party's setup job sets the party up** (`<party>-setup` in

@@ -51,8 +51,15 @@ def lab_records(cycle: str) -> pd.DataFrame:
     return pd.DataFrame({"cycle": [cycle]})
 
 
+PUBLIC = pd.DataFrame({"iron_deficient": [0, 1]})
+
+
+def public_rows() -> pd.DataFrame:
+    return PUBLIC
+
+
 def test_each_party_gets_only_its_own_extracts() -> None:
-    files = nhanes.extracts(PAIRS, lab_records, participants_2021_2023())
+    files = nhanes.extracts(PAIRS, lab_records, participants_2021_2023(), PUBLIC)
     assert sorted(files) == sorted(nhanes.expected(PAIRS))
     stocks = {}
     for pair in PAIRS:
@@ -81,6 +88,11 @@ def test_each_party_gets_only_its_own_extracts() -> None:
         assert list(past.columns) == ["seqn", "sample_id"]
         assert set(past["seqn"]) <= set(files[Path(practice, "patients.csv")]["seqn"])
         stocks[practice] = stock
+    # The startup's folder holds the public data it evaluates on, and nothing else.
+    assert {path for path in files if path.parent.name == "startup"} == {
+        Path("startup", "public-data.csv")
+    }
+    assert files[Path("startup", "public-data.csv")] is PUBLIC
     # Each hospital's analyser holds a tube for every practice's sample IDs.
     every = set().union(*(set(rows["sample_id"]) for rows in stocks.values()))
     for pair in PAIRS:
@@ -93,7 +105,7 @@ def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> No
     (demo/seeding/parties.py's seed_lab_records), so a practice's share, which
     its past-samples.csv holds, is every len(pairs)-th."""
     records = pd.DataFrame({"cycle": ["2005-2010"] * 7})
-    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023())
+    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023(), PUBLIC)
     shares = {
         pair.practice: files[Path(pair.practice, "past-samples.csv")]["sample_id"]
         for pair in PAIRS
@@ -109,7 +121,7 @@ def test_a_practices_past_samples_are_its_share_of_its_hospitals_records() -> No
 
 def test_only_some_patients_hold_a_past_sample() -> None:
     records = pd.DataFrame({"cycle": ["2005-2010"] * 30})
-    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023())
+    files = nhanes.extracts(PAIRS, lambda _: records, participants_2021_2023(), PUBLIC)
     for pair in PAIRS:
         past = files[Path(pair.practice, "past-samples.csv")]
         assert len(past) == PAST_SAMPLES
@@ -120,6 +132,7 @@ def test_extracts_made_by_the_same_code_are_kept(
 ) -> None:
     monkeypatch.setattr(ml.dataset, "participants", lab_records)
     monkeypatch.setattr(nhanes, "nhanes_2021_2023", participants_2021_2023)
+    monkeypatch.setattr(ml.dataset, "public_evaluation_rows", public_rows)
     assert nhanes.download(tmp_path, PAIRS) is True
     assert all((tmp_path / path).is_file() for path in nhanes.expected(PAIRS))
 
@@ -128,10 +141,12 @@ def test_extracts_made_by_the_same_code_are_kept(
 
     monkeypatch.setattr(ml.dataset, "participants", offline)
     monkeypatch.setattr(nhanes, "nhanes_2021_2023", offline)
+    monkeypatch.setattr(ml.dataset, "public_evaluation_rows", offline)
     assert nhanes.download(tmp_path, PAIRS) is False
     # A missing extract, or other code, makes them again.
     monkeypatch.setattr(ml.dataset, "participants", lab_records)
     monkeypatch.setattr(nhanes, "nhanes_2021_2023", participants_2021_2023)
+    monkeypatch.setattr(ml.dataset, "public_evaluation_rows", public_rows)
     (tmp_path / nhanes.expected(PAIRS)[0]).unlink()
     assert nhanes.download(tmp_path, PAIRS) is True
     (tmp_path / nhanes.FINGERPRINT).write_text("older code")

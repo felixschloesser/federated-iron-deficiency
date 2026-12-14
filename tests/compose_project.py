@@ -258,9 +258,21 @@ def set_up(compose: Compose, party: str) -> None:
 def write_nhanes_extracts(folder: Path) -> None:
     """Small NHANES extracts for every party, as nhanes-download writes them
     (demo/nhanes.py), so no test downloads: each hospital's analyser stand-in
-    holding the pool, and every practice's stock of sample IDs drawn from it."""
+    holding the pool, every practice's stock of sample IDs drawn from it, and
+    the startup's public data: random values in the real columns, both labels."""
+    import numpy as np
+    import pandas as pd
+
+    from demo.nhanes import PUBLIC_DATA
     from demo.seeding.participants import patients, pool, stock
+    from ml.cohort import FEATURES
     from tests.conftest import nhanes_rows
+
+    (folder / PUBLIC_DATA).parent.mkdir(parents=True, exist_ok=True)
+    values = np.random.default_rng(0).normal(size=(100, len(FEATURES)))
+    pd.DataFrame(values, columns=FEATURES).assign(
+        iron_deficient=[row % 2 for row in range(100)]
+    ).to_csv(folder / PUBLIC_DATA, index=False)
 
     rows = nhanes_rows()
     participants = pool(rows)
