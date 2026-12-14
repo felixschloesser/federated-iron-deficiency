@@ -1,12 +1,12 @@
 Feature: Screening models at each hospital
   When the laboratory director fetches a screening model (features/hospital/fetch.feature),
   the hospital's web app stores it in the screening-models folder: a new file named
-  after its training run's ID, never overwriting one, with the AUROC across hospitals the startup sent,
+  after its training run's ID, never overwriting one, with the AUROC on public data the startup sent,
   and its local validation on this hospital's test split, which no training run
   trained or was chosen on: a confusion
   matrix at each distinct score of that split, where the counts change, and AUROC. The
   training run sets no threshold. Its metadata holds only this hospital's local validation and the
-  federated aggregate, never another hospital's metrics. A file is read whole:
+  AUROC on public data, never another hospital's metrics. A file is read whole:
   one that lacks a part reads as no screening model.
 
   Background:
@@ -15,7 +15,7 @@ Feature: Screening models at each hospital
   Scenario: Each run's screening model is a file of its own
     When the hospital stores the screening model of run 11
     Then the hospital holds "11.pt"
-    And it holds the weights, standardization, run ID, when it was stored, the AUROC across hospitals and the local validation
+    And it holds the weights, standardization, run ID, when it was stored, the AUROC on public data and the local validation
     And it holds no threshold
 
   Scenario: Local validation is a confusion matrix at each score of the test split, and AUROC
@@ -25,7 +25,7 @@ Feature: Screening models at each hospital
 
   Scenario: A hospital learns no other hospital's metrics
     When the hospital stores the screening model of run 11
-    Then its AUROC across hospitals is exactly the aggregate the ServerApp sent
+    Then its AUROC on public data is exactly the one the startup sent
 
   Scenario: The web app never reads half a screening model
     Given the disk fills up while the screening model of run 11 is written

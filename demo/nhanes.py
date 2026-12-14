@@ -15,7 +15,9 @@ A hospital's folder holds its past lab records (its share of its cycles) and the
 participants its analyser stand-in measures; that pool is the same at every
 hospital. A practice's folder holds its stock of sample IDs, drawn from the
 pool, its patients (demo/seeding/participants.py), and the past samples some of
-them sent the paired hospital. The pairs come in the practices' name order:
+them sent the paired hospital. The startup's folder holds the public data its
+ServerApp evaluates each round's model on (ml.dataset.public_evaluation_rows).
+The pairs come in the practices' name order:
 every hospital registers all of them and attributes its past samples to them in
 turn, so a practice's share is every len(pairs)-th.
 
@@ -47,6 +49,8 @@ SOURCES = (
     "demo/seeding/participants.py",
 )
 FINGERPRINT = "fingerprint"
+# The startup's extract: the public data its ServerApp evaluates on.
+PUBLIC_DATA = Path("startup", "public-data.csv")
 
 
 @dataclass(frozen=True)
@@ -69,7 +73,7 @@ def fingerprint(pairs: list[Pair]) -> str:
 
 def expected(pairs: list[Pair]) -> list[Path]:
     """Every extract's path, relative to the output folder."""
-    files = []
+    files = [PUBLIC_DATA]
     for pair in pairs:
         files += [
             Path(pair.hospital, "lab-records.csv"),
@@ -85,16 +89,17 @@ def extracts(
     pairs: list[Pair],
     lab_records: Callable[[str], pd.DataFrame],
     nhanes: pd.DataFrame,
+    public: pd.DataFrame,
 ) -> dict[Path, pd.DataFrame]:
     """Each extract's rows. `lab_records` gives a hospital's share of its
     cycles' participants; `nhanes` holds the 2021-2023 participants that
-    practices and analysers seed from. Each practice's draws are seeded with
+    practices and analysers seed from; `public` is the startup's public data. Each practice's draws are seeded with
     its pair's position in `pairs`, so the same pairs always give the same
     draws."""
     # Any practice may send a sample to any hospital, so every hospital holds the
     # whole pool.
     participants = pool(nhanes)
-    files: dict[Path, pd.DataFrame] = {}
+    files: dict[Path, pd.DataFrame] = {PUBLIC_DATA: public}
     for partition, pair in enumerate(pairs):
         records = lab_records(pair.cycle)
         files[Path(pair.hospital, "lab-records.csv")] = records
@@ -147,6 +152,7 @@ def download(out_dir: Path, pairs: list[Pair]) -> bool:
         pairs,
         lambda cycle: from_hub(lambda: dataset.participants(cycle)),
         from_hub(nhanes_2021_2023),
+        from_hub(dataset.public_evaluation_rows),
     )
     for path, rows in files.items():
         target = out_dir / path

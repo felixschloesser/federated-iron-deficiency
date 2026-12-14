@@ -21,7 +21,7 @@ class KeptFinalModel:
 
     run_id: str
     stored_at: datetime
-    federated_auroc: float
+    public_auroc: float
     run_configuration: dict[str, int | float]
 
     @property
@@ -49,7 +49,7 @@ def final_models(directory: Path) -> list[KeptFinalModel]:
         KeptFinalModel(
             run_id=str(model.run_id),
             stored_at=model.stored_at,
-            federated_auroc=model.federated_auroc,
+            public_auroc=model.public_auroc,
             run_configuration=model.run_configuration,
         )
         for path in model_file_paths(directory)
@@ -62,7 +62,7 @@ def released_final_model(
     directory: Path, run_id: str
 ) -> messages_pb2.ScreeningModel | None:
     """A released final model as a recipient hospital fetches it: its weights,
-    the AUROC across hospitals and its run ID, but never its run configuration.
+    the AUROC on public data and its run ID, but never its run configuration.
     None if the startup has no readable model for that run."""
     path = model_file_path(directory, run_id)
     model = read_final_model(path) if path.is_file() else None
@@ -71,5 +71,5 @@ def released_final_model(
     return messages_pb2.ScreeningModel(
         run_id=model.run_id,
         weights=weights_to_bytes(model.state_dict),
-        federated_auroc=model.federated_auroc,
+        public_auroc=model.public_auroc,
     )

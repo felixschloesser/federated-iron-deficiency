@@ -2,7 +2,7 @@
 one file per training run, which recipient hospitals can fetch once it is
 released."""
 
-import math
+import functools
 import os
 import warnings
 from collections.abc import Mapping, Sized
@@ -15,24 +15,23 @@ from opacus.accountants import RDPAccountant
 from torch import nn
 
 from ml.final_model import FinalModel, model_file_path, write_final_model
+from ml.training_cohort import (
+    RUN_BUDGET,
+    RUNS_PER_PATIENT,
+    record_spent,
+    runs_charged,
+)
 from ml.validation import Loader
 
 # Differential privacy per record (DP-SGD): each record's gradient is clipped to
-# this norm, and each batch's sum gets Gaussian noise of NOISE_MULTIPLIER times
-# it. Constants, not run configuration: the startup, whom the noise is against,
-# writes the run configuration. 1.0 is the most noise at which no hospital does
-# worse by federating than by training alone (tests/ml/test_against_training_alone.py);
-# one run at the default configuration then spends an epsilon of 4 to 8 per
-# hospital (analysis/noise.py).
+# this norm, and each batch's sum gets Gaussian noise of a multiple of it. The
+# multiple is not run configuration: the startup, whom the noise is against,
+# writes the run configuration. Each hospital derives it from the run as
+# configured and its own cohort's batches, so that the run spends RUN_BUDGET.
 MAX_GRADIENT_NORM = 1.0
-NOISE_MULTIPLIER = 1.0
-# What a run may spend of a cohort's privacy budget stays below this epsilon, at
-# DELTA. An epsilon lets an attacker's odds that a record is in the cohort grow
-# e^epsilon-fold at most; at ln 1000 a test that wrongly flags 1 record in 1,000
-# may catch every member, so beyond it the guarantee no longer limits the
-# attacker Carlini et al. (2022) measure by. The 1 in 1,000 is a choice.
-BUDGET_BELOW = math.log(1000)
 DELTA = 1e-5
+# How far below RUN_BUDGET the derived noise may leave a run's epsilon.
+TOLERANCE = 0.01
 # PyTorch's generator: its state as bytes, where the 624 words of the Mersenne
 # Twister lie in it, and how many bytes each takes (the word itself is 4).
 STATE_BYTES = 5056
@@ -42,8 +41,8 @@ WORD_BYTES = 8
 
 
 class OverBudget(RuntimeError):
-    """Raised when training would spend more of a cohort's privacy budget than
-    a run may."""
+    """Raised when a run asks for more than the hospital trains: a round beyond
+    those it stated, or a run beyond those its privacy budget allows."""
 
 
 def budget(noise: float, batches: int, steps: int) -> float:
@@ -56,25 +55,63 @@ def budget(noise: float, batches: int, steps: int) -> float:
     return accountant.get_epsilon(DELTA)
 
 
-def within_budget(*, batches: int, epochs: int, rounds: int, trained: int) -> None:
-    """Refuse a round of a run that would spend too much on this cohort. The
-    startup writes the run configuration, and more rounds, more local epochs or
-    larger batches all spend more: so the hospital's side counts what the run
-    as stated would spend, and trains no round beyond those it states.
-    `trained` is how many rounds of the run this hospital has trained."""
+@functools.cache
+def noise_for(batches: int, steps: int) -> float:
+    """The noise multiplier at which `steps` noisy steps over `batches` batches
+    spend RUN_BUDGET: never above it, and at most TOLERANCE below. The fewer
+    the batches or the more the steps, the more noise. Found by doubling, then
+    halving the interval, with the same accountant as budget()."""
+    below, noise = 0.0, 1.0
+    while budget(noise, batches, steps) > RUN_BUDGET:
+        below, noise = noise, 2 * noise
+    while budget(noise, batches, steps) < RUN_BUDGET - TOLERANCE:
+        middle = (below + noise) / 2
+        if budget(middle, batches, steps) > RUN_BUDGET:
+            below = middle
+        else:
+            noise = middle
+    return noise
+
+
+def run_noise(*, batches: int, epochs: int, rounds: int, trained: int) -> float:
+    """The noise this hospital trains a round of a run with: that at which the
+    run as stated spends RUN_BUDGET on this cohort. The startup writes the run
+    configuration, so more rounds, more local epochs or larger batches get more
+    noise, and no round beyond those the run states trains. `trained` is how
+    many rounds of the run this hospital has trained."""
     if batches == 0:
-        return  # train() refuses a split smaller than one batch, and says why.
-    spends = budget(NOISE_MULTIPLIER, batches, rounds * epochs * batches)
-    if spends >= BUDGET_BELOW:
         raise OverBudget(
-            f"A run of {rounds} rounds of {epochs} local epochs in {batches}"
-            f" batches would spend an epsilon of {spends:.1f} on this training"
-            f" cohort; a run may spend less than {BUDGET_BELOW:.1f}."
+            "The training split holds fewer records than one of the run's batches."
         )
     if trained >= rounds:
         raise OverBudget(
             f"The run stated {rounds} rounds, and this hospital has trained {trained}."
         )
+    return noise_for(batches, rounds * epochs * batches)
+
+
+def charge(directory: Path, run_id: int, cohort: str, runs: int) -> None:
+    """Charge a run's RUN_BUDGET to the training cohort of SHA-256 `cohort`, in
+    the ledger in `directory`, before any of its rounds trains; refuse the run
+    if the cohort has been charged the `runs` its lab records allow. Called
+    before every round: a run already in the ledger paid in its first, so its
+    later rounds do not count again, and a run cannot train a round unrecorded.
+
+    The budget is each lab record's: the hospital leaves out of a training
+    cohort the records that have trained in RUNS_PER_PATIENT runs, and tells
+    the cohort how many runs its records still allow. Providing the cohort
+    again, as after an opt-out, does not reset that, or two runs on two cohorts
+    that differ by one patient could single her out."""
+    charged = runs_charged(directory)
+    if any(run_id in run_ids for run_ids in charged.values()):
+        return
+    if len(charged.get(cohort, ())) >= runs:
+        raise OverBudget(
+            f"The training cohort has been charged the {runs} runs its lab records"
+            f" allow: each lab record trains in {RUNS_PER_PATIENT} runs at most,"
+            f" each spending an epsilon of {RUN_BUDGET:.2f} of its privacy budget."
+        )
+    record_spent(directory, run_id, RUN_BUDGET, cohort)
 
 
 def hospital_randomness() -> torch.Generator:
@@ -98,15 +135,17 @@ def train(
     net: nn.Module,
     trainloader: Loader,
     randomness: torch.Generator,
+    noise: float,
     epochs: int = 1,
     lr: float = 1e-3,
     weight_decay: float = 1e-4,
 ) -> None:
     """Train for ``epochs`` epochs so that the weights tell little about any one
     record: every batch is drawn at random, each record's gradient is clipped
-    and the batch's sum gets noise. The draws and the noise come from
-    `randomness`, which the hospital seeds itself: whoever knew its seed could
-    take the noise off again, so it never follows the run's seed."""
+    and the batch's sum gets `noise` times the clipping norm (run_noise). The
+    draws and the noise come from `randomness`, which the hospital seeds
+    itself: whoever knew its seed could take the noise off again, so it never
+    follows the run's seed."""
     if len(trainloader) == 0:
         # A batch is the unit of the random draws, so a split smaller than one
         # leaves nothing to draw them by.
@@ -131,7 +170,7 @@ def train(
         module=net,
         optimizer=optimiser,
         data_loader=trainloader,
-        noise_multiplier=NOISE_MULTIPLIER,
+        noise_multiplier=noise,
         max_grad_norm=MAX_GRADIENT_NORM,
         noise_generator=randomness,
         grad_sample_mode="ew",
@@ -157,7 +196,6 @@ def dataset_size(loader: Loader) -> int:
 # configuration also carries the W&B key, which is left out.
 TRAINING_PARAMETERS = (
     "num-server-rounds",
-    "fraction-evaluate",
     "local-epochs",
     "learning-rate",
     "weight-decay",
@@ -205,7 +243,7 @@ def keep_final_model(
     *,
     run_id: int,
     state_dict: dict[str, torch.Tensor],
-    federated_auroc: float,
+    public_auroc: float,
     stored_at: datetime,
     run_configuration: dict[str, int | float],
 ) -> Path:
@@ -219,7 +257,7 @@ def keep_final_model(
             state_dict=state_dict,
             run_id=run_id,
             stored_at=stored_at,
-            federated_auroc=federated_auroc,
+            public_auroc=public_auroc,
             run_configuration=run_configuration,
         ),
     )

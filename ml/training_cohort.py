@@ -5,16 +5,37 @@ provides it; the ClientApp, the startup's code running at the hospital, reads
 it. A folder holds at most one training cohort, in a subfolder named after its
 SHA-256, and none once it is withdrawn. This module does not import Flower, so
 the hospital's web app can write the one Parquet file the ClientApp reads using
-only pandas."""
+only pandas.
+
+Beside the training cohort's folder, never in it, lies the privacy budget's
+ledger: the training runs the ClientApp charged, each to the training cohort
+it read. The web app reads it to leave out of the next training cohort the lab
+records that have trained in RUNS_PER_PATIENT runs. Providing or withdrawing a
+training cohort replaces what is in the cohort's folder and leaves the ledger
+alone."""
 
 import hashlib
+import math
 import shutil
 from pathlib import Path
 
 import pandas as pd
 
-# The one file in a training cohort's folder.
+# The files in a training cohort's folder: its rows, and how many runs charged
+# to its SHA-256 its lab records allow, counting any charged before.
 COHORT_FILE = "cohort.parquet"
+RUNS_FILE = "runs"
+# The privacy budget's ledger: a line per training run that trained at this
+# hospital, its run ID, the epsilon it spent and its training cohort's SHA-256.
+LEDGER_FILE = "spent"
+# The promise: over all training, whatever someone suspects about whether a
+# patient's record was used, everything the training reveals can raise those
+# odds at most tenfold. An epsilon of ln 10, at ml.training.DELTA.
+LIFETIME_BUDGET = math.log(10)
+# The runs the promise covers, each spending an equal share of it: one training
+# and one retraining. Developing and tuning the model belongs on public data.
+RUNS_PER_PATIENT = 2
+RUN_BUDGET = LIFETIME_BUDGET / RUNS_PER_PATIENT
 
 
 class TrainingCohortUnavailable(RuntimeError):
@@ -39,16 +60,17 @@ def training_cohorts(directory: Path) -> list[Path]:
     ]
 
 
-def write_training_cohort(rows: pd.DataFrame, directory: Path) -> str:
-    """Make `rows` the only training cohort in `directory` and return its SHA-256.
-    The cohort is written to a dot folder first and then renamed, so a reader
-    never sees half a cohort."""
+def write_training_cohort(rows: pd.DataFrame, directory: Path, runs: int) -> str:
+    """Make `rows` the only training cohort in `directory`, allowing `runs`
+    charged runs, and return its SHA-256. The cohort is written to a dot folder
+    first and then renamed, so a reader never sees half a cohort."""
     digest = sha256(rows)
     directory.mkdir(parents=True, exist_ok=True)
     staging = directory / f".{digest}"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir()
     rows.to_parquet(staging / COHORT_FILE, index=False)
+    (staging / RUNS_FILE).write_text(f"{runs}\n")
     staging.rename(directory / digest)
     remove_training_cohort(directory, keep=digest)
     return digest
@@ -63,8 +85,9 @@ def remove_training_cohort(directory: Path, keep: str | None = None) -> None:
 
 def read_training_cohort(
     directory: Path, noted: str | None
-) -> tuple[str, pd.DataFrame]:
-    """The training cohort in `directory` and its SHA-256.
+) -> tuple[str, pd.DataFrame, int]:
+    """The training cohort in `directory`: its SHA-256, its rows, and how many
+    runs charged to it its lab records allow.
 
     `noted` is the SHA-256 the run read in an earlier round, or None in its
     first round. A run must train on one training cohort throughout, so if the
@@ -81,4 +104,37 @@ def read_training_cohort(
             " provided another."
         )
     (training_cohort,) = found
-    return training_cohort.name, pd.read_parquet(training_cohort / COHORT_FILE)
+    return (
+        training_cohort.name,
+        pd.read_parquet(training_cohort / COHORT_FILE),
+        int((training_cohort / RUNS_FILE).read_text()),
+    )
+
+
+def budget_directory(cohort_directory: Path) -> Path:
+    """The folder of the hospital's privacy budget's ledger: `budget`, beside the
+    training cohort's folder, so the ClientApp finds it from the data-path it
+    already has."""
+    return cohort_directory.parent / "budget"
+
+
+def runs_charged(directory: Path) -> dict[str, set[int]]:
+    """The training runs charged at this hospital, by the SHA-256 of the
+    training cohort each read, from the ledger in `directory`; none if no run
+    has trained yet."""
+    ledger = directory / LEDGER_FILE
+    charged: dict[str, set[int]] = {}
+    if ledger.exists():
+        for line in ledger.read_text().splitlines():
+            run_id, _, cohort = line.split()
+            charged.setdefault(cohort, set()).add(int(run_id))
+    return charged
+
+
+def record_spent(directory: Path, run_id: int, epsilon: float, cohort: str) -> None:
+    """Add a run's epsilon on the training cohort of SHA-256 `cohort` to the
+    ledger in `directory`. The folder must exist: the hospital brings it, so a
+    ledger missing its folder fails the round rather than be kept where the
+    next run does not look."""
+    with (directory / LEDGER_FILE).open("a") as ledger:
+        ledger.write(f"{run_id} {epsilon!r} {cohort}\n")

@@ -2,8 +2,8 @@
 against the model it could train alone on its own cohort without noise, as it
 then sends its weights to no one.
 
-Varied: the noise (none, and several levels; ml/training.py trains with one of
-them) and who trains (every hospital, or only those whose cohort holds
+Varied: the noise (none, and the noise each hospital derives so that a run
+spends half its promise, ml/training.py) and who trains (every hospital, or only those whose cohort holds
 ml.cohort.MIN_PAST_PATIENTS, the others fetching the model). Each hospital's
 AUROC on the rows it held out, test and validation split together, over 20
 redrawn splits, the split's seed also seeding the models: the difference to
@@ -13,7 +13,12 @@ This is a cost, not the benefit of training together: the three cohorts are
 samples of one population, so what hospitals with different patients would
 learn from each other cannot show here. One split alone misleads: on the split
 of ml.validation.SEED the medium hospital seemed to gain 0.002 without noise,
-where over 20 splits it gains 0.019."""
+where over 20 splits it gains 0.019.
+
+Measured on the pinned NHANES revision (2026-12-14), large, medium and small
+hospital, all three training: without noise +0.002, +0.019 and +0.016; at the
+derived noise -0.007, +0.005 and +0.005, each ± 0.002 to 0.003. About a
+minute."""
 
 import numpy as np
 import numpy.typing as npt
@@ -23,13 +28,11 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 
 from analysis.simulation import CONFIG, rounds, trained, training
-from ml import training as product
 from ml.dataset import CYCLES, cohorts
 from ml.final_model import Net
 from ml.validation import evaluate, load_data
 
 SEEDS = range(20)
-LEVELS = (None, 0.5, 1.0, 2.0)
 
 Numbers = npt.NDArray[np.float64]
 
@@ -76,7 +79,6 @@ def differences(
 
 def main() -> None:
     all_cohorts = cohorts()
-    configured = product.NOISE_MULTIPLIER
     groups = {
         "every hospital": list(range(len(all_cohorts))),
         "those with enough past patients": training(all_cohorts),
@@ -85,25 +87,20 @@ def main() -> None:
         f"difference to training alone, mean ± standard error over {len(SEEDS)}"
         f" splits; hospitals: {', '.join(CYCLES)}"
     )
-    try:
-        for name, trainers in groups.items():
+    for name, trainers in groups.items():
+        print(
+            f"\ntrained by {name} ({', '.join(list(CYCLES)[at] for at in trainers)}):"
+        )
+        for noisy in (False, True):
+            values = differences(all_cohorts, trainers, noisy=noisy)
+            errors = values.std(axis=0, ddof=1) / np.sqrt(len(SEEDS))
             print(
-                f"\ntrained by {name} ({', '.join(list(CYCLES)[at] for at in trainers)}):"
-            )
-            for level in LEVELS:
-                if level is not None:
-                    product.NOISE_MULTIPLIER = level
-                values = differences(all_cohorts, trainers, noisy=level is not None)
-                errors = values.std(axis=0, ddof=1) / np.sqrt(len(SEEDS))
-                print(
-                    f"  noise {'none' if level is None else level:<4}: "
-                    + ", ".join(
-                        f"{mean:+.3f} ± {error:.3f}"
-                        for mean, error in zip(values.mean(axis=0), errors, strict=True)
-                    )
+                f"  noise {'derived' if noisy else 'none':<7}: "
+                + ", ".join(
+                    f"{mean:+.3f} ± {error:.3f}"
+                    for mean, error in zip(values.mean(axis=0), errors, strict=True)
                 )
-    finally:
-        product.NOISE_MULTIPLIER = configured
+            )
 
 
 if __name__ == "__main__":

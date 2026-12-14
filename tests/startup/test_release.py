@@ -42,7 +42,7 @@ def startup(settings: Settings, tmp_path: Path) -> Iterator[str]:
 
 @given(
     parsers.parse(
-        'the startup kept final model "{run_id}" with AUROC across hospitals {auroc:f}'
+        'the startup kept final model "{run_id}" with AUROC on public data {auroc:f}'
     )
 )
 def kept(
@@ -56,7 +56,7 @@ def kept(
         settings.FINAL_MODELS_DIR,
         run_id=int(run_id),
         state_dict=Net().state_dict(),
-        federated_auroc=auroc,
+        public_auroc=auroc,
         run_configuration={"num-server-rounds": 3, "batch-size": 64},
         stored_at=NOW,
     )
@@ -217,8 +217,8 @@ def receives_none(world: World) -> None:
 
 @then(
     parsers.parse(
-        'it receives screening model "{run_id}" with its weights and AUROC across'
-        " hospitals {auroc:f}"
+        'it receives screening model "{run_id}" with its weights and AUROC on public'
+        " data {auroc:f}"
     )
 )
 def receives(world: World, run_id: str, auroc: float) -> None:
@@ -229,7 +229,7 @@ def receives(world: World, run_id: str, auroc: float) -> None:
     state_dict = weights_from_bytes(model.weights)
     assert state_dict is not None
     assert state_dict.keys() == Net().state_dict().keys()
-    assert model.federated_auroc == pytest.approx(auroc)
+    assert model.public_auroc == pytest.approx(auroc)
 
 
 @then("it receives no run configuration")
@@ -245,7 +245,7 @@ def no_run_configuration(world: World) -> None:
     weights = torch.load(io.BytesIO(model.weights), weights_only=True)
     assert weights.keys() == Net().state_dict().keys()
     fields = {field.name for field in messages_pb2.ScreeningModel.DESCRIPTOR.fields}
-    assert fields == {"run_id", "weights", "federated_auroc"}
+    assert fields == {"run_id", "weights", "public_auroc"}
 
 
 @then("fetching is refused as unknown hospital")

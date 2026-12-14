@@ -410,7 +410,7 @@ Global___OptOutOfTrainingResponse: _TypeAlias = OptOutOfTrainingResponse  # noqa
 class ScreeningModel(_message.Message):
     """The screening model, startup → hospital: a released final model as a
     recipient hospital receives it. It carries its weights (a saved state dict),
-    the AUROC across hospitals and its training run's ID, never its run
+    the AUROC on public data and its training run's ID, never its run
     configuration.
     """
 
@@ -418,20 +418,20 @@ class ScreeningModel(_message.Message):
 
     RUN_ID_FIELD_NUMBER: _builtins.int
     WEIGHTS_FIELD_NUMBER: _builtins.int
-    FEDERATED_AUROC_FIELD_NUMBER: _builtins.int
+    PUBLIC_AUROC_FIELD_NUMBER: _builtins.int
     run_id: _builtins.int
     weights: _builtins.bytes
-    federated_auroc: _builtins.float
+    public_auroc: _builtins.float
     def __init__(
         self,
         *,
         run_id: _builtins.int = ...,
         weights: _builtins.bytes = ...,
-        federated_auroc: _builtins.float | None = ...,
+        public_auroc: _builtins.float | None = ...,
     ) -> None: ...
-    _HasFieldArgType: _TypeAlias = _typing.Literal["federated_auroc", b"federated_auroc"]  # noqa: Y015
+    _HasFieldArgType: _TypeAlias = _typing.Literal["public_auroc", b"public_auroc"]  # noqa: Y015
     def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
-    _ClearFieldArgType: _TypeAlias = _typing.Literal["federated_auroc", b"federated_auroc", "run_id", b"run_id", "weights", b"weights"]  # noqa: Y015
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["public_auroc", b"public_auroc", "run_id", b"run_id", "weights", b"weights"]  # noqa: Y015
     def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
     def WhichOneof(self, oneof_group: _Never) -> None: ...
 

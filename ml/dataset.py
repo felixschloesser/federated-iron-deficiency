@@ -27,7 +27,8 @@ CYCLES = {
 # while the smallest still holds ml.cohort.MIN_PAST_PATIENTS.
 CYCLE_FRACTIONS = {"2015-2016": 0.6, "2017-2018": 0.5}
 # No hospital trains on the latest cycle, 2021–2023, so the demo uses it for the
-# new routine blood counts (any sex and age) that are screened after training.
+# new routine blood counts (any sex and age) that are screened after training,
+# and the startup evaluates each round's model on it (public_evaluation_rows).
 NEW_CYCLE_YEAR = 2021
 
 # Merged columns are named `{source_table}_{variable}` in lowercase.
@@ -94,11 +95,25 @@ def build_cohort(merged: pd.DataFrame) -> pd.DataFrame:
             for cycle, years in sorted(CYCLES.items())
         ]
     ).sort_values("SEQN")
-    cohort = cohort.assign(
-        iron_deficient=iron_deficient(cohort["LBXFER"], cohort["CRP"]).astype(int)
-    )
-    columns = FEATURES + ["iron_deficient", "cycle"]
-    return cohort[columns].reset_index(drop=True)
+    return labelled(cohort)[FEATURES + ["iron_deficient", "cycle"]]
+
+
+def labelled(participants: pd.DataFrame) -> pd.DataFrame:
+    """The participants with the training label, renumbered from 0."""
+    return participants.assign(
+        iron_deficient=iron_deficient(
+            participants["LBXFER"], participants["CRP"]
+        ).astype(int)
+    ).reset_index(drop=True)
+
+
+def public_rows(merged: pd.DataFrame) -> pd.DataFrame:
+    """The 2021–2023 participants who would belong in a training cohort,
+    labelled as the cohorts are, in SEQN order: public data no hospital trains
+    on, which the startup evaluates each round's model on."""
+    new = merged[merged["YEAR"] == NEW_CYCLE_YEAR]
+    rows = labelled(new[in_cohort(new)].sort_values("SEQN"))
+    return rows[FEATURES + ["iron_deficient"]]
 
 
 def _merged() -> pd.DataFrame:
@@ -150,6 +165,11 @@ def participants(cycle: str) -> pd.DataFrame:
     )
 
 
+def public_evaluation_rows() -> pd.DataFrame:
+    """public_rows of the pinned file."""
+    return public_rows(_merged())
+
+
 def new_cycle_participants() -> pd.DataFrame:
     """The 2021–2023 participants with a complete CBC and an age, which the demo
     seeds as new blood counts."""
@@ -176,7 +196,11 @@ def new_cycle_ferritin_and_crp() -> pd.DataFrame:
 if __name__ == "__main__":
     import argparse
 
-    from ml.training_cohort import write_training_cohort
+    from ml.training_cohort import (
+        RUNS_PER_PATIENT,
+        budget_directory,
+        write_training_cohort,
+    )
 
     parser = argparse.ArgumentParser(
         description="Save each hospital's cohort as the training cohort a SuperNode's"
@@ -186,5 +210,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     for partition_id, (cycle, rows) in enumerate(zip(CYCLES, cohorts(), strict=True)):
-        write_training_cohort(rows[FEATURES + ["iron_deficient"]], args.out_dir / cycle)
-        print(f"Saved partition {partition_id} ({cycle}) to {args.out_dir / cycle}")
+        # Each hospital's cohort folder, with its privacy budget's beside it.
+        folder = args.out_dir / cycle / "cohort"
+        write_training_cohort(
+            rows[FEATURES + ["iron_deficient"]], folder, RUNS_PER_PATIENT
+        )
+        budget_directory(folder).mkdir(exist_ok=True)
+        print(f"Saved partition {partition_id} ({cycle}) to {folder}")

@@ -40,3 +40,81 @@ Feature: A training run trains on one training cohort per hospital
     And the laboratory director provided a new training cohort after new lab records arrived
     When the startup's code at the hospital reads the training cohort in another run's first round
     Then it reads the provided training cohort's rows
+
+  # The promise: over all training, whatever someone suspects about whether a
+  # patient's record was used, what the training reveals raises those odds at
+  # most tenfold, an epsilon of ln 10 at delta 1e-5. Each run spends half of it
+  # on every lab record in its training cohort, so a lab record trains in two
+  # runs at most: a training and a retraining. Records that arrive later bring
+  # their own budget.
+
+  Scenario Outline: Every run spends half the promise, whatever its cohort and configuration
+    When a run of <rounds> rounds of <epochs> local epochs trains on a training cohort of <past patients> past patients
+    Then the run spends an epsilon of ln 10 / 2, at most 0.01 below it
+
+    Examples:
+      | past patients | rounds | epochs |
+      | 500           | 3      | 1      |
+      | 855           | 3      | 1      |
+      | 4283          | 3      | 1      |
+      | 4283          | 10     | 5      |
+
+  Scenario: A smaller training cohort trains with more noise
+    When a run of 3 rounds of 1 local epochs trains on a training cohort of 855 past patients
+    And a run of 3 rounds of 1 local epochs trains on a training cohort of 4283 past patients
+    Then the first run's noise is larger than the second's
+
+  Scenario: A longer run trains with more noise
+    When a run of 3 rounds of 1 local epochs trains on a training cohort of 855 past patients
+    And a run of 10 rounds of 5 local epochs trains on a training cohort of 855 past patients
+    Then the first run's noise is smaller than the second's
+
+  Scenario: A run's first round is charged to the training cohort
+    When run "1" trains its first round at the hospital
+    Then the training cohort has been charged 1 run
+
+  Scenario: A later round of the same run does not count again
+    Given run "1" trained its first round at the hospital
+    When run "1" trains its next round at the hospital
+    Then the training cohort has been charged 1 run
+
+  Scenario: A cohort is not used for more runs than its records allow
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    When run "3" trains its first round at the hospital
+    Then training is refused, naming "runs its lab records allow"
+    And the training cohort has been charged 2 runs
+
+  Scenario: A lab record used in two runs is left out when the cohort is provided again
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    When the laboratory director provides the training cohort
+    Then the training cohort holds 530 past patients
+    And providing leaves out 520 past patients whose lab records trained in two runs
+
+  Scenario: New lab records can train after older ones are exhausted
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    And the laboratory director provided the training cohort
+    When run "3" trains its first round at the hospital
+    Then the training cohort has been charged 1 run
+
+  Scenario: Providing the training cohort again after one run allows one more
+    Re-providing after an opt-out must not reset what the other lab records
+    have spent, or two runs on cohorts that differ by one patient could single
+    them out.
+    Given run "1" trained its first round at the hospital
+    And the laboratory director provided a new training cohort after new lab records arrived
+    And run "2" trained its first round at the hospital
+    When run "3" trains its first round at the hospital
+    Then training is refused, naming "runs its lab records allow"
+    And the training cohort has been charged 1 run
+
+  Scenario: The same training cohort provided again counts the runs it was charged before
+    Given run "1" trained its first round at the hospital
+    And the laboratory director withdrew the training cohort
+    And the laboratory director provided the training cohort
+    When run "2" trains its first round at the hospital
+    Then the training cohort has been charged 2 runs

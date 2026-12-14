@@ -24,7 +24,7 @@ def keep(directory: Path, run_id: str, auroc: float, at: datetime) -> None:
         directory,
         run_id=int(run_id),
         state_dict=Net().state_dict(),
-        federated_auroc=auroc,
+        public_auroc=auroc,
         run_configuration={"num-server-rounds": 3, "batch-size": 64},
         stored_at=at,
     )
@@ -41,8 +41,8 @@ def data_scientist(world: World, db: None, name: str, tmp_path: Path) -> None:
 
 @when(
     parsers.parse(
-        'the ServerApp keeps the final model of run "{run_id}" with AUROC across'
-        " hospitals {auroc:f}"
+        'the ServerApp keeps the final model of run "{run_id}" with AUROC on public'
+        " data {auroc:f}"
     )
 )
 def server_app_keeps(world: World, run_id: str, auroc: float) -> None:
@@ -83,7 +83,7 @@ def not_whole(world: World, run_id: str, problem: str) -> None:
         "state_dict": Net(n_features=n_features).state_dict(),
         "run_id": int(run_id),
         "stored_at": NOW.isoformat(),
-        "federated_auroc": 0.85,
+        "public_auroc": 0.85,
         "run_configuration": {"num-server-rounds": 3},
     }
     if left_out is not None:
@@ -105,7 +105,7 @@ def final_models_are(world: World, run_ids: str) -> None:
     assert listed(world) == expected
 
 
-@then(parsers.parse('final model "{run_id}" shows AUROC across hospitals {auroc:f}'))
+@then(parsers.parse('final model "{run_id}" shows AUROC on public data {auroc:f}'))
 def final_model_shows(world: World, run_id: str, auroc: float) -> None:
     from web.startup.training.final_models import final_models
 
@@ -114,7 +114,7 @@ def final_model_shows(world: World, run_id: str, auroc: float) -> None:
         for model in final_models(world["final_models_dir"])
         if model.run_id == run_id
     )
-    assert model.federated_auroc == auroc
+    assert model.public_auroc == auroc
 
 
 @pytest.fixture
@@ -249,15 +249,11 @@ def receives_configuration(superlink: World, datatable: list[list[str]]) -> None
         assert str(sent[key]) == value, (key, sent)
 
 
-@then(
-    "the run configuration sets no fraction of hospitals evaluating, no W&B key"
-    " and no folder"
-)
+@then("the run configuration sets no W&B key and no folder")
 def sets_nothing_else(superlink: World) -> None:
     from ml.training import TRAINING_PARAMETERS
 
     sent = run_configuration_sent(superlink)
-    assert "fraction-evaluate" not in sent
     assert set(sent) <= set(TRAINING_PARAMETERS), sent
 
 
@@ -293,7 +289,7 @@ def keeps_in_folder(world: World) -> None:
         folder,
         run_id=7,
         state_dict=Net().state_dict(),
-        federated_auroc=0.86,
+        public_auroc=0.86,
         run_configuration={},
         stored_at=NOW,
     )
@@ -351,7 +347,7 @@ def server_app_keeps_configured(
         world["final_models_dir"],
         run_id=int(run_id),
         state_dict=Net().state_dict(),
-        federated_auroc=0.86,
+        public_auroc=0.86,
         run_configuration=training_parameters(run_config),
         stored_at=NOW,
     )

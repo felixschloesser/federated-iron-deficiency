@@ -111,7 +111,7 @@ def test_ids_are_unsigned_integers(message: str, field: str) -> None:
     [
         ("LabOrder", "age"),
         ("LabReport", "ferritin_suggested"),
-        ("ScreeningModel", "federated_auroc"),
+        ("ScreeningModel", "public_auroc"),
     ],
 )
 def test_a_part_whose_zero_is_a_value_is_sent_when_zero(

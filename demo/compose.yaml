@@ -92,11 +92,14 @@ services:
       - --runtime-api-address=flower-superlink:9092
       - --insecure
     # Where the ServerApp keeps final models: the startup's folder, at the path
-    # its web app reads it.
+    # its web app reads it. And the public data it evaluates each round's model
+    # on, the startup's own NHANES extract: no hospital evaluates for it.
     environment:
       FINAL_MODELS_DIR: /data/final-models
+      PUBLIC_DATA_FILE: /nhanes/public-data.csv
     volumes:
       - {type: volume, source: startup, target: /data/final-models, volume: {subpath: final-models}}
+      - ../.demo/nhanes/startup:/nhanes:ro
     networks: [internet]
 
   # The data scientist submits a training run from inside the startup:
@@ -143,6 +146,7 @@ services:
       DJANGO_SETTINGS_MODULE: web.startup.settings
       DATA_DIR: /data
       FLWR_HOME: /data/flwr-home
+      PARTY_NAME: Leuven health-AI startup
     # The startup's volume, with the final models read-only and the SuperLink's
     # state hidden under a tmpfs, because it belongs to the SuperLink alone. The
     # screening-models endpoint mounts it the same way.
@@ -191,6 +195,7 @@ services:
     command: [--runtime-api-address=uz-leuven-flower-supernode:9094, --insecure]
     volumes:
       - {type: volume, source: uz-leuven, target: /demo/hospitals/uz-leuven/cohort, read_only: true, volume: {subpath: cohort}}
+      - {type: volume, source: uz-leuven, target: /demo/hospitals/uz-leuven/budget, volume: {subpath: budget}}
     networks: [uz-leuven-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory
@@ -252,6 +257,7 @@ services:
     command: [--runtime-api-address=heilig-hart-leuven-flower-supernode:9094, --insecure]
     volumes:
       - {type: volume, source: heilig-hart-leuven, target: /demo/hospitals/heilig-hart-leuven/cohort, read_only: true, volume: {subpath: cohort}}
+      - {type: volume, source: heilig-hart-leuven, target: /demo/hospitals/heilig-hart-leuven/budget, volume: {subpath: budget}}
     networks: [heilig-hart-leuven-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory
@@ -311,6 +317,7 @@ services:
     command: [--runtime-api-address=az-diest-flower-supernode:9094, --insecure]
     volumes:
       - {type: volume, source: az-diest, target: /demo/hospitals/az-diest/cohort, read_only: true, volume: {subpath: cohort}}
+      - {type: volume, source: az-diest, target: /demo/hospitals/az-diest/budget, volume: {subpath: budget}}
     networks: [az-diest-flower-client-app]
 
   # Seeded, with every practice registered by its name; its laboratory

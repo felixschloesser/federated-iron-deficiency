@@ -29,8 +29,8 @@ practitioner's **practice**, the **hospital** (its laboratory), and the
 | hospital → practice | lab report | sample ID, test, results, whether ferritin is suggested; never the score | gRPC, `FetchNewLabReports` |
 | practice → hospital | acknowledgement | sample ID and test of each lab report received | gRPC, `AcknowledgeLabReports` |
 | startup → SuperLink | training run | the app and its run configuration | `flwr run` |
-| startup ↔ hospital | each round | the global model's weights and learning rate; back, the updated weights, training loss, validation loss and AUROC, and example counts | Flower |
-| startup → hospital | screening model | a released final model's weights and its AUROC across hospitals; never its run configuration | gRPC, `FetchNewScreeningModels` |
+| startup ↔ hospital | each round | the global model's weights and learning rate; back, the noised updated weights and the example count; nothing evaluated: the startup evaluates on public data | Flower |
+| startup → hospital | screening model | a released final model's weights and its AUROC on public data; never its run configuration | gRPC, `FetchNewScreeningModels` |
 
 The messages are defined in `web/shared/grpc/messages.proto`; the Flower ones
 in `ml/server_app.py` and `ml/client_app.py`. Every gRPC call is made by the
@@ -109,8 +109,10 @@ and
 [Connect SuperNodes to SuperGrid](https://flower.ai/docs/framework/how-to-connect-supernodes-to-supergrid.html).
 
 Each SuperNode reads the training cohort in its `data-path`, as a hospital's
-web app writes it when its laboratory director provides one. To write one per
-hospital from NHANES instead (`demo_data/2005-2010`, `demo_data/2015-2016`, ...):
+web app writes it when its laboratory director provides one, and records each
+run it charges to the training cohort's privacy budget in the `budget` folder
+beside it, which must exist. To write one per hospital from NHANES instead
+(`demo_data/2005-2010/cohort`, ..., each with its `budget` folder):
 
 ```shell
 python -m ml.dataset --out-dir demo_data
@@ -122,7 +124,7 @@ Then start each SuperNode with its folder:
 flower-supernode \
   --superlink fleet-supergrid.flower.ai:443 \
   --auth-supernode-private-key ~/path/to/supernode/private/key \
-  --node-config "data-path='/path/to/demo_data/2005-2010'" \
+  --node-config "data-path='/path/to/demo_data/2005-2010/cohort'" \
   --allow-runtime-dependency-installation # optional
 ```
 
@@ -166,14 +168,16 @@ v1.3.0:
   `gracemyu/nhanes-merged` through Flower Datasets instead of the CDC, so the
   app also runs in simulation; a SuperNode reads its partition from the
   `data-path` in its node config instead of a `CYCLES` name.
-- **No evaluation on other hospitals' data.** The original ClientApp also
+- **No evaluation at the hospitals.** The original ClientApp also
   evaluated on a global test set built from every cycle, so each client loaded
-  the others' data. Each client now evaluates on its own validation split only.
+  the others' data, and each reported its exact validation loss and AUROC. The
+  ClientApp now has no evaluation; the ServerApp evaluates each round on public
+  data, the eligible women of NHANES 2021–2023, which no hospital trains on.
 - **W&B key at submit time**, with `-c`, not in `pyproject.toml`.
 - **Three hospitals instead of four cycles.** The first holds 2005–2010 whole;
   the 2015–2016 and 2017–2018 cycles keep fixed 60% and 50% samples, giving a
   large, a medium and a small hospital. The 2021–2023 cycle no longer trains, so it can stand in for new
-  blood counts.
+  blood counts and be the startup's public data.
 - **Final models.** The original stops after training. Here the startup keeps
   each final model and its data scientist releases one. A hospital's laboratory
   director fetches it as a screening model over gRPC, never through Flower, so

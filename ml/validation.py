@@ -86,19 +86,17 @@ def standardization() -> tuple[pd.Series, pd.Series]:
     )
 
 
-def _split_cohort(dataframe: pd.DataFrame, seed: int) -> Splits[TabularDataset]:
-    frames = _split_frames(dataframe, seed)
+def _dataset(frame: pd.DataFrame) -> TabularDataset:
+    """A labelled frame's rows, standardized as every cohort is."""
     mean, std = standardization()
+    # copy=True: pandas 3 may return a read-only view, which torch.from_numpy warns about.
+    features = ((frame[FEATURES] - mean) / std).to_numpy(dtype=np.float32, copy=True)
+    labels = frame["iron_deficient"].to_numpy(dtype=np.float32, copy=True)
+    return TabularDataset(features, labels)
 
-    def to_dataset(frame: pd.DataFrame) -> TabularDataset:
-        # copy=True: pandas 3 may return a read-only view, which torch.from_numpy warns about.
-        features = ((frame[FEATURES] - mean) / std).to_numpy(
-            dtype=np.float32, copy=True
-        )
-        labels = frame["iron_deficient"].to_numpy(dtype=np.float32, copy=True)
-        return TabularDataset(features, labels)
 
-    return Splits(*(to_dataset(frame) for frame in frames))
+def _split_cohort(dataframe: pd.DataFrame, seed: int) -> Splits[TabularDataset]:
+    return Splits(*(_dataset(frame) for frame in _split_frames(dataframe, seed)))
 
 
 def load_data(
@@ -144,6 +142,12 @@ def evaluate(net: nn.Module, dataloader: Loader) -> Evaluation:
     return Evaluation(
         total / num_examples, float(roc_auc_score(labels, probs)), probs, labels
     )
+
+
+def evaluate_on(net: nn.Module, rows: pd.DataFrame) -> Evaluation:
+    """Evaluate the model on every row of a labelled frame, such as the public
+    data the startup evaluates each round on (ml.dataset.public_evaluation_rows)."""
+    return evaluate(net, DataLoader(_dataset(rows), batch_size=256))
 
 
 def _held_out(state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame) -> Evaluation:

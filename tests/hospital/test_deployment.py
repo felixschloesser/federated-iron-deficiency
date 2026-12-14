@@ -496,12 +496,12 @@ def has_auroc_interval(auroc_interval: str, interval: str) -> None:
 @given(
     parsers.parse(
         "a local validation with AUROC {auroc:f} on {deficient:d} iron-deficient and"
-        " {other:d} other past patients, and {federated:f} across hospitals"
+        " {other:d} other past patients, and {public:f} on public data"
     ),
     target_fixture="verification",
 )
 def local_validation_and_claim(
-    auroc: float, deficient: int, other: int, federated: float
+    auroc: float, deficient: int, other: int, public: float
 ) -> object:
     from web.hospital.deployment.model_files import LocalValidationAt, verification
 
@@ -511,7 +511,7 @@ def local_validation_and_claim(
         "false_positives": other,
         "true_negatives": 0,
     }
-    return verification(auroc, federated, LocalValidationAt(0.05, counts))
+    return verification(auroc, public, LocalValidationAt(0.05, counts))
 
 
 @then(parsers.parse('it says the screening model "{verdict}"'))

@@ -71,8 +71,8 @@ class FinalModel:
     state_dict: dict[str, torch.Tensor]
     run_id: int
     stored_at: datetime
-    # The AUROC the ServerApp aggregated across hospitals, never one hospital's.
-    federated_auroc: float
+    # The AUROC on public data, which no hospital trains on; never one hospital's.
+    public_auroc: float
     # The training parameters the run was configured with.
     run_configuration: dict[str, int | float]
 
@@ -148,7 +148,7 @@ def write_final_model(path: Path, model: FinalModel) -> None:
             "state_dict": model.state_dict,
             "run_id": model.run_id,
             "stored_at": model.stored_at.isoformat(),
-            "federated_auroc": model.federated_auroc,
+            "public_auroc": model.public_auroc,
             "run_configuration": model.run_configuration,
         },
     )
@@ -165,7 +165,7 @@ def read_final_model(path: Path) -> FinalModel | None:
             state_dict=fitting_weights(contents["state_dict"]),
             run_id=int(contents["run_id"]),
             stored_at=datetime.fromisoformat(contents["stored_at"]),
-            federated_auroc=float(contents["federated_auroc"]),
+            public_auroc=float(contents["public_auroc"]),
             run_configuration=dict(contents["run_configuration"]),
         )
     except MISSING_PART_ERRORS:

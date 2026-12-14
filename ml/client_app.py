@@ -1,5 +1,6 @@
-"""The ClientApp: each hospital trains and evaluates the model on its own
-cohort."""
+"""The ClientApp: each hospital trains the model on its own cohort. It has no
+evaluation: the startup evaluates on public data instead
+(features/evaluation_on_public_data.feature)."""
 
 from logging import INFO
 from pathlib import Path
@@ -22,20 +23,25 @@ from ml import training, validation
 from ml.cohort import MIN_PAST_PATIENTS
 from ml.dataset import cohorts
 from ml.final_model import Net
-from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
+from ml.training_cohort import (
+    TrainingCohortUnavailable,
+    budget_directory,
+    read_training_cohort,
+)
 
 app = ClientApp()
 
 simulated: list[pd.DataFrame] | None = None  # Cached across calls in a simulation
-# The key under which a run's state records which training cohort it read.
+# The key under which a run's state records which training cohort it read, and
+# the runs its lab records allow.
 TRAINING_COHORT = "training-cohort"
 # The key under which a run's state counts the rounds this hospital trained.
 ROUNDS_TRAINED = "rounds-trained"
 # The error code of a reply from a hospital without a training cohort; above
 # Flower's own ErrorCode values, so it names no failure of Flower's.
 NO_TRAINING_COHORT = 100
-# The error code of a reply from a hospital that a run would cost too much of
-# its training cohort's privacy budget.
+# The error code of a reply from a hospital that refuses a round: one beyond
+# those the run stated, or a run beyond those its privacy budget allows.
 OVER_BUDGET = 101
 
 
@@ -47,11 +53,11 @@ def load_cohort(context: Context) -> pd.DataFrame:
     # run's state, which Flower keeps on this SuperNode between rounds.
     if "data-path" in context.node_config:
         noted = context.state.config_records.get(TRAINING_COHORT)
-        digest, rows = read_training_cohort(
+        digest, rows, runs = read_training_cohort(
             Path(str(context.node_config["data-path"])),
             None if noted is None else str(noted["sha256"]),
         )
-        context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest})
+        context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest, "runs": runs})
         return large_enough(rows)
 
     # Simulation Runtime: download the cohorts once, split by hospital.
@@ -64,8 +70,8 @@ def load_cohort(context: Context) -> pd.DataFrame:
 def large_enough(cohort: pd.DataFrame) -> pd.DataFrame:
     """The cohort, if it is large enough to train on. A hospital may provide a
     smaller one to validate released models on, as AZ Diest does; the startup's
-    code then takes no part in the run there, in training or in evaluation, so
-    nothing computed from so few past patients leaves."""
+    code then takes no part in the run there, so nothing computed from so few
+    past patients leaves."""
     if len(cohort) < MIN_PAST_PATIENTS:
         raise TrainingCohortUnavailable(
             f"The cohort holds {len(cohort)} past patients, fewer than the"
@@ -113,12 +119,22 @@ def train(msg: Message, context: Context) -> Message:
     counted = context.state.config_records.get(ROUNDS_TRAINED)
     trained = 0 if counted is None else int(str(counted["rounds"]))
     try:
-        training.within_budget(
+        noise = training.run_noise(
             batches=len(trainloader),
             epochs=epochs,
             rounds=int(context.run_config["num-server-rounds"]),
             trained=trained,
         )
+        # At a hospital, its privacy budget's ledger lies beside the training
+        # cohort; a simulation has no hospital to keep one.
+        if "data-path" in context.node_config:
+            read = context.state.config_records[TRAINING_COHORT]
+            training.charge(
+                budget_directory(Path(str(context.node_config["data-path"]))),
+                context.run_id,
+                str(read["sha256"]),
+                int(str(read["runs"])),
+            )
     except training.OverBudget as error:
         log(INFO, "No part in this round: %s", error)
         return Message(error=Error(OVER_BUDGET, str(error)), reply_to=msg)
@@ -127,6 +143,7 @@ def train(msg: Message, context: Context) -> Message:
         model,
         trainloader,
         randomness,
+        noise,
         epochs=epochs,
         lr=config_float(msg, "lr"),
         weight_decay=float(context.run_config["weight-decay"]),
@@ -136,27 +153,4 @@ def train(msg: Message, context: Context) -> Message:
     # is there to hide. The count stays, as FedAvg weights the hospitals by it.
     metric_record = MetricRecord({"num-examples": training.dataset_size(trainloader)})
     content = RecordDict({"arrays": model_record, "metrics": metric_record})
-    return Message(content=content, reply_to=msg)
-
-
-@app.evaluate()
-def evaluate(msg: Message, context: Context) -> Message:
-    """Evaluate the global model on the validation split of this node's cohort."""
-    model = Net()
-    model.load_state_dict(msg.content.array_records["arrays"].to_torch_state_dict())
-    batch_size = int(context.run_config["batch-size"])
-    try:
-        cohort = load_cohort(context)
-    except TrainingCohortUnavailable as error:
-        return no_training_cohort(msg, error)
-    valloader = validation.load_data(cohort, batch_size).validation
-    evaluation = validation.evaluate(model, valloader)
-    metric_record = MetricRecord(
-        {
-            "eval_loss": evaluation.loss,
-            "eval_auroc": evaluation.auroc,
-            "num-examples": training.dataset_size(valloader),
-        }
-    )
-    content = RecordDict({"metrics": metric_record})
     return Message(content=content, reply_to=msg)

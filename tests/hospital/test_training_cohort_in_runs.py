@@ -4,9 +4,12 @@ load_cohort calls; a run's state is the SHA-256 it noted, as load_cohort keeps
 it in Flower's context.state from round to round. Flower itself is not
 imported here: it warns on import (click 8.3), and the containers run it."""
 
+import math
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -17,11 +20,18 @@ from tests.hospital.conftest import make_lab_records, make_laboratory_director
 NOW = datetime(2026, 11, 6, 9, 0, tzinfo=UTC)
 pytestmark = pytest.mark.django_db
 
+CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"][
+    "config"
+]
+
 scenarios("training_cohort_in_runs.feature")
 
 
 @pytest.fixture
 def cohort_dir(tmp_path: Path) -> Path:
+    # As the hospital's volume holds them: the training cohort and, beside it,
+    # the privacy budget's ledger the ClientApp may write to.
+    (tmp_path / "budget").mkdir()
     return tmp_path / "cohort"
 
 
@@ -38,7 +48,7 @@ def read(world: World, cohort_dir: Path) -> None:
     from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
 
     try:
-        world["noted"], world["rows"] = read_training_cohort(
+        world["noted"], world["rows"], _ = read_training_cohort(
             cohort_dir, world.get("noted")
         )
     except TrainingCohortUnavailable as error:
@@ -89,6 +99,113 @@ def provided_new(world: World, cohort_dir: Path) -> None:
 
     make_lab_records(5)
     TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
+
+
+@when(
+    parsers.parse(
+        "a run of {rounds:d} rounds of {epochs:d} local epochs trains on a training"
+        " cohort of {size:d} past patients"
+    )
+)
+def run_on(world: World, rounds: int, epochs: int, size: int) -> None:
+    """What the ClientApp derives before a round trains: the noise of a run as
+    configured, on this cohort's batches."""
+    from ml.training import run_noise
+    from ml.validation import load_data
+
+    rows = pd.DataFrame(
+        {var: [float(row % 7) for row in range(size)] for var in FEATURES}
+        | {"iron_deficient": [row % 2 for row in range(size)]}
+    )
+    batches = len(load_data(rows, CONFIG["batch-size"]).train)
+    noise = run_noise(batches=batches, epochs=epochs, rounds=rounds, trained=0)
+    world.setdefault("runs", []).append((noise, batches, rounds * epochs * batches))
+
+
+@then("the run spends an epsilon of ln 10 / 2, at most 0.01 below it")
+def spends_half(world: World) -> None:
+    from ml.training import budget
+
+    ((noise, batches, steps),) = world["runs"]
+    assert math.log(10) / 2 - 0.01 <= budget(noise, batches, steps) <= math.log(10) / 2
+
+
+@then(parsers.parse("the first run's noise is {comparison} than the second's"))
+def compared(world: World, comparison: str) -> None:
+    (first, *_), (second, *_) = world["runs"]
+    assert first > second if comparison == "larger" else first < second
+
+
+@when(parsers.parse('run "{run_id:d}" trains its {which} round at the hospital'))
+@given(parsers.parse('run "{run_id:d}" trained its {which} round at the hospital'))
+def charged(world: World, cohort_dir: Path, run_id: int) -> None:
+    """What the ClientApp does before a round trains: read the training cohort
+    and charge the run to the ledger beside it. The round is the same call
+    whichever it is: the ledger, keyed by run ID, tells them apart."""
+    from ml.training import OverBudget, charge
+    from ml.training_cohort import budget_directory, read_training_cohort
+
+    digest, _, runs = read_training_cohort(cohort_dir, None)
+    try:
+        charge(budget_directory(cohort_dir), run_id, digest, runs)
+    except OverBudget as error:
+        world["refused"] = error
+
+
+@then(parsers.parse('training is refused, naming "{reason}"'))
+def refused(world: World, reason: str) -> None:
+    assert reason in str(world["refused"])
+
+
+@then(parsers.re(r"the training cohort has been charged (?P<count>\d+) runs?$"))
+def charged_runs(cohort_dir: Path, count: str) -> None:
+    from ml.training_cohort import budget_directory, runs_charged
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    charged = runs_charged(budget_directory(cohort_dir))
+    assert len(charged.get(provided.sha256, set())) == int(count)
+
+
+@given(
+    parsers.parse(
+        "lab records of {count:d} more eligible past patients arrived, {deficient:d}"
+        " of them iron deficient"
+    )
+)
+def more_records(count: int, deficient: int) -> None:
+    make_lab_records(count, iron_deficient=deficient)
+
+
+@when("the laboratory director provides the training cohort")
+@given("the laboratory director provided the training cohort")
+def provides(world: World, cohort_dir: Path) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
+
+
+@then(parsers.parse("the training cohort holds {count:d} past patients"))
+def holds(count: int) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert provided.past_patients == count
+
+
+@then(
+    parsers.parse(
+        "providing leaves out {count:d} past patients whose lab records trained in"
+        " two runs"
+    )
+)
+def leaves_out(cohort_dir: Path, count: int) -> None:
+    from web.hospital.cohort.models import LabRecord, TrainingCohort
+
+    exhausted = TrainingCohort.objects.exhausted(cohort_dir)
+    assert LabRecord.objects.summary(exhausted).exhausted == count
 
 
 @then("it reads the provided training cohort's rows")

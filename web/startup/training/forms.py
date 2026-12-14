@@ -9,9 +9,7 @@ class SubmitRunForm(forms.Form):
     """A training run's configuration: the parameters the data scientist may
     choose, within bounds. Each field is named after its run configuration key
     (`num_server_rounds` for `num-server-rounds`). Left out on purpose: the
-    fraction of hospitals evaluating (fewer than all would make the AUROC across
-    hospitals one hospital's), the folder final models are kept in, and the W&B
-    key."""
+    folder final models are kept in, and the W&B key."""
 
     num_server_rounds = forms.IntegerField(label="Rounds", min_value=1, max_value=20)
     local_epochs = forms.IntegerField(label="Local epochs", min_value=1, max_value=10)

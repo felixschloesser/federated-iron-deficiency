@@ -107,7 +107,7 @@ class DeployedScreeningModel(models.Model):
     run_id = models.CharField(max_length=64)
     sha256 = models.CharField(max_length=64)
     stored_at = models.DateTimeField()
-    federated_auroc = models.FloatField()
+    public_auroc = models.FloatField()
     threshold = models.FloatField()
     # The confusion matrix at the threshold, and the AUROC.
     local_validation = models.JSONField(default=dict)
@@ -178,7 +178,7 @@ class DeploymentManager(models.Manager["Deployment"]):
             threshold=validation.threshold,
             defaults={
                 "stored_at": file.stored_at,
-                "federated_auroc": file.federated_auroc,
+                "public_auroc": file.public_auroc,
                 "local_validation": {**validation.counts, "auroc": file.local_auroc},
             },
         )

@@ -16,7 +16,7 @@ from torch import nn
 
 from ml.cohort import MIN_PAST_PATIENTS
 from ml.final_model import Net
-from ml.training import dataset_size, train
+from ml.training import dataset_size, run_noise, train
 from ml.validation import SEED, load_data
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"][
@@ -65,19 +65,23 @@ def trained(
     *,
     epochs: int = CONFIG["local-epochs"],
     split: int = SEED,
+    rounds: int = CONFIG["num-server-rounds"],
 ) -> dict[str, torch.Tensor]:
     """One hospital's round, as the ClientApp trains it: dropout seeded, the
     cohort loaded afresh, and the batches and the noise drawn from `randomness`,
-    which a hospital seeds itself and a measurement seeds per run. Without
+    which a hospital seeds itself and a measurement seeds per run, at the noise
+    the ClientApp derives for a run of `rounds` rounds. Without
     `randomness` the round trains without the noise: every round shuffles the
     cohort from the same seed and trains on its full batches."""
     torch.manual_seed(seed)
     batches = load_data(cohort, CONFIG["batch-size"], split).train
     if randomness is not None:
+        noise = run_noise(batches=len(batches), epochs=epochs, rounds=rounds, trained=0)
         train(
             net,
             batches,
             randomness,
+            noise,
             epochs=epochs,
             lr=CONFIG["learning-rate"],
             weight_decay=CONFIG["weight-decay"],
@@ -128,6 +132,7 @@ def rounds(
                 randomness,
                 epochs=epochs,
                 split=split,
+                rounds=number,
             )
             for cohort in cohorts
         ]

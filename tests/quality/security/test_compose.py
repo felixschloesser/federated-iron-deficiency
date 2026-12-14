@@ -300,6 +300,18 @@ def test_the_server_app_writes_final_models_where_the_startups_web_app_reads_the
         assert mounts(reader)[folder] == ("startup/final-models", True), reader
 
 
+def test_the_server_app_evaluates_on_the_startups_own_public_extract() -> None:
+    """Without it the ServerApp would download the public data, which no
+    container but nhanes-download can. Pass: PUBLIC_DATA_FILE names the
+    startup's public extract, mounted read-only."""
+    path = Path(service("flower-server-app")["environment"]["PUBLIC_DATA_FILE"])
+    assert path.name == "public-data.csv"
+    assert mounts("flower-server-app")[str(path.parent)] == (
+        "bind:.demo/nhanes/startup",
+        True,
+    )
+
+
 def test_the_startups_web_app_reads_the_final_models_and_not_the_superlinks_state() -> (
     None
 ):
@@ -421,7 +433,7 @@ def test_down_v_deletes_every_partys_data_and_keeps_the_host_folders() -> None:
     extracts = {
         (f"{slug}-setup", f"bind:.demo/nhanes/{slug}")
         for slug in HOSPITAL_SLUGS + PRACTICE_SLUGS
-    }
+    } | {("flower-server-app", "bind:.demo/nhanes/startup")}
     assert binds == {
         ("nhanes-download", f"bind:.demo/{name}") for name in HOST_FOLDERS
     } | extracts | {("proxy", "bind:demo/proxy.conf")}
@@ -575,14 +587,17 @@ def test_compose_gives_the_startups_code_only_the_cohort_read_only(
 ) -> None:
     """The ClientApp, the startup's code at each hospital, sees no
     database, no key and no other party's folder, so what it sends leaves only
-    in the updates it sends back to the ServerApp, and it writes nothing at the hospital: a screening model
-    enters only when the hospital fetches it (features/hospital/fetch.feature).
-    Pass: it mounts only its hospital's cohort, read-only, and shares one
-    internal network only with its hospital's SuperNode."""
+    in the updates it sends back to the ServerApp, and it writes nothing at the
+    hospital but the privacy budget's ledger: a screening model enters only
+    when the hospital fetches it (features/hospital/fetch.feature).
+    Pass: it mounts only its hospital's cohort, read-only, and the ledger's
+    folder beside it, and shares one internal network only with its
+    hospital's SuperNode."""
     declared = config()
     clientapp = f"{slug}-flower-client-app"
     assert mounts(clientapp) == {
         f"/demo/hospitals/{slug}/cohort": (f"hospitals/{slug}/cohort", True),
+        f"/demo/hospitals/{slug}/budget": (f"hospitals/{slug}/budget", False),
     }
     assert set(service(clientapp)["networks"]) == {clientapp}
     assert declared["networks"][clientapp]["internal"] is True

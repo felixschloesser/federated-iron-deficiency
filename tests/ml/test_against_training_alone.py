@@ -2,22 +2,23 @@
 model of a federated run than with one it could train alone (analysis/alone.py).
 
 A hospital would not accept a model worse than its own, so this bounds the
-noise from above: ml/training.py trains with the most that keeps within it. The
-hospitals with enough past patients train together, with the noise; a hospital
-with fewer fetches their model; each is compared with the network trained on
-its own cohort alone, without noise. Over 20 redrawn splits, as one split's
-draw moves a hospital's difference by more than the limit.
+privacy budget from below: the noise each hospital derives so that a run spends
+half of ln 10 (ml/training.py) must keep within it. The hospitals with enough
+past patients train together, with the noise; a hospital with fewer fetches
+their model; each is compared with the network trained on its own cohort alone,
+without noise. Over 20 redrawn splits, as one split's draw moves a hospital's
+difference by more than the limit.
 
-It guards a change to the cohort, the label, the noise or who may train (ml/,
+It guards a change to the cohort, the label, the budget or who may train (ml/,
 the hospital's lab records) that crosses the limit; not the aggregation, which
 production leaves to Flower's FedAvg, nor the run configuration. It measures a
 cost, not the benefit of training together, which cohorts drawn from one
 population cannot show.
 
-Measured on the pinned NHANES revision (2026-12-13), large, medium and small
-hospital, all three training: −0.005, +0.007 and +0.007, each ± 0.001 to
-0.003. At a noise of 2.0: −0.010, +0.004 and +0.003; the large hospital's
-−0.0102 just misses the limit."""
+Measured on the pinned NHANES revision (2026-12-14), large, medium and small
+hospital, all three training, at their derived noise of 1.36, 2.61 and 2.97:
+-0.007, +0.005 and +0.005, each ± 0.002 to 0.003. At the fixed noise of 1.0
+before (an epsilon of 2.2 to 6.2 per run): -0.005, +0.007 and +0.007."""
 
 import pytest
 

@@ -1,6 +1,7 @@
 """Views of providing the training cohort: who may, what the page shows, where
 each action leads."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -172,3 +173,28 @@ def test_the_laboratory_director_finds_the_page() -> None:
         "url": reverse("cohort:training_cohort"),
         "label": "Training cohort",
     } in Role.LABORATORY_DIRECTOR.nav_links()
+
+
+def test_the_page_shows_the_lab_records_that_have_spent_their_privacy_budget(
+    client: Client, director: User, cohort_dir: Path
+) -> None:
+    from ml.training import charge
+    from ml.training_cohort import budget_directory, read_training_cohort
+
+    make_lab_records(520, iron_deficient=20)
+    TrainingCohort.objects.provide(
+        directory=cohort_dir, by=director, now=datetime(2026, 11, 6, tzinfo=UTC)
+    )
+    response = client.get(reverse("cohort:training_cohort"))
+    assertContains(response, "at most tenfold")
+    assertNotContains(response, "have trained in 2 runs")
+    budget_directory(cohort_dir).mkdir()
+    digest, _, runs = read_training_cohort(cohort_dir, None)
+    for run_id in (1, 2):
+        charge(budget_directory(cohort_dir), run_id, digest, runs)
+    response = client.get(reverse("cohort:training_cohort"))
+    assertContains(
+        response,
+        "Providing now would hold 0 past patients, 0 of them iron deficient. It"
+        " leaves out 520 past patients whose lab records have trained in 2 runs.",
+    )

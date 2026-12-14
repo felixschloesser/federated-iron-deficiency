@@ -102,7 +102,7 @@ def write_screening_model(
         "std": torch.ones(len(FEATURES)),
         "run_id": run_id,
         "stored_at": stored_at.isoformat(),
-        "federated_auroc": 0.87,
+        "public_auroc": 0.87,
         "confusion_matrices": validation,
         "local_auroc": local_auroc,
     }

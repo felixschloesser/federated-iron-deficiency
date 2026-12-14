@@ -21,7 +21,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | lab report | What the hospital returns for one test: the results, and whether ferritin is suggested. | Report |
 | acknowledgement | The practice's word that a lab report arrived; the laboratory then sends it no more. | HL7 v2, ch. 2 (ACK) |
 | rejection | The laboratory refuses a lab order whose information is insufficient, with a reason per field; the general practitioner collects a new sample to order again. | WHO LQMS 5-4, p. 66 |
-| opt out of training | A patient's standing choice that her records train no model; the practice tells each laboratory once per sample, naming the sample and never her, and the laboratory leaves what it measured on it out of every training cohort from then on. One-way for now. | Project decision 2026-12-01 |
+| opt out of training | A patient's standing choice that their records train no model; the practice tells each laboratory once per sample, naming the sample and never them, and the laboratory leaves what it measured on it out of every training cohort from then on. One-way for now. | Project decision 2026-12-01 |
 | test | What an order asks the laboratory to measure: a CBC or ferritin. | Report, Use case |
 | CBC (complete blood count) | The routine blood test the hospital screens: 13 values such as haemoglobin and red cell size. | Report, Use case |
 | sample | Blood collected from one patient at one time; it may carry a CBC and a later ferritin. | WHO LQMS ch. 5 |
@@ -61,6 +61,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | lab record | What the laboratory holds of a past patient; what the training cohort is extracted from. | Report |
 | past patient | An eligible woman with a complete CBC for a screened indication, a ferritin and a CRP in the lab records. | Report |
 | training cohort | The 13 CBC values, age and label per past patient, which the startup's code at the hospital trains on. | Report |
+| privacy budget | What training may reveal about a lab record, an epsilon of ln 10 at most: whatever someone suspects about whether a patient's record was used, everything training reveals can raise those odds at most tenfold. Each training run spends half of it on every lab record in its training cohort, so a lab record trains in two runs at most and is then left out of the training cohort; newer lab records come with their own. | Project decision 2026-12-14 |
 | provide / withdraw | The laboratory director lets the startup's code at the hospital train on the training cohort, or takes it back. | Project decision |
 | local validation | A screening model on this hospital's held-out split: the confusion matrix at each score of that split, and AUROC. | Report |
 | sensitivity, specificity, positive and negative predictive value | How well a screening model finds iron deficiency at a threshold, shown as counts. | WHO LQMS 3-3, p. 40 |
@@ -90,5 +91,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | run configuration | The training parameters chosen at submission and kept with the final model. | `flwr run --run-config`; Report |
 | rounds, local epochs, learning rate, weight decay, batch size, seed | The training parameters. | Flower run configuration; PyTorch |
 | final model | The model one training run ends with, kept at the startup. | Report |
+| public data | The women of NHANES 2021–2023 who would belong in a training cohort, labelled and standardized as every training cohort is: a public cycle no hospital trains on. | Project decision 2026-12-14 |
+| AUROC on public data | A final model's AUROC on the public data, which the startup measures each round itself and keeps with the final model; a hospital's local validation is compared with it. No hospital evaluates for the startup. | Project decision 2026-12-14 |
 | release | The data scientist's act that lets recipient hospitals fetch a final model. | Report |
 | recipient hospital | A hospital the startup registers; it may fetch every released final model. | Report, "Federated version" |

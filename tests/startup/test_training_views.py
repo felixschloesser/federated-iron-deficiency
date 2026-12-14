@@ -30,7 +30,7 @@ def final_models_dir(tmp_path: Path, settings: Settings) -> Path:
         directory,
         run_id=7,
         state_dict=Net().state_dict(),
-        federated_auroc=0.861,
+        public_auroc=0.861,
         run_configuration={},
         stored_at=datetime(2026, 10, 30, 9, 0, tzinfo=UTC),
     )
@@ -51,7 +51,7 @@ def test_final_models_page(
         '<h2>Final model of <span class="no-wrap">30 Oct 2026, 10:00</span></h2>',
         html=True,
     )
-    for term, value in (("Run", "7"), ("AUROC across hospitals", "0.86")):
+    for term, value in (("Run", "7"), ("AUROC on public data", "0.86")):
         assertContains(response, f"<dt>{term}</dt><dd>{value}</dd>", html=True)
     assertContains(response, "<p>Not released</p>", html=True)
 
@@ -66,7 +66,7 @@ def test_a_final_models_run_configuration_is_listed(
         final_models_dir,
         run_id=8,
         state_dict=Net().state_dict(),
-        federated_auroc=0.8,
+        public_auroc=0.8,
         run_configuration={"num-server-rounds": 5, "batch-size": 128},
         stored_at=datetime(2026, 10, 31, 9, 0, tzinfo=UTC),
     )

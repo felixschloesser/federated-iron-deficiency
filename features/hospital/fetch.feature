@@ -16,7 +16,7 @@ Feature: A hospital fetches screening models when its laboratory director asks
 
   Scenario: The laboratory director fetches new screening models
     When the laboratory director fetches new screening models
-    Then the hospital holds "11.pt" with its local validation and the AUROC across hospitals
+    Then the hospital holds "11.pt" with its local validation and the AUROC on public data
 
   Scenario: The next fetch tells the startup which screening models the hospital holds
     Given the laboratory director fetched new screening models
@@ -43,7 +43,7 @@ Feature: A hospital fetches screening models when its laboratory director asks
       | part            |
       | run_id          |
       | weights         |
-      | federated_auroc |
+      | public_auroc |
 
   Scenario: A startup that cannot be reached
     Given the startup cannot be reached
