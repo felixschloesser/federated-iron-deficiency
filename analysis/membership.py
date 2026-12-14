@@ -19,7 +19,14 @@ says that this attack fails, not that none would.
 
 AUC: 0.5 is guessing. Mean ± standard error over 20 seeds, each with its own
 split; a seed whose split leaves a group without members or without non-members
-is left out of that group's mean."""
+is left out of that group's mean.
+
+Measured on the pinned NHANES revision (2026-12-14), the attacker receiving a
+hospital's own update and knowing her label, over all its women: with the
+noise each hospital derives, 0.503, 0.510 and 0.510 at the large, medium and
+small hospital (0.505, 0.510 and 0.512 at the fixed noise of 1.0 before);
+without noise 0.508, 0.517 and 0.518; with 50 local epochs and no noise, up to
+0.698."""
 
 import numpy as np
 import numpy.typing as npt

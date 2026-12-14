@@ -5,11 +5,13 @@ planted at the smallest hospital that trains and found by how much her loss
 drops in that hospital's updates. Every run starts from the same model, as the
 startup sends it.
 
-Measured on the pinned NHANES revision (2026-12-13), 200 runs a side: without
-protection the startup tells every run with her from every run without (AUC
-1.000); with each record's gradient clipped and the batches drawn at random,
-but no noise, 0.614; with the noise of ml/training.py, 0.527. With 200 runs a
-side, guessing gives 0.5 with a standard error of about 0.03.
+Measured on the pinned NHANES revision, 200 runs a side: without protection
+the startup tells every run with her from every run without (AUC 1.000); with
+each record's gradient clipped and the batches drawn at random, but no noise,
+0.614 (2026-12-13); with the noise her hospital derives for a run of half of
+ln 10 (ml/training.py), 0.487 (2026-12-14), where the fixed noise of 1.0
+before gave 0.527. With 200 runs a side, guessing gives 0.5 with a standard
+error of about 0.03.
 
 What it shows: this attack finds her little better than a guess, where it found
 her every time. It is a guard against that getting worse, not a proof of
@@ -26,7 +28,7 @@ from analysis.planted import detected
 SEEDS = range(200)
 # The share of pairs, a run with her and a run without, that the startup may
 # put in the right order: 0.5 is guessing, 1.0 is telling every time. 0.59 is
-# two standard errors above what is measured with the noise.
+# two standard errors above what was measured at the fixed noise of 1.0.
 DETECTED_AT_MOST = 0.59
 
 

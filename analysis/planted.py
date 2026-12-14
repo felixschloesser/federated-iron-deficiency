@@ -47,22 +47,24 @@ Every run starts from the same model, as the startup sends that model and
 chooses its seed. From random starting models the same attacks find less
 (Jagielski et al., Table 2: three to seven times less certified).
 
-Measured on the pinned NHANES revision (2026-12-13), at the smallest hospital
-that trains (620 past patients, one run's epsilon 6.2), 40 tries:
-- no canary is found in more than 0.60 of pairs, the far-out ones included, and
-  no epsilon is certified;
+Measured on the pinned NHANES revision (2026-12-14), at the smallest hospital
+that trains (620 past patients, at the noise of 2.97 it derives so that one run
+spends an epsilon of ln 10 / 2, about 1.15), 40 tries:
+- no canary is found in more than 0.56 of pairs, the far-out ones included, and
+  no epsilon is certified. At the fixed noise of 1.0 before (one run's epsilon
+  6.2) it was 0.60, and none either;
 - as before the fixed reference values, each hospital standardizing by its own
-  training split, the two far-out canaries were found in 0.998 of pairs by the
-  learned statistic, certifying an epsilon of 3.6, near the most this audit
-  can. One
-  of them the model is sure of, so she has no gradient for the noise to hide:
-  she inflated a std of her hospital to more than three times, which changed
-  how the model read every other record there. That is why the standardization
-  is fixed now (ml.cohort.REFERENCE).
+  training split, the two far-out canaries are found in 0.74 of pairs by the
+  learned statistic, certifying an epsilon of 0.5; at the noise of 1.0 it was
+  0.998 and 3.6, near the most this audit can. One of them the model is sure
+  of, so she has no gradient for the noise to hide: she inflated a std of her
+  hospital to more than three times, which changed how the model read every
+  other record there. That is why the standardization is fixed now
+  (ml.cohort.REFERENCE).
 The audit trains the honest model: a model the startup built to single a record
 out is not tried.
 
-1,000 runs a side: about ten minutes on eight cores."""
+1,000 runs a side: about twenty minutes on eight cores."""
 
 import functools
 import math

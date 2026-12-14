@@ -10,7 +10,13 @@ model's AUROC over every hospital's validation split. What the noise costs each
 hospital against training alone is analysis/alone.py's. Last, the noise by
 cohort size: the smaller the cohort, the more noise the same budget takes.
 
-About ten minutes."""
+Measured on the pinned NHANES revision (2026-12-14): the large, medium and
+small hospital (4,283, 855 and 620 past patients) derive a noise of 1.36, 2.61
+and 2.97, each run spending an epsilon of 1.146 to 1.149 of the 1.151 allowed.
+The planted record is found in 0.487 of pairs with the noise (1.000 without),
+and the validation AUROC is 0.800 ± 0.004 (0.804 ± 0.001 without). At the fixed
+noise of 1.0 before, a run spent 2.2, 5.4 and 6.2, the planted record was found
+in 0.527 of pairs, and the AUROC was 0.802 ± 0.003. About two minutes."""
 
 import math
 
