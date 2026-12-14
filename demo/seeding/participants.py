@@ -14,7 +14,7 @@ from typing import assert_never
 
 import pandas as pd
 
-from ml.cohort import ELIGIBLE_SEX, eligible, iron_deficient
+from ml.cohort import CBC_VARS, ELIGIBLE_SEX, eligible, iron_deficient
 
 # Patients per practice unless nhanes-download's --pair gives another number;
 # the groups share them.
@@ -89,6 +89,19 @@ def patients(rows: pd.DataFrame, seed: int, count: int = PATIENTS) -> pd.DataFra
     return chosen.rename(columns={"sample_id": "seqn"})[["seqn", "sex", "age"]]
 
 
+def in_cohort(records: pd.DataFrame) -> "pd.Series[bool]":
+    """True for each lab record a training cohort holds, by the hospital's rule
+    (web/hospital/cohort/models.py's eligible): a woman aged 18-49 with a
+    complete CBC, a ferritin and a CRP result, not at the start of pregnancy."""
+    return (
+        eligible(records["sex"], records["age"])
+        & records[CBC_VARS].notna().all(axis=1)
+        & records["LBXFER"].notna()
+        & records["CRP"].notna()
+        & (records["pregnant"].astype(str) != "True")
+    )
+
+
 def past_samples(
     records: pd.DataFrame, chosen: pd.DataFrame, partition: int, parties: int
 ) -> pd.DataFrame:
@@ -97,11 +110,12 @@ def past_samples(
     attributes its past samples to its practices in turn
     (demo/seeding/parties.py's seed_lab_records), so the practice's share of
     `records` is every `parties`-th, and its first patients hold the first of
-    them."""
+    them that a training cohort holds, so that opting one out reaches it."""
+    held = in_cohort(records).tolist()
     share = [
         f"past-{number + 1}"
         for number in range(len(records))
-        if number % parties == partition
+        if number % parties == partition and held[number]
     ]
     count = min(PAST_SAMPLES, len(share), len(chosen))
     return pd.DataFrame(
