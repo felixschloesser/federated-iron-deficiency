@@ -21,7 +21,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | lab report | What the hospital returns for one test: the results, and whether ferritin is suggested. | Report |
 | acknowledgement | The practice's word that a lab report arrived; the laboratory then sends it no more. | HL7 v2, ch. 2 (ACK) |
 | rejection | The laboratory refuses a lab order whose information is insufficient, with a reason per field; the general practitioner collects a new sample to order again. | WHO LQMS 5-4, p. 66 |
-| opt out of training | A patient's standing choice that her records train no model; the practice tells each laboratory once per sample, naming the sample and never her, and the laboratory leaves what it measured on it out of every training cohort from then on. One-way for now. | Project decision 2026-12-01 |
+| opt out of training | A patient's standing choice that their records train no model; the practice tells each laboratory once per sample, naming the sample and never them, and the laboratory leaves what it measured on it out of every training cohort from then on. One-way for now. | Project decision 2026-12-01 |
 | test | What an order asks the laboratory to measure: a CBC or ferritin. | Report, Use case |
 | CBC (complete blood count) | The routine blood test the hospital screens: 13 values such as haemoglobin and red cell size. | Report, Use case |
 | sample | Blood collected from one patient at one time; it may carry a CBC and a later ferritin. | WHO LQMS ch. 5 |

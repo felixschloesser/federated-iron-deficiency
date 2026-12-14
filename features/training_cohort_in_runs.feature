@@ -104,7 +104,7 @@ Feature: A training run trains on one training cohort per hospital
   Scenario: Providing the training cohort again after one run allows one more
     Re-providing after an opt-out must not reset what the other lab records
     have spent, or two runs on cohorts that differ by one patient could single
-    her out.
+    them out.
     Given run "1" trained its first round at the hospital
     And the laboratory director provided a new training cohort after new lab records arrived
     And run "2" trained its first round at the hospital
