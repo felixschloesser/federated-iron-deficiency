@@ -42,15 +42,15 @@ import numpy as np
 import pandas as pd
 import torch
 
-from analysis.noise import budget
+from analysis.noise import noise_and_budget
 from analysis.simulation import CONFIG, trained
 from ml import training as product
 from ml.cohort import FEATURES, iron_deficient
 from ml.dataset import NEW_CYCLE_YEAR, _load_cycles, in_cohort
 from ml.final_model import Net
+from ml.training_cohort import RUN_BUDGET
 from ml.validation import evaluate, load_data
 
-TARGET = math.log(10) / 2
 LENGTHS = (0.001, 0.01, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
 SIZES = (620, 855, None)  # None: the whole public cohort.
 SEEDS = range(50)
@@ -69,18 +69,6 @@ def public_cohort() -> pd.DataFrame:
     )[FEATURES + ["iron_deficient"]].reset_index(drop=True)
 
 
-def noise_for(cohort_size: int, target: float = TARGET) -> float:
-    """The noise multiplier at which one default run spends `target` on a
-    cohort of that size: more noise spends less, so bisect."""
-    low, high = 0.5, 5.0
-    while high - low > 1e-3:
-        middle = (low + high) / 2
-        low, high = (
-            (middle, high) if budget(middle, cohort_size) > target else (low, middle)
-        )
-    return high
-
-
 def validation_auroc(cohort: pd.DataFrame, seed: int, noisy: bool) -> float:
     """One hospital's default run alone on `cohort`, split by `seed`: the AUROC
     on its validation split."""
@@ -96,11 +84,11 @@ def main() -> None:
     public = public_cohort()
     print(
         f"public cohort: {len(public)} women, {public['iron_deficient'].mean():.1%}"
-        f" iron deficient; target epsilon per run {TARGET:.3f} at delta"
+        f" iron deficient; each run spends {RUN_BUDGET:.3f} at delta"
         f" {product.DELTA}; validation AUROC, mean ± standard error over"
         f" {len(SEEDS)} splits; Δ: paired difference to length 1.0"
     )
-    configured = product.NOISE_MULTIPLIER, product.MAX_GRADIENT_NORM
+    configured = product.MAX_GRADIENT_NORM
     try:
         for decay in DECAYS:
             CONFIG["weight-decay"] = decay
@@ -108,7 +96,7 @@ def main() -> None:
             for size in SIZES:
                 lengths(public, len(public) if size is None else size)
     finally:
-        product.NOISE_MULTIPLIER, product.MAX_GRADIENT_NORM = configured
+        product.MAX_GRADIENT_NORM = configured
         CONFIG["weight-decay"] = DECAYS[0]
 
 
@@ -118,11 +106,9 @@ def lengths(public: pd.DataFrame, rows: int) -> None:
     def cohort(seed: int) -> pd.DataFrame:
         return public.sample(n=rows, random_state=seed).reset_index(drop=True)
 
-    product.NOISE_MULTIPLIER = noise_for(rows)
-    print(
-        f"\n{rows} rows: noise {product.NOISE_MULTIPLIER:.3f}, spending"
-        f" {budget(product.NOISE_MULTIPLIER, rows):.3f}"
-    )
+    # The simulation derives the noise for the cohort itself (ml.training.run_noise).
+    noise, spent = noise_and_budget(rows)
+    print(f"\n{rows} rows: noise {noise:.3f}, spending {spent:.3f}")
     ceiling = [validation_auroc(cohort(seed), seed, False) for seed in SEEDS]
     print(f"  no noise  : {np.mean(ceiling):.3f} ± {sem(ceiling):.3f}")
     scores = {}
