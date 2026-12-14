@@ -1,5 +1,5 @@
 """What one training run may spend of a past patient's privacy (the report's
-issue A: L4 and D1): the noise per record each hospital derives for a run, and
+R1: DD2): the noise per record each hospital derives for a run, and
 the rounds it refuses (ml/training.py)."""
 
 import pandas as pd
@@ -24,7 +24,7 @@ def cohort_of(size: int) -> pd.DataFrame:
 
 
 def test_the_budget_counts_batches_as_the_training_does() -> None:
-    """Pass: analysis/noise.py's batches of a cohort are those the training
+    """Threat DD2 (R1). Pass: analysis/noise.py's batches of a cohort are those the training
     draws, so what it prints of a cohort's noise is what the hospital trains
     with."""
     for size in (620, 855, 4283):
@@ -40,7 +40,7 @@ def test_the_budget_counts_batches_as_the_training_does() -> None:
 def test_whatever_the_run_configuration_a_run_spends_its_budget_and_no_more(
     batches: int, epochs: int, rounds: int
 ) -> None:
-    """The startup writes the run configuration. Pass: for ten local epochs,
+    """Threat DD2 (R1); the startup writes the run configuration. Pass: for ten local epochs,
     thirty rounds, one batch holding the whole split and the default run, the
     hospital's noise keeps the run's epsilon at most RUN_BUDGET and within 0.01
     of it."""
@@ -50,7 +50,7 @@ def test_whatever_the_run_configuration_a_run_spends_its_budget_and_no_more(
 
 
 def test_the_default_runs_last_round_is_its_last() -> None:
-    """Pass: the hospital's side trains every stated round of the default run on
+    """Threat DD2 (R1). Pass: the hospital's side trains every stated round of the default run on
     the smallest cohort, and refuses one more."""
     rounds = CONFIG["num-server-rounds"]
     for trained in range(rounds):

@@ -1,5 +1,5 @@
 """Whether the startup can tell that one woman's record was in a hospital's
-training cohort (the report's issue A: L4 and D1), measured on a planted record
+training cohort (the report's R1: L4 and D1), measured on a planted record
 (analysis/planted.py): every value at the highest her hospital's cohort holds,
 planted at the smallest hospital that trains and found by how much her loss
 drops in that hospital's updates. Every run starts from the same model, as the
@@ -36,7 +36,7 @@ DETECTED_AT_MOST = 0.55
 
 @pytest.mark.nhanes
 def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
-    """Threats L4 and D1 (issue A). Pass: over 200 seeds, the startup puts a run
+    """Threats L4 and D1 (R1). Pass: over 200 seeds, the startup puts a run
     with the planted woman above a run without her in at most 55 of 100 pairs
     (AUC 0.55; guessing gives 0.5; without protection 1.000, with clipping
     alone about 0.61), from the hospital's own update. The runs are simulated without
@@ -47,7 +47,7 @@ def test_the_startup_cannot_tell_a_planted_record_was_trained_on() -> None:
 
 @pytest.mark.nhanes
 def test_the_startup_cannot_tell_an_average_record_was_trained_on() -> None:
-    """Threats L4 and D1 (issue A), for an ordinary woman: a planted record at
+    """Threats L4 and D1 (R1), for an ordinary woman: a planted record at
     her hospital's median values. Pass: as for the outlier, at most 55 of 100
     pairs over 200 seeds (measured 2026-12-14: 0.529; without the noise 1.000,
     since training then has no randomness and the startup knows where it began)."""
@@ -62,7 +62,7 @@ FOUND_AT_LEAST = 0.7
 
 @pytest.mark.nhanes
 def test_without_protection_the_startup_finds_a_planted_record() -> None:
-    """The audit's power (issue A): trained with random batches, as training
+    """Threats L4 and D1 (R1), the audit's power: trained with random batches, as training
     without protection is, but without clipping or noise. Pass: over 200 seeds
     the startup puts a run with the planted woman above a run without her in at
     least 70 of 100 pairs. Without this, the tests above could pass because

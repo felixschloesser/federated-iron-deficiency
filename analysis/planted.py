@@ -1,6 +1,6 @@
 """A planted record: an audit of what one hospital's update tells the startup
 about one woman (the report's issue A: L4 and D1), and what
-tests/quality/privacy/test_planted_record.py asserts.
+tests/quality/privacy/shared/test_planted_record.py asserts.
 
 The design is the privacy audit's (Jagielski et al. 2020): one artificial
 record, a canary, takes the place of an ordinary woman in the training split

@@ -42,22 +42,27 @@ def imports(path: Path) -> Iterator[tuple[int, str]]:
 
 
 def party_of(parts: tuple[str, ...]) -> str | None:
-    """The party whose folder holds a module (web/<party>/, tests/<party>/), by
-    path parts or dotted name; None for shared code."""
-    if len(parts) > 1 and parts[0] in {"web", "tests"} and parts[1] in PARTIES:
+    """The party whose folder holds a module, by path parts or dotted name:
+    web/<party>/, or a folder named after the party anywhere under tests/, as the
+    root conftest routes them (tests/quality/privacy/hospital/); None for shared
+    code."""
+    if len(parts) > 1 and parts[0] == "web" and parts[1] in PARTIES:
         return parts[1]
+    if parts[:1] == ("tests",):
+        return next((part for part in parts[1:] if part in PARTIES), None)
     return None
 
 
 def test_no_party_imports_another_partys_code() -> None:
-    """Pass: no module under web/<party>/ or tests/<party>/ imports another
-    party's, and nothing under web/shared/ imports any party's."""
+    """Pass: no module under web/<party>/ or a party's folder in tests/ imports
+    another party's, and nothing under web/shared/ or a shared/ folder in tests/
+    imports any party's."""
     found = []
     for path in sources("web", "tests"):
         rel = path.relative_to(ROOT)
         importer = party_of(rel.parts)
-        # Tests outside the party folders may test every party.
-        if importer is None and rel.parts[0] == "tests":
+        # Tests outside the party and shared folders may test every party.
+        if importer is None and rel.parts[0] == "tests" and "shared" not in rel.parts:
             continue
         for line, module in imports(path):
             imported = party_of(tuple(module.split(".")))
