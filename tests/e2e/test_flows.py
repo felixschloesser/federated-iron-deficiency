@@ -221,10 +221,10 @@ def second_hospital(compose: Compose) -> None:
 
 @given(
     "AZ Diest's SuperNode and ClientApp, whose laboratory director provided a"
-    " cohort too small to train on"
+    " cohort smaller than one batch"
 )
 def hospital_with_a_small_cohort(compose: Compose) -> None:
-    # Its setup job, the demo's own, provides its cohort: too small to train on.
+    # Its setup job, the demo's own, provides its cohort: smaller than one batch.
     up(compose, f"{APP_HOSPITAL}-web")
     compose(
         "up",
@@ -243,7 +243,7 @@ def hospital_with_a_small_cohort(compose: Compose) -> None:
 @then("AZ Diest took no part, its ClientApp saying why without a traceback")
 def took_no_part(compose: Compose) -> None:
     logs = compose("logs", f"{APP_HOSPITAL}-flower-client-app").stdout
-    assert "fewer than the 500 a training cohort needs" in logs, logs
+    assert "holds fewer records than one of the run's batches" in logs, logs
     assert "Traceback" not in logs, logs
 
 

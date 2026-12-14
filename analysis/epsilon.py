@@ -37,7 +37,7 @@ from sklearn.metrics import roc_auc_score
 
 import ml.training as product
 from analysis import simulation
-from analysis.simulation import CONFIG, rounds, training
+from analysis.simulation import CONFIG, rounds
 from ml.dataset import cohorts
 from ml.training_cohort import RUNS_PER_PATIENT
 from ml.validation import evaluate, load_data
@@ -90,7 +90,7 @@ def pooled_auroc(run: tuple[float | None, int]) -> float:
     lifetime, seed = run
     torch.set_num_threads(1)
     everyone = cohorts()
-    trainers = [everyone[at] for at in training(everyone)]
+    trainers = everyone
     validations = [load_data(cohort).validation for cohort in everyone]
     if lifetime is None:
         randomness = None
@@ -113,10 +113,10 @@ def noises(lifetime: float) -> list[float]:
     everyone = cohorts()
     return [
         noise_for(
-            batches := len(load_data(everyone[at], CONFIG["batch-size"]).train),
+            batches := len(load_data(cohort, CONFIG["batch-size"]).train),
             batches * CONFIG["local-epochs"] * CONFIG["num-server-rounds"],
         )
-        for at in training(everyone)
+        for cohort in everyone
     ]
 
 

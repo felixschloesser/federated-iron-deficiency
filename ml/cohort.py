@@ -58,13 +58,6 @@ INFLAMMATION_CRP = 5.0
 # Who is screened: women of reproductive age.
 ELIGIBLE_SEX = "Female"
 ELIGIBLE_AGES = (18, 49)
-# The fewest past patients a training cohort may hold. Training adds noise per
-# record (ml/training.py), as much as keeps each run within its privacy budget:
-# the smaller the cohort, the more noise (analysis/noise.py prints it by cohort
-# size). 500 was set when the noise was fixed, as the smallest cohort one run
-# spent an epsilon below ln 1000 on, and is kept as the floor below which a
-# hospital does not train; it fetches the screening model like any other.
-MIN_PAST_PATIENTS = 500
 
 
 def eligible(sex: "pd.Series", age: "pd.Series") -> "pd.Series[bool]":

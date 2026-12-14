@@ -156,3 +156,23 @@ def test_a_hospital_seeding_with_provide_provides_its_training_cohort(
     assert provided is not None
     assert (provided.past_patients, provided.iron_deficient) == (520, 20)
     assert provided.provided_by.username == "director"
+
+
+def test_a_hospital_seeding_again_after_its_records_spent_their_budget_starts(
+    settings: Settings, tmp_path: Path, extract: Path
+) -> None:
+    """A demo whose cohort has trained in two runs must start again: the setup
+    job finds nothing new to provide, as when the lab records are unchanged,
+    rather than failing every start."""
+    from ml.training import charge
+    from ml.training_cohort import budget_directory, read_training_cohort
+
+    settings.TRAINING_COHORT_DIR = tmp_path / "cohort"
+    path = lab_records_file(tmp_path, deficient=20, sound=500)
+    main([*seeding(extract, path), "--provide"])
+    digest, _, runs = read_training_cohort(settings.TRAINING_COHORT_DIR, None)
+    ledger = budget_directory(settings.TRAINING_COHORT_DIR)
+    ledger.mkdir(parents=True, exist_ok=True)
+    for run_id in (1, 2):
+        charge(ledger, run_id, digest, runs)
+    main([*seeding(extract, path), "--provide"])

@@ -15,7 +15,6 @@ import torch
 from opacus.data_loader import DPDataLoader
 from torch import nn
 
-from ml.cohort import MIN_PAST_PATIENTS
 from ml.final_model import Net
 from ml.training import dataset_size, run_noise, train
 from ml.validation import SEED, load_data
@@ -37,12 +36,6 @@ Protection = Literal["shuffled", "sampled", "clipped", "noise"]
 # How a simulated hospital derives its noise for a round: as the ClientApp does,
 # unless an analysis derives it otherwise (analysis/epsilon.py, at other budgets).
 noise_of: Callable[..., float] = run_noise
-
-
-def training(cohorts: list[pd.DataFrame]) -> list[int]:
-    """Which hospitals train: those whose cohort holds enough past patients. The
-    others fetch the model the run ends with."""
-    return [at for at, cohort in enumerate(cohorts) if len(cohort) >= MIN_PAST_PATIENTS]
 
 
 class Round(NamedTuple):

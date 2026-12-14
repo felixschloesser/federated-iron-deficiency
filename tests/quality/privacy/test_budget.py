@@ -7,13 +7,13 @@ import pytest
 
 from analysis.noise import batches_of
 from analysis.simulation import CONFIG
-from ml.cohort import FEATURES, MIN_PAST_PATIENTS
+from ml.cohort import FEATURES
 from ml.training import OverBudget, budget, run_noise
 from ml.training_cohort import RUN_BUDGET
 from ml.validation import load_data
 
-# The batches of the smallest training cohort a hospital may provide.
-BATCHES = batches_of(MIN_PAST_PATIENTS)
+# The batches of the smallest hospital's training cohort, AZ Diest's.
+BATCHES = batches_of(620)
 
 
 def cohort_of(size: int) -> pd.DataFrame:
@@ -27,7 +27,7 @@ def test_the_budget_counts_batches_as_the_training_does() -> None:
     """Pass: analysis/noise.py's batches of a cohort are those the training
     draws, so what it prints of a cohort's noise is what the hospital trains
     with."""
-    for size in (MIN_PAST_PATIENTS, 855, 4283):
+    for size in (620, 855, 4283):
         assert batches_of(size) == len(
             load_data(cohort_of(size), CONFIG["batch-size"]).train
         )

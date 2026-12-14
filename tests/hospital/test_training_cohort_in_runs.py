@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from django.core.exceptions import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ml.cohort import FEATURES
@@ -184,6 +185,23 @@ def provides(world: World, cohort_dir: Path) -> None:
     from web.hospital.cohort.models import TrainingCohort
 
     TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
+
+
+@when("the laboratory director tries to provide the training cohort")
+def tries_to_provide(world: World, cohort_dir: Path) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    try:
+        TrainingCohort.objects.provide(
+            directory=cohort_dir, by=world["director"], now=NOW
+        )
+    except ValidationError as error:
+        world["error"] = error
+
+
+@then(parsers.parse('providing is refused with code "{code}"'))
+def provide_refused(world: World, code: str) -> None:
+    assert [error.code for error in world["error"].error_list] == [code]
 
 
 @then(parsers.parse("the training cohort holds {count:d} past patients"))

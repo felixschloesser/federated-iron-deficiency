@@ -91,7 +91,7 @@ from scipy.stats import beta
 from sklearn.metrics import roc_auc_score
 from torch import nn
 
-from analysis.simulation import CONFIG, rounds, training
+from analysis.simulation import CONFIG, rounds
 from analysis.simulation import Protection as WithRandomness
 from ml import validation
 from ml.cohort import FEATURES
@@ -260,7 +260,7 @@ def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]
     """Among the hospitals that train, the smallest one's place, a canary, and
     their cohorts with her and without her."""
     everyone = cycle_cohorts()
-    cohorts = [everyone[at] for at in training(everyone)]
+    cohorts = everyone
     smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
     canary = (
         average_canary(cohorts[smallest])

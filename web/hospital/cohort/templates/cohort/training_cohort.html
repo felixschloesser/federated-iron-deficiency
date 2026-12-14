@@ -10,7 +10,6 @@
 <h2>Now</h2>
 {% if provided %}
 <p><strong>Provided</strong> on {{ provided.provided_at|date:"j M Y, H:i" }}: {{ provided.past_patients }} past patients, {{ provided.iron_deficient }} of them iron deficient.</p>
-{% if not provided.trains %}<p><mark>Too few past patients to train on: the startup's code at this hospital trains on none of them, and the hospital validates released models on them before deploying one.</mark></p>{% endif %}
 <p><small>SHA-256 {{ provided.sha256 }}</small></p>
 {% if opted_out_since %}<p><mark>Since it was provided, practices opted {{ opted_out_since }} of its past patients out of training. They stay in it until you replace it.</mark></p>{% endif %}
 <p>Withdrawing ends this hospital's part in a training run from its next round.</p>

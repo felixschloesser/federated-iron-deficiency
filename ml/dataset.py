@@ -23,8 +23,7 @@ CYCLES = {
 # The cycles are about the same size (1,200 to 1,650 women each), so the second
 # and third hospitals keep only a fixed random sample of theirs. With the first
 # hospital's three cycles whole, the cohorts come closer to the real hospitals'
-# relative sizes by beds (UZ Leuven 1,800, Heilig Hart Leuven 287, AZ Diest 224)
-# while the smallest still holds ml.cohort.MIN_PAST_PATIENTS.
+# relative sizes by beds (UZ Leuven 1,800, Heilig Hart Leuven 287, AZ Diest 224).
 CYCLE_FRACTIONS = {"2015-2016": 0.6, "2017-2018": 0.5}
 # No hospital trains on the latest cycle, 2021–2023, so the demo uses it for the
 # new routine blood counts (any sex and age) that are screened after training,

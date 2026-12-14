@@ -93,6 +93,12 @@ Feature: A training run trains on one training cohort per hospital
     Then the training cohort holds 530 past patients
     And providing leaves out 520 past patients whose lab records trained in two runs
 
+  Scenario: Providing is refused, naming the spent budget, once every lab record has trained in two runs
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    When the laboratory director tries to provide the training cohort
+    Then providing is refused with code "budget_spent"
+
   Scenario: New lab records can train after older ones are exhausted
     Given run "1" trained its first round at the hospital
     And run "2" trained its first round at the hospital

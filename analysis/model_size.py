@@ -50,7 +50,7 @@ from torch import nn
 
 from analysis.alone import SEEDS, alone, held_out_auroc
 from analysis.noise import batches_of
-from analysis.simulation import CONFIG, averaged, training
+from analysis.simulation import CONFIG, averaged
 from ml import training as product
 from ml.cohort import FEATURES
 from ml.dataset import CYCLES, cohorts
@@ -151,7 +151,7 @@ def spent_at(noise: float, cohort_size: int) -> float:
 
 def main() -> None:
     all_cohorts = cohorts()
-    trainers = [all_cohorts[at] for at in training(all_cohorts)]
+    trainers = all_cohorts
     own = np.array(
         [
             [
