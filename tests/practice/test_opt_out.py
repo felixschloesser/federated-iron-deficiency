@@ -6,9 +6,9 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
-from tests.practice.conftest import a_laboratory
-from web.practice.models import Patient, Sample
-from web.shared.vocabulary import ClinicalIndication
+from tests.practice.conftest import a_laboratory, make_patient
+from web.practice.models import Laboratory, Patient, Sample
+from web.shared.vocabulary import ClinicalIndication, RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -27,6 +27,32 @@ def collect(world: World, general_practitioner: str, patient: str) -> None:
     world["sample"] = world["patients"][patient].collect_sample(
         laboratory=a_laboratory(), now=NOW
     )
+
+
+@given(
+    parsers.parse(
+        '"{general_practitioner}" collected a sample from "{patient}"'
+        ' for laboratory "{laboratory}"'
+    )
+)
+def collect_for(
+    world: World, general_practitioner: str, patient: str, laboratory: str
+) -> None:
+    record = world["patients"].get(patient) or make_patient(
+        patient, RegisteredSex.FEMALE, 40
+    )
+    record.collect_sample(
+        laboratory=Laboratory.objects.add(
+            name=laboratory, address="127.0.0.1:1", primary=False
+        ),
+        now=NOW,
+    )
+
+
+@then(parsers.parse('the opt-out of "{patient}" goes to "{first}" and "{second}"'))
+def opt_out_goes_to(world: World, patient: str, first: str, second: str) -> None:
+    laboratories = world["patients"][patient].laboratories().order_by("name")
+    assert [laboratory.name for laboratory in laboratories] == [first, second]
 
 
 OPTS_OUT = (

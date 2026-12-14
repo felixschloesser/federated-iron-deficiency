@@ -145,6 +145,32 @@ def unreachable(error: grpc.RpcError) -> bool:
             return False
 
 
+def failure(
+    laboratory: Laboratory, error: grpc.RpcError, *, unsent: str | None = None
+) -> str:
+    """What to tell the general practitioner when an exchange with the
+    laboratory failed: whether waiting helps, and, if the failed exchange
+    carried it, that `unsent` (the lab order, the opt-out) waits for the next
+    check."""
+    if not unreachable(error):
+        return f"{laboratory} refused a message. Tell the administrator."
+    if unsent is None:
+        return f"{laboratory} could not be reached. Try again later."
+    return f"{laboratory} could not be reached, so {unsent} is not sent yet."
+
+
+def send_now(laboratory: Laboratory, *, unsent: str, now: datetime) -> str | None:
+    """Send the laboratory its pending lab orders and opt-outs while the
+    general practitioner waits for the page, with the shorter timeout; return
+    what to tell her if it failed, or None. What is not sent goes with the
+    next check."""
+    try:
+        send_pending_lab_orders(laboratory, now=now, timeout=IN_REQUEST_TIMEOUT_SECONDS)
+    except grpc.RpcError as error:
+        return failure(laboratory, error, unsent=unsent)
+    return None
+
+
 def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
     """Send the laboratory its pending lab orders and opt-outs, then fetch its
     new lab reports and store those that belong to this practice's orders;

@@ -119,6 +119,11 @@ class Patient(models.Model):
             self.opted_out_at = now
             self.save(update_fields=["opted_out_at"])
 
+    def laboratories(self) -> models.QuerySet[Laboratory]:
+        """The laboratories she has samples at: those her opt-out of training
+        goes to."""
+        return Laboratory.objects.filter(samples__patient=self).distinct()
+
     def opt_out_confirmations(self) -> OptOutConfirmations:
         """For how many of her samples a laboratory confirmed her opt-out, so
         the practice can tell her whether it went through. A sample whose lab

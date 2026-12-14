@@ -403,6 +403,19 @@ def test_a_hospital_refusing_a_lab_order_is_not_called_unreachable(
     assertNotContains(response, "INVALID_ARGUMENT")
 
 
+def test_a_hospital_refusing_a_placed_order_says_so_as_check_does(
+    client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
+) -> None:
+    """Every page that sends names a refusal in the same words."""
+    fake_laboratory.laboratory.refusal = grpc.StatusCode.INVALID_ARGUMENT
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    client.force_login(owner)
+    response = client.post(new_order_url(client, record), follow=True)
+    assertContains(response, "Ferritin ordered on sample")
+    assertContains(response, "AZ Diest refused a message. Tell the administrator.")
+    assertNotContains(response, "could not be reached")
+
+
 def test_check_for_reports_fetches_them(
     client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
