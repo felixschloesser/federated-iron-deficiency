@@ -48,7 +48,7 @@ def read(world: World, cohort_dir: Path) -> None:
     from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
 
     try:
-        world["noted"], world["rows"] = read_training_cohort(
+        world["noted"], world["rows"], _ = read_training_cohort(
             cohort_dir, world.get("noted")
         )
     except TrainingCohortUnavailable as error:
@@ -139,14 +139,15 @@ def compared(world: World, comparison: str) -> None:
 @when(parsers.parse('run "{run_id:d}" trains its {which} round at the hospital'))
 @given(parsers.parse('run "{run_id:d}" trained its {which} round at the hospital'))
 def charged(world: World, cohort_dir: Path, run_id: int) -> None:
-    """What the ClientApp does before a round trains: charge the run to the
-    ledger beside the training cohort. The round is the same call whichever it
-    is: the ledger, keyed by run ID, tells them apart."""
+    """What the ClientApp does before a round trains: read the training cohort
+    and charge the run to the ledger beside it. The round is the same call
+    whichever it is: the ledger, keyed by run ID, tells them apart."""
     from ml.training import OverBudget, charge
-    from ml.training_cohort import budget_directory
+    from ml.training_cohort import budget_directory, read_training_cohort
 
+    digest, _, runs = read_training_cohort(cohort_dir, None)
     try:
-        charge(budget_directory(cohort_dir), run_id)
+        charge(budget_directory(cohort_dir), run_id, digest, runs)
     except OverBudget as error:
         world["refused"] = error
 
@@ -156,12 +157,55 @@ def refused(world: World, reason: str) -> None:
     assert reason in str(world["refused"])
 
 
-@then(parsers.re(r"the hospital's privacy budget spent is ln 10(?P<half>( / 2)?)$"))
-def spent(cohort_dir: Path, half: str) -> None:
-    from ml.training_cohort import budget_directory, budget_spent
+@then(parsers.re(r"the training cohort has been charged (?P<count>\d+) runs?$"))
+def charged_runs(cohort_dir: Path, count: str) -> None:
+    from ml.training_cohort import budget_directory, runs_charged
+    from web.hospital.cohort.models import TrainingCohort
 
-    spent = sum(budget_spent(budget_directory(cohort_dir)).values())
-    assert spent == math.log(10) / (2 if half else 1)
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    charged = runs_charged(budget_directory(cohort_dir))
+    assert len(charged.get(provided.sha256, set())) == int(count)
+
+
+@given(
+    parsers.parse(
+        "lab records of {count:d} more eligible past patients arrived, {deficient:d}"
+        " of them iron deficient"
+    )
+)
+def more_records(count: int, deficient: int) -> None:
+    make_lab_records(count, iron_deficient=deficient)
+
+
+@when("the laboratory director provides the training cohort")
+@given("the laboratory director provided the training cohort")
+def provides(world: World, cohort_dir: Path) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
+
+
+@then(parsers.parse("the training cohort holds {count:d} past patients"))
+def holds(count: int) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert provided.past_patients == count
+
+
+@then(
+    parsers.parse(
+        "providing leaves out {count:d} past patients whose lab records trained in"
+        " two runs"
+    )
+)
+def leaves_out(cohort_dir: Path, count: int) -> None:
+    from web.hospital.cohort.models import LabRecord, TrainingCohort
+
+    exhausted = TrainingCohort.objects.exhausted(cohort_dir)
+    assert LabRecord.objects.summary(exhausted).exhausted == count
 
 
 @then("it reads the provided training cohort's rows")

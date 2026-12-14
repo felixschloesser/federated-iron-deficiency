@@ -23,7 +23,7 @@ from flwr.app import ArrayRecord, ConfigRecord, Context, Message, Metadata, Reco
 from ml import client_app
 from ml.cohort import FEATURES, MIN_PAST_PATIENTS
 from ml.final_model import Net
-from ml.training_cohort import write_training_cohort
+from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
 rows = pd.DataFrame(
@@ -33,7 +33,7 @@ rows = pd.DataFrame(
 
 def hospital(name, cohort=rows, **settings):
     folder = Path(sys.argv[1]) / name / "cohort"
-    write_training_cohort(cohort, folder)
+    write_training_cohort(cohort, folder, RUNS_PER_PATIENT)
     (folder.parent / "budget").mkdir()
     return Context(run_id=1, node_id=1, node_config={"data-path": str(folder)},
                    state=RecordDict(), run_config=dict(CONFIG) | settings)

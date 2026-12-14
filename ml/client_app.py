@@ -31,7 +31,8 @@ from ml.training_cohort import (
 app = ClientApp()
 
 simulated: list[pd.DataFrame] | None = None  # Cached across calls in a simulation
-# The key under which a run's state records which training cohort it read.
+# The key under which a run's state records which training cohort it read, and
+# the runs its lab records allow.
 TRAINING_COHORT = "training-cohort"
 # The key under which a run's state counts the rounds this hospital trained.
 ROUNDS_TRAINED = "rounds-trained"
@@ -51,11 +52,11 @@ def load_cohort(context: Context) -> pd.DataFrame:
     # run's state, which Flower keeps on this SuperNode between rounds.
     if "data-path" in context.node_config:
         noted = context.state.config_records.get(TRAINING_COHORT)
-        digest, rows = read_training_cohort(
+        digest, rows, runs = read_training_cohort(
             Path(str(context.node_config["data-path"])),
             None if noted is None else str(noted["sha256"]),
         )
-        context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest})
+        context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest, "runs": runs})
         return large_enough(rows)
 
     # Simulation Runtime: download the cohorts once, split by hospital.
@@ -126,9 +127,12 @@ def train(msg: Message, context: Context) -> Message:
         # At a hospital, its privacy budget's ledger lies beside the training
         # cohort; a simulation has no hospital to keep one.
         if "data-path" in context.node_config:
+            read = context.state.config_records[TRAINING_COHORT]
             training.charge(
                 budget_directory(Path(str(context.node_config["data-path"]))),
                 context.run_id,
+                str(read["sha256"]),
+                int(str(read["runs"])),
             )
     except training.OverBudget as error:
         log(INFO, "No part in this round: %s", error)

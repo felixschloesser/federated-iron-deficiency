@@ -109,9 +109,9 @@ and
 [Connect SuperNodes to SuperGrid](https://flower.ai/docs/framework/how-to-connect-supernodes-to-supergrid.html).
 
 Each SuperNode reads the training cohort in its `data-path`, as a hospital's
-web app writes it when its laboratory director provides one, and records what
-each run spends of the hospital's privacy budget in the `budget` folder beside
-it, which must exist. To write one per hospital from NHANES instead
+web app writes it when its laboratory director provides one, and records each
+run it charges to the training cohort's privacy budget in the `budget` folder
+beside it, which must exist. To write one per hospital from NHANES instead
 (`demo_data/2005-2010/cohort`, ..., each with its `budget` folder):
 
 ```shell

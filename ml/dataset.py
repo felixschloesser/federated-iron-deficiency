@@ -176,7 +176,11 @@ def new_cycle_ferritin_and_crp() -> pd.DataFrame:
 if __name__ == "__main__":
     import argparse
 
-    from ml.training_cohort import budget_directory, write_training_cohort
+    from ml.training_cohort import (
+        RUNS_PER_PATIENT,
+        budget_directory,
+        write_training_cohort,
+    )
 
     parser = argparse.ArgumentParser(
         description="Save each hospital's cohort as the training cohort a SuperNode's"
@@ -188,6 +192,8 @@ if __name__ == "__main__":
     for partition_id, (cycle, rows) in enumerate(zip(CYCLES, cohorts(), strict=True)):
         # Each hospital's cohort folder, with its privacy budget's beside it.
         folder = args.out_dir / cycle / "cohort"
-        write_training_cohort(rows[FEATURES + ["iron_deficient"]], folder)
+        write_training_cohort(
+            rows[FEATURES + ["iron_deficient"]], folder, RUNS_PER_PATIENT
+        )
         budget_directory(folder).mkdir(exist_ok=True)
         print(f"Saved partition {partition_id} ({cycle}) to {folder}")

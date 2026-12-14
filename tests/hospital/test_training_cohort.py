@@ -184,7 +184,7 @@ def none_provided(cohort_dir: Path) -> None:
 def summary(count: int, deficient: int) -> None:
     from web.hospital.cohort.models import LabRecord
 
-    held = LabRecord.objects.summary()
+    held = LabRecord.objects.summary(set())
     assert (held.past_patients, held.iron_deficient) == (count, deficient)
 
 
@@ -196,7 +196,7 @@ def summary(count: int, deficient: int) -> None:
 def left_out_opted_out(count: int) -> None:
     from web.hospital.cohort.models import LabRecord
 
-    assert LabRecord.objects.summary().opted_out == count
+    assert LabRecord.objects.summary(set()).opted_out == count
 
 
 @then(
@@ -210,7 +210,7 @@ def opted_out_since(count: int) -> None:
 
     provided = TrainingCohort.objects.provided()
     assert provided is not None
-    assert provided.opted_out_since(LabRecord.objects.summary()) == count
+    assert provided.opted_out_since(LabRecord.objects.summary(set())) == count
 
 
 @then(
@@ -222,7 +222,7 @@ def opted_out_since(count: int) -> None:
 def left_out(count: int) -> None:
     from web.hospital.cohort.models import LabRecord
 
-    assert LabRecord.objects.summary().without_crp == count
+    assert LabRecord.objects.summary(set()).without_crp == count
 
 
 @given(

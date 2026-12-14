@@ -16,10 +16,10 @@ from torch import nn
 
 from ml.final_model import FinalModel, model_file_path, write_final_model
 from ml.training_cohort import (
-    LIFETIME_BUDGET,
     RUN_BUDGET,
-    budget_spent,
+    RUNS_PER_PATIENT,
     record_spent,
+    runs_charged,
 )
 from ml.validation import Loader
 
@@ -90,28 +90,28 @@ def run_noise(*, batches: int, epochs: int, rounds: int, trained: int) -> float:
     return noise_for(batches, rounds * epochs * batches)
 
 
-def charge(directory: Path, run_id: int) -> None:
-    """Charge a run's RUN_BUDGET to the hospital's privacy budget, whose ledger
-    is in `directory`, before any of its rounds trains; refuse the run if all
-    runs together would spend more than LIFETIME_BUDGET. Called before every
-    round: a run already in the ledger paid in its first, so its later rounds
-    do not count again, and a run cannot train a round unrecorded.
+def charge(directory: Path, run_id: int, cohort: str, runs: int) -> None:
+    """Charge a run's RUN_BUDGET to the training cohort of SHA-256 `cohort`, in
+    the ledger in `directory`, before any of its rounds trains; refuse the run
+    if the cohort has been charged the `runs` its lab records allow. Called
+    before every round: a run already in the ledger paid in its first, so its
+    later rounds do not count again, and a run cannot train a round unrecorded.
 
-    The total is the hospital's, not a training cohort's: providing the cohort
-    again, as after an opt-out, does not reset it, or two runs on two cohorts
-    that differ by one patient could single her out. A cohort of entirely new
-    patients still counts against the same total: a simplification."""
-    spent = budget_spent(directory)
-    if run_id in spent:
+    The budget is each lab record's: the hospital leaves out of a training
+    cohort the records that have trained in RUNS_PER_PATIENT runs, and tells
+    the cohort how many runs its records still allow. Providing the cohort
+    again, as after an opt-out, does not reset that, or two runs on two cohorts
+    that differ by one patient could single her out."""
+    charged = runs_charged(directory)
+    if any(run_id in run_ids for run_ids in charged.values()):
         return
-    total = sum(spent.values())
-    if total + RUN_BUDGET > LIFETIME_BUDGET:
+    if len(charged.get(cohort, ())) >= runs:
         raise OverBudget(
-            f"This hospital's runs have spent an epsilon of {total:.2f} of its"
-            f" privacy budget, and another would spend {RUN_BUDGET:.2f}; together"
-            f" they may spend at most {LIFETIME_BUDGET:.2f}."
+            f"The training cohort has been charged the {runs} runs its lab records"
+            f" allow: each lab record trains in {RUNS_PER_PATIENT} runs at most,"
+            f" each spending an epsilon of {RUN_BUDGET:.2f} of its privacy budget."
         )
-    record_spent(directory, run_id, RUN_BUDGET)
+    record_spent(directory, run_id, RUN_BUDGET, cohort)
 
 
 def hospital_randomness() -> torch.Generator:

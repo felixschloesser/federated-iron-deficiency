@@ -43,8 +43,10 @@ Feature: A training run trains on one training cohort per hospital
 
   # The promise: over all training, whatever someone suspects about whether a
   # patient's record was used, what the training reveals raises those odds at
-  # most tenfold, an epsilon of ln 10 at delta 1e-5. Each run spends half of it,
-  # so a patient's record trains two runs: a training and a retraining.
+  # most tenfold, an epsilon of ln 10 at delta 1e-5. Each run spends half of it
+  # on every lab record in its training cohort, so a lab record trains in two
+  # runs at most: a training and a retraining. Records that arrive later bring
+  # their own budget.
 
   Scenario Outline: Every run spends half the promise, whatever its cohort and configuration
     When a run of <rounds> rounds of <epochs> local epochs trains on a training cohort of <past patients> past patients
@@ -67,26 +69,52 @@ Feature: A training run trains on one training cohort per hospital
     And a run of 10 rounds of 5 local epochs trains on a training cohort of 855 past patients
     Then the first run's noise is smaller than the second's
 
-  Scenario: A run's first round records what the run spends of the hospital's privacy budget
+  Scenario: A run's first round is charged to the training cohort
     When run "1" trains its first round at the hospital
-    Then the hospital's privacy budget spent is ln 10 / 2
+    Then the training cohort has been charged 1 run
 
   Scenario: A later round of the same run does not count again
     Given run "1" trained its first round at the hospital
     When run "1" trains its next round at the hospital
-    Then the hospital's privacy budget spent is ln 10 / 2
+    Then the training cohort has been charged 1 run
 
-  Scenario: A third run at a hospital is refused
+  Scenario: A cohort is not used for more runs than its records allow
     Given run "1" trained its first round at the hospital
     And run "2" trained its first round at the hospital
     When run "3" trains its first round at the hospital
-    Then training is refused, naming "privacy budget"
-    And the hospital's privacy budget spent is ln 10
+    Then training is refused, naming "runs its lab records allow"
+    And the training cohort has been charged 2 runs
 
-  Scenario: Providing the training cohort again does not reset the budget spent
+  Scenario: A lab record used in two runs is left out when the cohort is provided again
     Given run "1" trained its first round at the hospital
     And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    When the laboratory director provides the training cohort
+    Then the training cohort holds 530 past patients
+    And providing leaves out 520 past patients whose lab records trained in two runs
+
+  Scenario: New lab records can train after older ones are exhausted
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    And the laboratory director provided the training cohort
+    When run "3" trains its first round at the hospital
+    Then the training cohort has been charged 1 run
+
+  Scenario: Providing the training cohort again after one run allows one more
+    Re-providing after an opt-out must not reset what the other lab records
+    have spent, or two runs on cohorts that differ by one patient could single
+    her out.
+    Given run "1" trained its first round at the hospital
     And the laboratory director provided a new training cohort after new lab records arrived
+    And run "2" trained its first round at the hospital
     When run "3" trains its first round at the hospital
-    Then training is refused, naming "privacy budget"
-    And the hospital's privacy budget spent is ln 10
+    Then training is refused, naming "runs its lab records allow"
+    And the training cohort has been charged 1 run
+
+  Scenario: The same training cohort provided again counts the runs it was charged before
+    Given run "1" trained its first round at the hospital
+    And the laboratory director withdrew the training cohort
+    And the laboratory director provided the training cohort
+    When run "2" trains its first round at the hospital
+    Then the training cohort has been charged 2 runs
