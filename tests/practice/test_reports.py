@@ -134,14 +134,21 @@ def no_note(world: World) -> None:
     assert world["lab_report"].note == ""
 
 
+def marks(patient: Patient) -> bool:
+    """Whether the patient list marks the patient, as its view annotates it."""
+    return (
+        Patient.objects.with_ferritin_suggested().get(pk=patient.pk).ferritin_suggested
+    )
+
+
 @then(parsers.parse('"{patient}" is marked ferritin suggested'))
 def marked(world: World, patient: str) -> None:
-    assert world["patients"][patient] in Patient.objects.awaiting_ferritin()
+    assert marks(world["patients"][patient])
 
 
 @then(parsers.parse('"{patient}" is not marked ferritin suggested'))
 def not_marked(world: World, patient: str) -> None:
-    assert world["patients"][patient] not in Patient.objects.awaiting_ferritin()
+    assert not marks(world["patients"][patient])
 
 
 @then("the lab report has no comment")
