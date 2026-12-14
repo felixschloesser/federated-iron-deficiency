@@ -91,5 +91,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | run configuration | The training parameters chosen at submission and kept with the final model. | `flwr run --run-config`; Report |
 | rounds, local epochs, learning rate, weight decay, batch size, seed | The training parameters. | Flower run configuration; PyTorch |
 | final model | The model one training run ends with, kept at the startup. | Report |
+| public data | The women of NHANES 2021–2023 who would belong in a training cohort, labelled and standardized as every training cohort is: a public cycle no hospital trains on. | Project decision 2026-12-14 |
+| AUROC on public data | A final model's AUROC on the public data, which the startup measures each round itself and keeps with the final model; a hospital's local validation is compared with it. No hospital evaluates for the startup. | Project decision 2026-12-14 |
 | release | The data scientist's act that lets recipient hospitals fetch a final model. | Report |
 | recipient hospital | A hospital the startup registers; it may fetch every released final model. | Report, "Federated version" |

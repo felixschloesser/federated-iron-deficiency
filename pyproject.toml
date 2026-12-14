@@ -40,7 +40,6 @@ clientapp = "ml.client_app:app"
 
 [tool.flwr.app.config]
 num-server-rounds = 3
-fraction-evaluate = 1.0
 local-epochs = 1
 learning-rate = 0.01
 weight-decay = 0.001

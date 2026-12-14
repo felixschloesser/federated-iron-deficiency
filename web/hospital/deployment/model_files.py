@@ -143,24 +143,24 @@ def auroc_interval(area: float, counts: LocalValidationAt) -> str:
 
 
 class Verification(TextChoices):
-    """How a screening model's AUROC here compares with the AUROC the startup
-    reports across hospitals: the laboratory's check of a claimed performance
+    """How a screening model's AUROC here compares with the AUROC on public data
+    the startup sends with it: the laboratory's check of a claimed performance
     (WHO LQMS 3-3, p. 40). It informs the director and blocks nothing."""
 
-    AS_CLAIMED = "as_claimed", "Performs here as claimed across hospitals"
-    WORSE_HERE = "worse_here", "Performs worse here than across hospitals"
-    BETTER_HERE = "better_here", "Performs better here than across hospitals"
+    AS_CLAIMED = "as_claimed", "Performs here as on public data"
+    WORSE_HERE = "worse_here", "Performs worse here than on public data"
+    BETTER_HERE = "better_here", "Performs better here than on public data"
 
 
 def verification(
-    local_auroc: float, federated_auroc: float, counts: LocalValidationAt
+    local_auroc: float, public_auroc: float, counts: LocalValidationAt
 ) -> Verification:
-    """Whether the AUROC across hospitals lies within the 95% confidence interval
+    """Whether the AUROC on public data lies within the 95% confidence interval
     of the AUROC here, or above or below it."""
     lower, upper = auroc_bounds(local_auroc, counts)
-    if federated_auroc > upper:
+    if public_auroc > upper:
         return Verification.WORSE_HERE
-    if federated_auroc < lower:
+    if public_auroc < lower:
         return Verification.BETTER_HERE
     return Verification.AS_CLAIMED
 
@@ -176,8 +176,8 @@ class ScreeningModel:
     std: torch.Tensor
     run_id: str
     stored_at: datetime
-    # The AUROC the ServerApp aggregated; no other hospital's own metrics.
-    federated_auroc: float
+    # The AUROC on public data the startup sent; no hospital's own metrics.
+    public_auroc: float
     local_auroc: float
     # One row per distinct score of the test split, lowest first.
     local_validation: list[LocalValidationAt]
@@ -206,7 +206,7 @@ class ScreeningModel:
     @property
     def verification(self) -> Verification:
         return verification(
-            self.local_auroc, self.federated_auroc, self.local_validation[0]
+            self.local_auroc, self.public_auroc, self.local_validation[0]
         )
 
 
@@ -236,7 +236,7 @@ def read_screening_model(data: bytes) -> ScreeningModel | None:
             std=contents["std"],
             run_id=str(int(contents["run_id"])),
             stored_at=datetime.fromisoformat(contents["stored_at"]),
-            federated_auroc=float(contents["federated_auroc"]),
+            public_auroc=float(contents["public_auroc"]),
             local_auroc=float(contents["local_auroc"]),
             local_validation=local_validation,
         )
@@ -279,12 +279,12 @@ def store_fetched(
     run_id: int,
     state_dict: dict[str, torch.Tensor],
     cohort: pd.DataFrame,
-    federated_auroc: float,
+    public_auroc: float,
     stored_at: datetime,
 ) -> Path:
     """Store a fetched screening model with the standardization and this
-    hospital's local validation on the training cohort. `federated_auroc` is the value
-    the ServerApp aggregated; no other hospital's own metrics are stored. A model
+    hospital's local validation on the training cohort. `public_auroc` is the
+    AUROC on public data the startup sent; no other hospital's metrics are stored. A model
     fetched again keeps its stored file; other weights under a stored run ID
     raise FileExistsError."""
     path = model_file_path(directory, run_id)
@@ -310,7 +310,7 @@ def store_fetched(
             "std": standardization_tensor(std),
             "run_id": run_id,
             "stored_at": stored_at.isoformat(),
-            "federated_auroc": federated_auroc,
+            "public_auroc": public_auroc,
             "confusion_matrices": confusion_matrices(state_dict, cohort),
             "local_auroc": auroc(state_dict, cohort),
         },

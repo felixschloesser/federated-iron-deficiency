@@ -196,7 +196,6 @@ def dataset_size(loader: Loader) -> int:
 # configuration also carries the W&B key, which is left out.
 TRAINING_PARAMETERS = (
     "num-server-rounds",
-    "fraction-evaluate",
     "local-epochs",
     "learning-rate",
     "weight-decay",
@@ -244,7 +243,7 @@ def keep_final_model(
     *,
     run_id: int,
     state_dict: dict[str, torch.Tensor],
-    federated_auroc: float,
+    public_auroc: float,
     stored_at: datetime,
     run_configuration: dict[str, int | float],
 ) -> Path:
@@ -258,7 +257,7 @@ def keep_final_model(
             state_dict=state_dict,
             run_id=run_id,
             stored_at=stored_at,
-            federated_auroc=federated_auroc,
+            public_auroc=public_auroc,
             run_configuration=run_configuration,
         ),
     )

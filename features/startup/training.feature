@@ -1,16 +1,16 @@
 Feature: The startup's training runs
-  The startup keeps every training run's final model, with the AUROC
-  across hospitals. Its data scientist sees them on the startup's own web app.
+  The startup keeps every training run's final model, with its AUROC on public
+  data (features/evaluation_on_public_data.feature). Its data scientist sees them on the startup's own web app.
   A training run sets no threshold: each hospital's follows from its laboratory
   director's target sensitivity (features/hospital/deployment.feature).
 
   Background:
     Given data scientist "Data One"
 
-  Scenario: The startup keeps each final model with its AUROC across hospitals
-    When the ServerApp keeps the final model of run "7" with AUROC across hospitals 0.86
+  Scenario: The startup keeps each final model with its AUROC on public data
+    When the ServerApp keeps the final model of run "7" with AUROC on public data 0.86
     Then the startup's final models are "7"
-    And final model "7" shows AUROC across hospitals 0.86
+    And final model "7" shows AUROC on public data 0.86
 
   Scenario: The final models are listed newest first
     Given the startup kept the final model of run "1" at 30 Oct 2026, 14:02
@@ -66,7 +66,7 @@ Feature: The startup's training runs
       | weight-decay      | 0.0   |
       | batch-size        | 128   |
       | model-seed        | 7     |
-    And the run configuration sets no fraction of hospitals evaluating, no W&B key and no folder
+    And the run configuration sets no W&B key and no folder
 
   Scenario Outline: A run configuration out of bounds is refused
     When the data scientist submits a training run with <parameter> <value>
@@ -91,7 +91,6 @@ Feature: The startup's training runs
       | weight-decay      | 0.0                |
       | batch-size        | 128                |
       | model-seed        | 7                  |
-      | fraction-evaluate | 1.0                |
     Then final model "7" shows run configuration "Rounds 5, Local epochs 2, Learning rate 0.05, Weight decay 0.0, Batch size 128, Seed 7"
 
   Scenario: A SuperLink that refuses the run

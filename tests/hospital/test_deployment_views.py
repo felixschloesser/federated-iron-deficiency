@@ -93,9 +93,9 @@ def test_models_page(
     )
     assertContains(
         response,
-        "<p><strong>Performs here as claimed across hospitals</strong>: AUROC 0.84"
-        ' here <span class="no-wrap">(95% CI 0.68–1.00)</span>, 0.87 across'
-        " hospitals.</p>",
+        "<p><strong>Performs here as on public data</strong>: AUROC 0.84"
+        ' here <span class="no-wrap">(95% CI 0.68–1.00)</span>, 0.87 on public'
+        " data.</p>",
         html=True,
     )
     # The unreadable file is no screening model: it is not listed.

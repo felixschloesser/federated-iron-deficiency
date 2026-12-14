@@ -7,7 +7,7 @@ Feature: The startup releases final models; recipient hospitals fetch them as sc
   measure, true or false.
 
   Background:
-    Given the startup kept final model "7" with AUROC across hospitals 0.81
+    Given the startup kept final model "7" with AUROC on public data 0.81
     And the startup knows hospital "UZ Leuven"
 
   Scenario: Releasing a final model records who released it
@@ -18,10 +18,10 @@ Feature: The startup releases final models; recipient hospitals fetch them as sc
     When "UZ Leuven" fetches new screening models
     Then it receives no screening model
 
-  Scenario: A recipient hospital fetches a screening model's weights, AUROC across hospitals and run ID
+  Scenario: A recipient hospital fetches a screening model's weights, AUROC on public data and run ID
     Given data scientist "Data One" released final model "7"
     When "UZ Leuven" fetches new screening models
-    Then it receives screening model "7" with its weights and AUROC across hospitals 0.81
+    Then it receives screening model "7" with its weights and AUROC on public data 0.81
     And it receives no run configuration
 
   Scenario: A recipient hospital is not sent a screening model it holds
@@ -38,7 +38,7 @@ Feature: The startup releases final models; recipient hospitals fetch them as sc
     Given data scientist "Data One" released final model "7"
     And "UZ Leuven" fetched new screening models
     When "UZ Leuven" fetches new screening models
-    Then it receives screening model "7" with its weights and AUROC across hospitals 0.81
+    Then it receives screening model "7" with its weights and AUROC on public data 0.81
 
   Scenario: A fetch the hospital gave up on before the reply records no fetch
     Given data scientist "Data One" released final model "7"
@@ -63,7 +63,7 @@ Feature: The startup releases final models; recipient hospitals fetch them as sc
     Given the startup knows hospital "AZ Gent"
     And data scientist "Data One" released final model "7"
     When "AZ Gent" fetches new screening models
-    Then it receives screening model "7" with its weights and AUROC across hospitals 0.81
+    Then it receives screening model "7" with its weights and AUROC on public data 0.81
 
   Scenario: The startup shows which hospitals fetched a final model
     Given data scientist "Data One" released final model "7"

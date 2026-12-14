@@ -4,7 +4,7 @@
 import pandas as pd
 
 from ml.cohort import FEATURES, iron_deficient
-from ml.dataset import build_cohort, in_cohort
+from ml.dataset import NEW_CYCLE_YEAR, build_cohort, in_cohort, public_rows
 
 
 def test_a_woman_pregnant_at_the_exam_is_not_in_the_cohort() -> None:
@@ -74,3 +74,24 @@ def test_uz_leuven_holds_three_cycles_whole_the_others_a_sample_of_one() -> None
     )
     sizes = build_cohort(merged)["cycle"].value_counts().to_dict()
     assert sizes == {"2005-2010": 300, "2015-2016": 60, "2017-2018": 50}
+
+
+def test_the_public_data_holds_the_2021_2023_women_a_cohort_would() -> None:
+    """Eligible, not pregnant, measured, and labelled as the training cohorts
+    are; no cycle a hospital trains on."""
+    merged = pd.DataFrame(
+        {
+            "SEQN": [4, 3, 2, 1],
+            "YEAR": [NEW_CYCLE_YEAR, NEW_CYCLE_YEAR, NEW_CYCLE_YEAR, 2017],
+            "RIAGENDR": ["Female", "Female", "Male", "Female"],
+            "RIDAGEYR": [30.0, 40.0, 30.0, 30.0],
+            "RIDEXPRG": None,
+            "LBXFER": [10.0, 40.0, 10.0, 10.0],
+            "CRP": 1.0,
+        }
+        | {var: 1.0 for var in FEATURES if var != "RIDAGEYR"}
+    )
+    rows = public_rows(merged)
+    assert list(rows.columns) == [*FEATURES, "iron_deficient"]
+    assert rows["RIDAGEYR"].tolist() == [40.0, 30.0]
+    assert rows["iron_deficient"].tolist() == [0, 1]

@@ -1,5 +1,6 @@
-"""The ClientApp: each hospital trains and evaluates the model on its own
-cohort."""
+"""The ClientApp: each hospital trains the model on its own cohort. It has no
+evaluation: the startup evaluates on public data instead
+(features/evaluation_on_public_data.feature)."""
 
 from logging import INFO
 from pathlib import Path
@@ -69,8 +70,8 @@ def load_cohort(context: Context) -> pd.DataFrame:
 def large_enough(cohort: pd.DataFrame) -> pd.DataFrame:
     """The cohort, if it is large enough to train on. A hospital may provide a
     smaller one to validate released models on, as AZ Diest does; the startup's
-    code then takes no part in the run there, in training or in evaluation, so
-    nothing computed from so few past patients leaves."""
+    code then takes no part in the run there, so nothing computed from so few
+    past patients leaves."""
     if len(cohort) < MIN_PAST_PATIENTS:
         raise TrainingCohortUnavailable(
             f"The cohort holds {len(cohort)} past patients, fewer than the"
@@ -152,27 +153,4 @@ def train(msg: Message, context: Context) -> Message:
     # is there to hide. The count stays, as FedAvg weights the hospitals by it.
     metric_record = MetricRecord({"num-examples": training.dataset_size(trainloader)})
     content = RecordDict({"arrays": model_record, "metrics": metric_record})
-    return Message(content=content, reply_to=msg)
-
-
-@app.evaluate()
-def evaluate(msg: Message, context: Context) -> Message:
-    """Evaluate the global model on the validation split of this node's cohort."""
-    model = Net()
-    model.load_state_dict(msg.content.array_records["arrays"].to_torch_state_dict())
-    batch_size = int(context.run_config["batch-size"])
-    try:
-        cohort = load_cohort(context)
-    except TrainingCohortUnavailable as error:
-        return no_training_cohort(msg, error)
-    valloader = validation.load_data(cohort, batch_size).validation
-    evaluation = validation.evaluate(model, valloader)
-    metric_record = MetricRecord(
-        {
-            "eval_loss": evaluation.loss,
-            "eval_auroc": evaluation.auroc,
-            "num-examples": training.dataset_size(valloader),
-        }
-    )
-    content = RecordDict({"metrics": metric_record})
     return Message(content=content, reply_to=msg)

@@ -55,7 +55,6 @@ def told(reply):
 default = hospital("default")
 report = {"rounds": [told(client_app.train(asked("train"), default))
                      for _ in range(CONFIG["num-server-rounds"] + 1)],
-          "evaluation": told(client_app.evaluate(asked("evaluate"), hospital("evaluated"))),
           "over_budget": client_app.OVER_BUDGET,
           "no_cohort": client_app.NO_TRAINING_COHORT}
 # Each run spends half the hospital's budget: a second run trains, a third not.
@@ -65,8 +64,12 @@ report["later_runs"] = [
         state=RecordDict(), run_config=default.run_config)))
     for run_id in (2, 3)]
 small = rows.head(300)
-report["small"] = {"train": told(client_app.train(asked("train"), hospital("small-train", small))),
-                   "evaluate": told(client_app.evaluate(asked("evaluate"), hospital("small-evaluate", small)))}
+report["small"] = told(client_app.train(asked("train"), hospital("small", small)))
+try:
+    client_app.app(asked("evaluate"), hospital("evaluated"))
+    report["evaluation"] = "answered"
+except ValueError as error:
+    report["evaluation"] = str(error)
 for key, value in (("local-epochs", 10), ("num-server-rounds", 30), ("batch-size", 320)):
     report[key] = told(client_app.train(asked("train"), hospital(key, **{key: value})))
 print("REPORT " + json.dumps(report))
@@ -130,13 +133,9 @@ def test_a_cohort_too_small_to_train_on_takes_no_part_in_the_run(
     told: dict[str, Any],
 ) -> None:
     """A hospital may provide a cohort of fewer than ml.cohort.MIN_PAST_PATIENTS
-    to validate models on; the startup's code at that
-    hospital neither trains on it nor evaluates on it, so neither the noised
-    weights nor the evaluation figures of so small a cohort leave."""
-    assert told["small"] == {
-        "train": {"error": told["no_cohort"]},
-        "evaluate": {"error": told["no_cohort"]},
-    }
+    to validate models on; the startup's code at that hospital does not train
+    on it, so not even the noised weights of so small a cohort leave."""
+    assert told["small"] == {"error": told["no_cohort"]}
 
 
 @pytest.mark.subprocess
@@ -149,14 +148,11 @@ def test_a_round_beyond_those_the_run_stated_is_refused(told: dict[str, Any]) ->
 
 
 @pytest.mark.subprocess
-@pytest.mark.privacy_issue
-def test_the_evaluation_reply_carries_no_figure_computed_from_a_patients_row(
-    told: dict[str, Any],
-) -> None:
-    """An open part of issue A (L4, D1). Each round a hospital evaluates the
-    model the startup sends on its validation rows and returns the loss and the
-    AUROC exactly. A model built for the purpose makes those figures say
-    whether one woman is among the rows, and no noise stands in the way. Pass:
-    the evaluation reply carries nothing computed from the rows but their
-    count."""
-    assert told["evaluation"]["metrics"] == ["num-examples"]
+def test_the_hospital_answers_no_request_to_evaluate(told: dict[str, Any]) -> None:
+    """Issue A (L4, D1), fixed: a hospital that evaluated the startup's model on
+    its validation rows would return the loss and the AUROC exactly, and a model
+    built for the purpose makes those figures say whether one past patient is among the
+    rows. The ClientApp has no evaluation, so Flower refuses the request and
+    nothing computed from the rows leaves; the startup evaluates on public data
+    (features/evaluation_on_public_data.feature)."""
+    assert "No evaluate function" in told["evaluation"]

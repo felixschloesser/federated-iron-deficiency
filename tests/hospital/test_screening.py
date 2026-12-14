@@ -86,7 +86,7 @@ def write_model(directory: Path, run_id: str, local_auroc: float) -> None:
             "std": standardization_tensor(zeros + 1),
             "run_id": int(run_id),
             "stored_at": NOW.isoformat(),
-            "federated_auroc": 0.87,
+            "public_auroc": 0.87,
             "confusion_matrices": CONFUSION_MATRICES,
             "local_auroc": local_auroc,
         },

@@ -44,7 +44,7 @@ class OfferedScreeningModel:
 
     run_id: int
     state_dict: dict[str, torch.Tensor]
-    federated_auroc: float
+    public_auroc: float
 
 
 def offered_screening_model(
@@ -52,7 +52,7 @@ def offered_screening_model(
 ) -> OfferedScreeningModel | None:
     """The screening model in a message, or None if a part is missing or its
     weights are unreadable or do not fit the network."""
-    if not message.run_id or not message.HasField("federated_auroc"):
+    if not message.run_id or not message.HasField("public_auroc"):
         return None
     state_dict = weights_from_bytes(message.weights)
     if state_dict is None:
@@ -60,7 +60,7 @@ def offered_screening_model(
     return OfferedScreeningModel(
         run_id=message.run_id,
         state_dict=state_dict,
-        federated_auroc=message.federated_auroc,
+        public_auroc=message.public_auroc,
     )
 
 
@@ -103,7 +103,7 @@ def fetch_screening_models(*, now: datetime) -> list[int]:
                     run_id=model.run_id,
                     state_dict=model.state_dict,
                     cohort=cohort,
-                    federated_auroc=model.federated_auroc,
+                    public_auroc=model.public_auroc,
                     stored_at=now,
                 )
             except FileExistsError:

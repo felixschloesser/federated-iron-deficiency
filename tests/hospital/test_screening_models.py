@@ -21,7 +21,7 @@ from web.hospital.deployment.model_files import (
 )
 
 STORED_AT = datetime(2026, 10, 30, 9, 0, tzinfo=UTC)
-FEDERATED_AUROC = 0.85
+PUBLIC_AUROC = 0.85
 # Files only; declared like every party's scenario module.
 pytestmark = pytest.mark.django_db
 
@@ -44,7 +44,7 @@ def store(directory: Path, cohort: pd.DataFrame, run_id: int) -> Path:
         run_id=run_id,
         state_dict=Net().state_dict(),
         cohort=cohort,
-        federated_auroc=FEDERATED_AUROC,
+        public_auroc=PUBLIC_AUROC,
         stored_at=STORED_AT,
     )
 
@@ -83,7 +83,7 @@ def holds(hospital: World, name: str) -> None:
 
 @then(
     "it holds the weights, standardization, run ID, when it was stored, "
-    "the AUROC across hospitals and the local validation"
+    "the AUROC on public data and the local validation"
 )
 def holds_metadata(hospital: World) -> None:
     screening_model = torch.load(hospital["path"])
@@ -93,7 +93,7 @@ def holds_metadata(hospital: World) -> None:
         "std",
         "run_id",
         "stored_at",
-        "federated_auroc",
+        "public_auroc",
         "confusion_matrices",
         "local_auroc",
     }
@@ -155,9 +155,9 @@ def an_auroc(hospital: World) -> None:
     assert 0.0 <= torch.load(hospital["path"])["local_auroc"] <= 1.0
 
 
-@then("its AUROC across hospitals is exactly the aggregate the ServerApp sent")
-def only_aggregate(hospital: World) -> None:
-    assert torch.load(hospital["path"])["federated_auroc"] == FEDERATED_AUROC
+@then("its AUROC on public data is exactly the one the startup sent")
+def only_the_startups(hospital: World) -> None:
+    assert torch.load(hospital["path"])["public_auroc"] == PUBLIC_AUROC
 
 
 # Reading a stored screening model back, as the hospital's web app does.
@@ -184,7 +184,7 @@ def test_a_stored_screening_model_reads_back_whole(
     file = read(path)
     assert file.run_id == "11"
     assert file.stored_at == STORED_AT
-    assert file.federated_auroc == FEDERATED_AUROC
+    assert file.public_auroc == PUBLIC_AUROC
     assert len(file.local_validation) == len(torch.load(path)["confusion_matrices"])
     assert 0.0 <= file.local_auroc <= 1.0
 
@@ -201,7 +201,7 @@ def receive(hospital: World, run_id: int, as_run: int | None = None) -> Path:
         run_id=run_id if as_run is None else as_run,
         state_dict=Net().state_dict(),
         cohort=hospital["cohort"],
-        federated_auroc=FEDERATED_AUROC,
+        public_auroc=PUBLIC_AUROC,
         stored_at=STORED_AT,
     )
 

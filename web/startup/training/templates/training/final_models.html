@@ -12,7 +12,7 @@
   </header>
   <dl>
     <dt>Run</dt><dd>{{ model.run_id }}</dd>
-    <dt>AUROC across hospitals</dt><dd>{{ model.federated_auroc|floatformat:2 }}</dd>
+    <dt>AUROC on public data</dt><dd>{{ model.public_auroc|floatformat:2 }}</dd>
     {% for label, value in model.run_configuration_items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
   </dl>
   {% if not release %}<div class="action-row">{% url "training:release" model.run_id as release_url %}{% include "includes/action_button.html" with url=release_url label="Release" accessible_label="Release final model of run "|add:model.run_id %}</div>{% endif %}

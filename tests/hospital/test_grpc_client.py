@@ -22,7 +22,7 @@ from tests.hospital.conftest import make_laboratory_director
 from tests.hospital.fake_startup import FakeStartup, running
 from web.shared.grpc import messages_pb2
 
-FEDERATED_AUROC = 0.85
+PUBLIC_AUROC = 0.85
 # The stand-in serves from its own threads.
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -35,7 +35,7 @@ def offered(run_id: str, seed: int) -> messages_pb2.ScreeningModel:
     return messages_pb2.ScreeningModel(
         run_id=int(run_id),
         weights=weights_to_bytes(Net().state_dict()),
-        federated_auroc=FEDERATED_AUROC,
+        public_auroc=PUBLIC_AUROC,
     )
 
 
@@ -83,7 +83,7 @@ def released_misfit(world: World, run_id: str) -> None:
         messages_pb2.ScreeningModel(
             run_id=int(run_id),
             weights=weights_to_bytes(Net(n_features=5).state_dict()),
-            federated_auroc=FEDERATED_AUROC,
+            public_auroc=PUBLIC_AUROC,
         )
     )
 
@@ -143,8 +143,8 @@ def holds_none(world: World) -> None:
 
 @then(
     parsers.parse(
-        'the hospital holds "{name}" with its local validation and the AUROC across'
-        " hospitals"
+        'the hospital holds "{name}" with its local validation and the AUROC on public'
+        " data"
     )
 )
 def holds_validated(world: World, name: str) -> None:
@@ -153,7 +153,7 @@ def holds_validated(world: World, name: str) -> None:
     model = read_screening_model((world["folder"] / name).read_bytes())
     assert model is not None
     assert model.local_validation
-    assert model.federated_auroc == FEDERATED_AUROC
+    assert model.public_auroc == PUBLIC_AUROC
 
 
 @then(
