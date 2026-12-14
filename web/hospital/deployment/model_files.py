@@ -118,8 +118,8 @@ class LocalValidationAt:
 
 def auroc_bounds(area: float, counts: LocalValidationAt) -> tuple[float, float]:
     """An AUROC's 95% confidence interval from the sizes of the two groups in
-    `counts`. Neither group is ever empty: a training cohort holds at least 10
-    of each class, and the test split is stratified."""
+    `counts`. Neither group is ever empty: providing refuses a training cohort
+    with a split of one class (web/hospital/cohort/models.py)."""
     deficient = counts.count("true_positives") + counts.count("false_negatives")
     other = counts.count("true_negatives") + counts.count("false_positives")
     # Hanley and McNeil's standard error (Radiology 1982;143:29–36) needs only

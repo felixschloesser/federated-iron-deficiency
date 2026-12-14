@@ -98,7 +98,7 @@ from ml.cohort import FEATURES
 from ml.dataset import cohorts as cycle_cohorts
 from ml.final_model import Net
 from ml.training import DELTA, MAX_GRADIENT_NORM
-from ml.validation import load_data, standardization
+from ml.validation import SEED, load_data, standardization, trained_on
 
 STATISTICS = ("loss drop", "loss", "gradient", "learned")
 # How many times as far from the cohort's mean the far-out canaries lie.
@@ -186,11 +186,25 @@ def read_by[Values: (pd.DataFrame, pd.Series)](
     return rescaled
 
 
+def in_training(canary: Canary) -> Canary:
+    """The canary, nudged in its first value by the least amount that puts her
+    in the training split: a record's split follows its own values
+    (ml/validation.py), and a canary outside training would never be trained on.
+    The nudge, a millionth at most, moves no other record."""
+    for step in range(10_000):
+        values = canary.values.copy()
+        values[FEATURES[0]] += step * 1e-10
+        nudged = canary._replace(values=values)
+        if trained_on(values, nudged.iron_deficient, SEED):
+            return nudged
+    raise ValueError("No nudge puts the canary in the training split.")
+
+
 def with_planted(cohort: pd.DataFrame, canary: Canary) -> pd.DataFrame:
     """The cohort with the canary in the place of the first woman of its label
-    whose place is trained on. The split keeps its rows, as it depends on the
-    labels only; and without the noise not every place is trained on, as the
-    loader then drops the same last, smaller batch every round."""
+    whose place is trained on. Her split follows her values (in_training), and
+    no other record's moves; without the noise not every place is trained on,
+    as the loader then drops the same last, smaller batch every round."""
     for place in cohort.index[cohort["iron_deficient"] == canary.iron_deficient]:
         planted = cohort.copy()
         planted.loc[place, FEATURES] = canary.values.to_numpy()
@@ -262,7 +276,7 @@ def worlds(canary_at: int) -> tuple[int, Canary, dict[bool, list[pd.DataFrame]]]
     everyone = cycle_cohorts()
     cohorts = everyone
     smallest = min(range(len(cohorts)), key=lambda at: len(cohorts[at]))
-    canary = (
+    canary = in_training(
         average_canary(cohorts[smallest])
         if canary_at == AVERAGE
         else canaries(cohorts[smallest])[canary_at]

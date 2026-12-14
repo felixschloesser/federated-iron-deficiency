@@ -121,10 +121,10 @@ def test_providing_redirects_with_a_message(
 def test_a_refused_provision_says_why(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    make_lab_records(520, iron_deficient=9)
+    make_lab_records(520, iron_deficient=0)
     response = client.post(reverse("cohort:provide"), follow=True)
     assert response.redirect_chain == [(reverse("cohort:training_cohort"), 302)]
-    assertContains(response, "at least 10 iron-deficient past patients")
+    assertContains(response, "holds only one class")
     assert TrainingCohort.objects.provided() is None
 
 

@@ -31,13 +31,10 @@ from ml.training_cohort import (
     sha256,
     write_training_cohort,
 )
+from ml.validation import splits_hold_both_classes
 from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
 from web.shared.vocabulary import RegisteredSex
-
-# Below this count of either class the startup's code cannot train and validate
-# on the cohort: a model learns no boundary, and AUROC needs both classes.
-MIN_PER_CLASS = 10
 
 
 @dataclass(frozen=True)
@@ -193,27 +190,14 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
                 " cohort can hold only lab records that arrive from now on.",
                 code="budget_spent",
             )
-        iron_deficient = int(rows["iron_deficient"].sum())
-        refusals = [
-            refusal
-            for refusal in (
-                _too_few(
-                    iron_deficient,
-                    MIN_PER_CLASS,
-                    "iron-deficient past patients",
-                    "too_few_iron_deficient",
-                ),
-                _too_few(
-                    len(rows) - iron_deficient,
-                    MIN_PER_CLASS,
-                    "past patients who are not iron deficient",
-                    "too_few_not_iron_deficient",
-                ),
+        if not splits_hold_both_classes(rows):
+            raise ValidationError(
+                "One split of this training cohort holds only one class: training"
+                " and validation need iron-deficient past patients and others in"
+                " each.",
+                code="one_class_in_a_split",
             )
-            if refusal is not None
-        ]
-        if refusals:
-            raise ValidationError(refusals)
+        iron_deficient = int(rows["iron_deficient"].sum())
         digest = sha256(rows)
         earlier = self.provided()
         if earlier is not None and earlier.sha256 == digest:
@@ -265,16 +249,6 @@ def _exhausted(runs: Mapping[int, set[int]]) -> set[int]:
     return {
         record for record, run_ids in runs.items() if len(run_ids) >= RUNS_PER_PATIENT
     }
-
-
-def _too_few(count: int, minimum: int, what: str, code: str) -> ValidationError | None:
-    if count >= minimum:
-        return None
-    return ValidationError(
-        f"A training cohort needs at least {minimum} {what}; the lab records hold"
-        f" {count}.",
-        code=code,
-    )
 
 
 class TrainingCohort(models.Model):

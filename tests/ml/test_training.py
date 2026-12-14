@@ -104,16 +104,18 @@ def test_no_record_changes_how_another_is_read() -> None:
     before = cohort(200)
     after = before.copy()
     after.loc[0, FEATURES] = 1e6
+    # Compared as sets of rows: a record's split follows its values, so the
+    # changed record may move to another split, and the others' order with it.
     read = [
-        torch.cat(
-            [
-                torch.stack([split.dataset[at][0] for at in range(dataset_size(split))])
-                for split in load_data(rows, 32)
-            ]
-        )
+        {
+            tuple(split.dataset[at][0].tolist())
+            for split in load_data(rows, 32)
+            for at in range(dataset_size(split))
+        }
         for rows in (before, after)
     ]
-    assert (read[0] != read[1]).any(dim=1).sum() == 1
+    assert len(read[0] - read[1]) == 1
+    assert len(read[1] - read[0]) == 1
 
 
 def test_a_hospitals_randomness_comes_whole_from_the_operating_system(

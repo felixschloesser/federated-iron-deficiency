@@ -13,6 +13,8 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from ml.cohort import CBC_VARS, FEATURES
 from ml.final_model import Net
 from ml.inference import probability
+from ml.training import dataset_size
+from ml.validation import load_data
 from tests.conftest import World
 from web.hospital.deployment.model_files import (
     ScreeningModel,
@@ -129,6 +131,7 @@ def holds_none(hospital: World) -> None:
 )
 def local_validation(hospital: World) -> None:
     matrices = torch.load(hospital["path"])["confusion_matrices"]
+    test_rows = dataset_size(load_data(hospital["cohort"]).test)
     for matrix in matrices.values():
         assert set(matrix) == {
             "true_positives",
@@ -136,8 +139,7 @@ def local_validation(hospital: World) -> None:
             "false_positives",
             "true_negatives",
         }
-        # The test split is 20% of the cohort (ml.validation.load_data).
-        assert sum(matrix.values()) == 40
+        assert sum(matrix.values()) == test_rows
     suggested = [
         matrices[threshold]["true_positives"] + matrices[threshold]["false_positives"]
         for threshold in sorted(matrices)
@@ -145,7 +147,7 @@ def local_validation(hospital: World) -> None:
     # The lowest score is a threshold, so it suggests ferritin for every row; each
     # higher score is a threshold where at least one row drops out, so no two
     # thresholds give the same counts.
-    assert suggested[0] == 40
+    assert suggested[0] == test_rows
     assert suggested == sorted(set(suggested), reverse=True)
     assert all(0.0 <= threshold <= 1.0 for threshold in matrices)
 
