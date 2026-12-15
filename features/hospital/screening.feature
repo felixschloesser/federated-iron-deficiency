@@ -6,8 +6,8 @@ Feature: Screening a CBC
   indication — in a woman aged 18–49. Only the result and the screening model
   that produced it are stored, never a score: ferritin suggested, ferritin not
   suggested, not screened (outside the screening, never why) or screening
-  failed (no usable deployed screening model; which fault, the Models page
-  says).
+  failed (no usable deployed screening model, or a CBC with a value the
+  analyser did not report; which fault, the Models page says).
 
   Every analysed CBC gets a result and its lab report at once.
 
@@ -86,6 +86,19 @@ Feature: Screening a CBC
       | state                                            |
       | no screening model has been deployed             |
       | the file of the deployed "1" is a different model than it was |
+
+  Scenario Outline: A CBC with a value the analyser did not report cannot be screened
+    Given the laboratory director deployed "1" at threshold 0.5
+    And a CBC sample of a woman aged 30 the practice screened
+    And the analyser <reports> one CBC value
+    When laboratory staff run the analyser
+    Then the screening result is "screening failed"
+    And the lab report is released without ferritin suggested
+
+    Examples:
+      | reports                |
+      | reports no value for   |
+      | leaves out             |
 
   Scenario: A ferritin sample is never screened
     Given a ferritin sample of a woman aged 30
