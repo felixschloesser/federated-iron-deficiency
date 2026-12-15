@@ -220,16 +220,15 @@ SCREENED = {
 
 
 @pytest.mark.parametrize("indication", list(ClinicalIndication))
-def test_the_lab_order_carries_the_shared_rules_yes_no_never_the_indication(
+def test_the_lab_order_carries_the_shared_rules_yes_no(
     practice: Laboratory, fake_laboratory: Running, indication: ClinicalIndication
 ) -> None:
     """The practice decides whether a CBC is screened and the hospital hears
-    only that yes/no (features/hospital/screening.feature): which of the six
-    indications, pregnancy included, never crosses."""
+    only that yes/no (features/hospital/screening.feature). That no indication
+    field exists is tests/quality/privacy/shared/test_messages.py."""
     send_cbc(practice, indication)
     (sent,) = fake_laboratory.laboratory.lab_orders
     assert sent.screened is SCREENED[indication]
-    assert "indication" not in {field.name for field in sent.DESCRIPTOR.fields}
 
 
 def released_ferritin(
