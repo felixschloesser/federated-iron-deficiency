@@ -10,11 +10,10 @@ import torch
 from django.db.models import DecimalField, FloatField
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import CBC_VARS, FEATURES, eligible
+from ml.cohort import CBC_VARS, FEATURES, REFERENCE, eligible
 from ml.final_model import (
     Net,
     model_file_path,
-    standardization_tensor,
     write_contents,
 )
 from tests.conftest import World
@@ -23,7 +22,6 @@ from web.hospital.analyser.models import Participant
 from web.hospital.deployment.model_files import sha256
 from web.hospital.deployment.models import Deployment, TargetSensitivity
 from web.hospital.lab.models import (
-    LabOrderDetails,
     Sample,
     ScreeningResult,
     TestRequest,
@@ -37,7 +35,11 @@ NOW = datetime(2026, 10, 30, 11, 0, tzinfo=UTC)
 PRACTICE = "client"
 # The test model reads this one CBC value: high scores above the threshold, 0 below.
 DECIDING = CBC_VARS[0]
-SIDES = {"above": 20.0, "below": 0.0}
+# Standardized, the value is 20 deviations above the reference mean or at it.
+SIDES = {
+    "above": REFERENCE[DECIDING][0] + 20 * REFERENCE[DECIDING][1],
+    "below": REFERENCE[DECIDING][0],
+}
 pytestmark = pytest.mark.django_db
 
 scenarios("hospital/screening.feature")
@@ -75,15 +77,12 @@ TARGET_FOR = {0.4: 100, 0.5: 80}
 
 
 def write_model(directory: Path, run_id: str, local_auroc: float) -> None:
-    zeros = pd.Series(0.0, index=FEATURES)
     path = model_file_path(directory, run_id)
     path.unlink(missing_ok=True)  # "changed on disk" replaces the deployed file
     write_contents(
         path,
         {
             "state_dict": deciding_model(),
-            "mean": standardization_tensor(zeros),
-            "std": standardization_tensor(zeros + 1),
             "run_id": int(run_id),
             "stored_at": NOW.isoformat(),
             "public_auroc": 0.87,
@@ -142,14 +141,12 @@ def lab_sample(
     )
     world["test_request"] = TestRequest.objects.receive(
         practice=make_practice(PRACTICE),
-        details=LabOrderDetails(
-            sample_id=str(seqn),
-            test=test,
-            screened=screened,
-            registered_sex=sex,
-            age=age,
-            sample_age_hours=1,
-        ),
+        sample_id=str(seqn),
+        test=test,
+        screened=screened,
+        registered_sex=sex,
+        age=age,
+        sample_age_hours=1,
         now=NOW,
     )
 

@@ -80,10 +80,14 @@ class FinalModelsView(DataScientistRequiredMixin, TemplateView):
         }
         return {
             **super().get_context_data(**kwargs),
-            # Each final model paired with its release, or None if unreleased (the
-            # page then offers Release).
+            # Each final model with its release, or None if unreleased (the page
+            # then offers Release), and its run configuration, labelled.
             "final_models": [
-                (model, releases.get(model.run_id))
+                (
+                    model,
+                    releases.get(str(model.run_id)),
+                    SubmitRunForm.labelled(model.run_configuration),
+                )
                 for model in final_models(settings.FINAL_MODELS_DIR)
             ],
         }

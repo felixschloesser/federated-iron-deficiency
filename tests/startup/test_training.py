@@ -94,7 +94,7 @@ def not_whole(world: World, run_id: str, problem: str) -> None:
 def listed(world: World) -> list[str]:
     from web.startup.training.final_models import final_models
 
-    return [model.run_id for model in final_models(world["final_models_dir"])]
+    return [str(model.run_id) for model in final_models(world["final_models_dir"])]
 
 
 @then(parsers.re(r"the startup's final models are (?P<run_ids>.+)$"))
@@ -112,7 +112,7 @@ def final_model_shows(world: World, run_id: str, auroc: float) -> None:
     model = next(
         model
         for model in final_models(world["final_models_dir"])
-        if model.run_id == run_id
+        if str(model.run_id) == run_id
     )
     assert model.public_auroc == auroc
 
@@ -356,15 +356,19 @@ def server_app_keeps_configured(
 @then(parsers.parse('final model "{run_id}" shows run configuration "{shown}"'))
 def shows_configuration(world: World, run_id: str, shown: str) -> None:
     from web.startup.training.final_models import final_models
+    from web.startup.training.forms import SubmitRunForm
 
     [model] = [
         model
         for model in final_models(world["final_models_dir"])
-        if model.run_id == run_id
+        if str(model.run_id) == run_id
     ]
     # The page lists the parameters one per row; the scenario writes them on one line.
     assert (
-        ", ".join(f"{label} {value}" for label, value in model.run_configuration_items)
+        ", ".join(
+            f"{label} {value}"
+            for label, value in SubmitRunForm.labelled(model.run_configuration)
+        )
         == shown
     )
 

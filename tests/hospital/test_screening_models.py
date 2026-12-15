@@ -84,15 +84,13 @@ def holds(hospital: World, name: str) -> None:
 
 
 @then(
-    "it holds the weights, standardization, run ID, when it was stored, "
+    "it holds the weights, run ID, when it was stored, "
     "the AUROC on public data and the local validation"
 )
 def holds_metadata(hospital: World) -> None:
     screening_model = torch.load(hospital["path"])
     assert set(screening_model) == {
         "state_dict",
-        "mean",
-        "std",
         "run_id",
         "stored_at",
         "public_auroc",
@@ -176,7 +174,7 @@ def test_a_screening_model_screens_like_a_deployment(
 ) -> None:
     file = read(store(tmp_path, cohort, run_id=11))
     cbc = {var: float(cohort[var].iloc[0]) for var in CBC_VARS}
-    assert 0.0 <= probability(file.state_dict, file.mean, file.std, cbc, age=30) <= 1.0
+    assert 0.0 <= probability(file.state_dict, cbc, age=30) <= 1.0
 
 
 def test_a_stored_screening_model_reads_back_whole(

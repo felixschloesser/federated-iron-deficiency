@@ -4,10 +4,8 @@ them. A run can also train without the noise per record, which is what a
 hospital training alone does, and what every hospital did before the noise."""
 
 import copy
-import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from functools import reduce
-from pathlib import Path
 from typing import Literal, NamedTuple
 
 import pandas as pd
@@ -16,12 +14,11 @@ from opacus.data_loader import DPDataLoader
 from torch import nn
 
 from ml.final_model import Net
+from ml.run_configuration import default_run_configuration
 from ml.training import dataset_size, run_noise, train
 from ml.validation import SEED, load_data
 
-CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"][
-    "config"
-]
+CONFIG = default_run_configuration()
 
 
 # How a hospital with randomness trains, each adding one part of DP-SGD to the
@@ -109,21 +106,39 @@ def trained(
         if randomness is not None and protection == "sampled"
         else batches
     )
-    net.train()
-    criterion = nn.BCEWithLogitsLoss()
-    optimiser = torch.optim.Adam(
-        net.parameters(),
+    train_plain(
+        net,
+        loader,
+        epochs=epochs,
         lr=CONFIG["learning-rate"],
         weight_decay=CONFIG["weight-decay"],
     )
+    return net.state_dict()
+
+
+def train_plain(
+    net: nn.Module,
+    batches: Iterable[tuple[torch.Tensor, torch.Tensor]],
+    *,
+    epochs: int,
+    lr: float,
+    weight_decay: float,
+) -> None:
+    """Train `net` in place for `epochs` epochs over `batches` with Adam and the
+    binary cross-entropy the ClientApp uses, without the clipping or the noise.
+    The analyses train this way where a hospital trains alone or no protection
+    is measured; one loop keeps them training alike. `batches` is walked once per
+    epoch, so it must be re-iterable, a loader or a list and not a generator."""
+    net.train()
+    criterion = nn.BCEWithLogitsLoss()
+    optimiser = torch.optim.Adam(net.parameters(), lr=lr, weight_decay=weight_decay)
     for _ in range(epochs):
-        for features, labels in loader:
+        for features, labels in batches:
             if len(labels) == 0:  # A random draw can come up empty.
                 continue
             optimiser.zero_grad()
             criterion(net(features), labels).backward()
             optimiser.step()
-    return net.state_dict()
 
 
 def with_weights(state: dict[str, torch.Tensor]) -> Net:

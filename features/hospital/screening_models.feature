@@ -15,7 +15,7 @@ Feature: Screening models at each hospital
   Scenario: Each run's screening model is a file of its own
     When the hospital stores the screening model of run 11
     Then the hospital holds "11.pt"
-    And it holds the weights, standardization, run ID, when it was stored, the AUROC on public data and the local validation
+    And it holds the weights, run ID, when it was stored, the AUROC on public data and the local validation
     And it holds no threshold
 
   Scenario: Local validation is a confusion matrix at each score of the test split, and AUROC

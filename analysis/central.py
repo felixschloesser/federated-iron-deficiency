@@ -27,10 +27,9 @@ import torch
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
-from torch import nn
 from torch.utils.data import DataLoader
 
-from analysis.simulation import CONFIG, federated
+from analysis.simulation import CONFIG, federated, train_plain
 from ml.cohort import FEATURES
 from ml.dataset import cohorts
 from ml.final_model import Net
@@ -84,18 +83,13 @@ def results(split: int) -> dict[str, list[float]]:
                 generator=torch.Generator().manual_seed(seed),
                 drop_last=True,
             )
-            criterion = nn.BCEWithLogitsLoss()
-            optimiser = torch.optim.Adam(
-                net.parameters(),
+            train_plain(
+                net,
+                batches,
+                epochs=epochs,
                 lr=CONFIG["learning-rate"],
                 weight_decay=CONFIG["weight-decay"],
             )
-            net.train()
-            for _ in range(epochs):
-                for features, target in batches:
-                    optimiser.zero_grad()
-                    criterion(net(features), target).backward()
-                    optimiser.step()
             net.eval()
 
             def predict(rows: pd.DataFrame) -> Numbers:

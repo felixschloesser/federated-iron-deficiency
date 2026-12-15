@@ -5,7 +5,7 @@ import grpc
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from web.hospital.lab.models import LabOrderDetails, Practice, Sample, TestRequest
+from web.hospital.lab.models import Practice, Sample, TestRequest
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, timestamp, to_proto
 from web.shared.grpc.endpoint import start, with_database
@@ -19,23 +19,6 @@ def practice_of(context: grpc.ServicerContext) -> Practice:
     return registered_caller(context, Practice, "practice")
 
 
-def lab_order_details(request: messages_pb2.LabOrder) -> LabOrderDetails:
-    """Read a lab order part by part. A part left out becomes None, which
-    TestRequest.objects.receive then refuses."""
-    return LabOrderDetails(
-        sample_id=request.sample_id,
-        test=from_proto(request.test, messages_pb2.Test, Test),
-        screened=request.screened if request.HasField("screened") else None,
-        registered_sex=from_proto(
-            request.registered_sex, messages_pb2.RegisteredSex, RegisteredSex
-        ),
-        age=request.age if request.HasField("age") else None,
-        sample_age_hours=(
-            request.sample_age_hours if request.HasField("sample_age_hours") else None
-        ),
-    )
-
-
 class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):
     """Receives lab orders and hands out lab reports. Like a view, each method
     parses the message and then calls one model method."""
@@ -45,10 +28,23 @@ class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):
         self, request: messages_pb2.SendLabOrderRequest, context: grpc.ServicerContext
     ) -> messages_pb2.SendLabOrderResponse:
         practice = practice_of(context)
+        # A part left out becomes None, which receive then refuses.
+        order = request.lab_order
         try:
             TestRequest.objects.receive(
                 practice=practice,
-                details=lab_order_details(request.lab_order),
+                sample_id=order.sample_id,
+                test=from_proto(order.test, messages_pb2.Test, Test),
+                screened=order.screened if order.HasField("screened") else None,
+                registered_sex=from_proto(
+                    order.registered_sex, messages_pb2.RegisteredSex, RegisteredSex
+                ),
+                age=order.age if order.HasField("age") else None,
+                sample_age_hours=(
+                    order.sample_age_hours
+                    if order.HasField("sample_age_hours")
+                    else None
+                ),
                 now=timezone.now(),
             )
         except ValidationError as error:

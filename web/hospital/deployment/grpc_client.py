@@ -7,12 +7,10 @@ screening-models endpoint, says which screening models it already holds, and
 stores each new one with its local validation (model_files.py). The startup's
 code running at the hospital writes nothing here."""
 
-from dataclasses import dataclass
 from datetime import datetime
 
 import grpc
 import pandas as pd
-import torch
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
@@ -35,33 +33,6 @@ def unreachable(error: grpc.RpcError) -> bool:
         grpc.StatusCode.UNAVAILABLE,
         grpc.StatusCode.DEADLINE_EXCEEDED,
     }
-
-
-@dataclass(frozen=True)
-class OfferedScreeningModel:
-    """A screening model as the startup sends it, with every part present and its
-    weights already read."""
-
-    run_id: int
-    state_dict: dict[str, torch.Tensor]
-    public_auroc: float
-
-
-def offered_screening_model(
-    message: messages_pb2.ScreeningModel,
-) -> OfferedScreeningModel | None:
-    """The screening model in a message, or None if a part is missing or its
-    weights are unreadable or do not fit the network."""
-    if not message.run_id or not message.HasField("public_auroc"):
-        return None
-    state_dict = weights_from_bytes(message.weights)
-    if state_dict is None:
-        return None
-    return OfferedScreeningModel(
-        run_id=message.run_id,
-        state_dict=state_dict,
-        public_auroc=message.public_auroc,
-    )
 
 
 def fetch_screening_models(*, now: datetime) -> list[int]:
@@ -92,21 +63,25 @@ def fetch_screening_models(*, now: datetime) -> list[int]:
         cohort: pd.DataFrame | None = None
         stored = []
         for message in offered:
-            model = offered_screening_model(message)
-            if model is None:
+            # A screening model missing a part, or whose weights are unreadable
+            # or do not fit the network, is skipped.
+            if not message.run_id or not message.HasField("public_auroc"):
+                continue
+            state_dict = weights_from_bytes(message.weights)
+            if state_dict is None:
                 continue
             if cohort is None:
                 _, cohort, _ = read_training_cohort(cohort_dir, None)
             try:
                 store_fetched(
                     directory,
-                    run_id=model.run_id,
-                    state_dict=model.state_dict,
+                    run_id=message.run_id,
+                    state_dict=state_dict,
                     cohort=cohort,
-                    public_auroc=model.public_auroc,
+                    public_auroc=message.public_auroc,
                     stored_at=now,
                 )
             except FileExistsError:
                 continue
-            stored.append(model.run_id)
+            stored.append(message.run_id)
     return stored
