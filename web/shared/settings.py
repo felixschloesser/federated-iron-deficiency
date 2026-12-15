@@ -23,6 +23,9 @@ DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 # The roles that log in to this web app. Each party's module sets them, and each
 # role logs in to exactly one party (tests/quality/security/test_boundaries.py).
 ROLES: list[Role] = []
+# Each of those roles' header links as (URL name, label); the first is the page
+# the role lands on after logging in. Shared code names no party's pages.
+NAVIGATION: dict[Role, list[tuple[str, str]]] = {}
 # The party's name, shown on its pages and sent as its identity when it calls
 # another party. Without PARTY_NAME (outside the demo) it is "Demo", a name no
 # other party knows.
