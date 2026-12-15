@@ -132,6 +132,13 @@ class CheckForReportsView(GeneralPractitionerRequiredMixin, View):
         check = grpc_client.check_every_laboratory(now=timezone.now())
         for laboratory, error in check.failures:
             messages.error(request, grpc_client.failure(laboratory, error))
+        for laboratory, sample_ids in check.unstorable:
+            messages.warning(
+                request,
+                f"{len(sample_ids)} lab report{pluralize(len(sample_ids))} from"
+                f" {laboratory} could not be stored (sample"
+                f" {', '.join(sample_ids)}). Tell the administrator.",
+            )
         if len(check.failures) < check.asked:
             fetched = check.fetched
             messages.success(
