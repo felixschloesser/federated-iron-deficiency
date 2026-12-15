@@ -110,6 +110,11 @@ def laboratory_confirms_lab_order(world: World) -> None:
     world["order"].confirm(now=NOW)
 
 
+@given("the laboratory rejected the lab order")
+def laboratory_rejects_lab_order(world: World) -> None:
+    world["order"].reject(reason="age: This field is required.", now=NOW)
+
+
 @when("the laboratory confirms the sample's opt-out")
 @given("the laboratory confirmed the sample's opt-out")
 def laboratory_confirms_opt_out(world: World) -> None:

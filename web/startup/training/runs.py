@@ -6,7 +6,7 @@ import logging
 import subprocess
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, assert_never
@@ -14,6 +14,8 @@ from typing import Any, assert_never
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
+
+from ml.final_model import no_final_model_reason
 
 logger = logging.getLogger(__name__)
 # Below gunicorn's 30-second worker timeout, so the page can say what happened
@@ -196,6 +198,16 @@ def training_runs() -> list[TrainingRun]:
             code="superlink_unavailable",
         )
     runs = [TrainingRun.from_flower(run) for run in answer.get("runs", [])]
+    # Flower's details name a failure; the reason a run kept no final model is
+    # the ServerApp's marker in the final-models folder.
+    runs = [
+        replace(
+            run,
+            details=run.details
+            or no_final_model_reason(settings.FINAL_MODELS_DIR, run.run_id),
+        )
+        for run in runs
+    ]
     # Run IDs are random, so sort by submission time to put the newest first.
     return sorted(
         runs,

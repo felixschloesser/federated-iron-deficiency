@@ -23,3 +23,7 @@ Feature: The startup evaluates each round on public data
   Scenario: The startup keeps the final model with its AUROC on public data
     When the startup runs a training run of 3 rounds with the hospitals
     Then it keeps the final model with the AUROC of its weights on the public data
+
+  Scenario: A run in which no hospital trains keeps no final model
+    When the startup runs a training run in which no hospital trains
+    Then it keeps no final model and records that no hospital trained

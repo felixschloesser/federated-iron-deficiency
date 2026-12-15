@@ -13,7 +13,7 @@ from pytest_django import DjangoAssertNumQueries
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 from pytest_django.fixtures import Settings
 
-from ml.final_model import Net
+from ml.final_model import Net, no_model_marker_path
 from ml.training import keep_final_model
 from tests.startup.conftest import make_data_scientist
 from web.startup.training.forms import SubmitRunForm
@@ -134,6 +134,20 @@ def test_the_page_shows_each_training_runs_status(
     ):
         assertContains(response, cell, html=True)
     assertContains(response, "reload the page")
+
+
+@pytest.mark.usefixtures("data_scientist")
+def test_a_run_in_which_no_hospital_trained_says_so_in_its_details(
+    client: Client, monkeypatch: pytest.MonkeyPatch, final_models_dir: Path
+) -> None:
+    no_model_marker_path(final_models_dir, 7).touch()
+    answering(monkeypatch, {}, {"success": True, "runs": [RUNNING]})
+    response = client.get(reverse("training:runs"))
+    assertContains(
+        response,
+        '<td data-label="Details">no hospital trained: no final model kept</td>',
+        html=True,
+    )
 
 
 @pytest.mark.usefixtures("data_scientist")
