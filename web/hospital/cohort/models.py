@@ -186,7 +186,7 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
             raise ValidationError(
                 f"Every eligible past patient's lab record has trained in"
                 f" {RUNS_PER_PATIENT} runs, its whole privacy budget; a training"
-                " cohort can hold only lab records that arrive from now on.",
+                " cohort needs lab records that have not.",
                 code="budget_spent",
             )
         if not splits_hold_both_classes(rows):

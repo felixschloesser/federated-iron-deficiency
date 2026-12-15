@@ -104,6 +104,7 @@ Feature: A training run trains on one training cohort per hospital
     And run "2" trained its first round at the hospital
     When the laboratory director tries to provide the training cohort
     Then providing is refused with code "budget_spent"
+    And the refusal says "a training cohort needs lab records that have not"
 
   Scenario: New lab records can train after older ones are exhausted
     Given run "1" trained its first round at the hospital

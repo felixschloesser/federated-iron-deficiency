@@ -256,6 +256,11 @@ def provide_refused(world: World, code: str) -> None:
     assert [error.code for error in world["error"].error_list] == [code]
 
 
+@then(parsers.parse('the refusal says "{words}"'))
+def refusal_says(world: World, words: str) -> None:
+    assert words in str(world["error"].message)
+
+
 @then(parsers.parse("the training cohort holds {count:d} past patients"))
 def holds(count: int) -> None:
     from web.hospital.cohort.models import TrainingCohort
