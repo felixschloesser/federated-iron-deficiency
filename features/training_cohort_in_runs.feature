@@ -147,3 +147,29 @@ Feature: A training run trains on one training cohort per hospital
     And the laboratory director provided the training cohort
     When run "2" trains its first round at the hospital
     Then the training cohort has been charged 2 runs
+
+  Scenario: A run that restarted on another training cohort is charged to it too
+    A SuperNode restart loses the run's note of its training cohort, so the run
+    can train on a cohort the director provided since. It spends that cohort's
+    lab records' budget too.
+    Given run "1" trained its first round at the hospital
+    And the laboratory director provided a new training cohort after new lab records arrived
+    When run "1" trains its next round at the hospital
+    Then the training cohort has been charged 1 run
+
+  Scenario: A run charged to two training cohorts counts once for a lab record in both
+    A lab record in both trained in that run once, and the budget is per run.
+    Given run "1" trained its first round at the hospital
+    And the laboratory director provided a new training cohort after new lab records arrived
+    And run "1" trained its next round at the hospital
+    And lab records of 10 more eligible past patients arrived, 5 of them iron deficient
+    When the laboratory director provides the training cohort
+    Then the training cohort holds 535 past patients
+    And providing leaves out 0 past patients whose lab records trained in two runs
+
+  Scenario: Providing waits for a charge in progress
+    A run's charge that has begun is counted in the runs the new training cohort
+    allows, or one lab record could train in three runs.
+    Given lab records of 10 more eligible past patients arrived, 5 of them iron deficient
+    When run "1" trains its first round at the hospital while the laboratory director provides the training cohort
+    Then the provided training cohort allows 1 more run

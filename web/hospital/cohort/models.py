@@ -17,6 +17,7 @@ from django.db.models import Count, Q
 from ml.hospital.training_cohort import (
     RUNS_PER_PATIENT,
     budget_directory,
+    ledger_locked,
     remove_training_cohort,
     runs_charged,
     sha256,
@@ -181,7 +182,15 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         """Extract the training cohort from the lab records and make it the one
         the startup's code at this hospital reads, replacing any provided before.
         It leaves out the lab records that have trained in RUNS_PER_PATIENT
-        runs, and allows as many runs as its most charged record has left."""
+        runs, and allows as many runs as its most charged record has left. The
+        ledger is held from its read to the write of the cohort, so a charge
+        cannot land between them and go uncounted."""
+        # The hospital brings the folder; a fresh data folder has none yet.
+        budget_directory(directory).mkdir(parents=True, exist_ok=True)
+        with ledger_locked(budget_directory(directory)):
+            return self._provide(directory=directory, by=by, now=now)
+
+    def _provide(self, *, directory: Path, by: User, now: datetime) -> TrainingCohort:
         charged = runs_charged(budget_directory(directory))
         runs = self.runs_by_record(charged)
         exhausted = _exhausted(runs)

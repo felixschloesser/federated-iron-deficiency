@@ -14,10 +14,13 @@ records that have trained in RUNS_PER_PATIENT runs. Providing or withdrawing a
 training cohort replaces what is in the cohort's folder and leaves the ledger
 alone."""
 
+import fcntl
 import hashlib
 import math
 import os
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -29,6 +32,9 @@ RUNS_FILE = "runs"
 # The privacy budget's ledger: a line per training run that trained at this
 # hospital, its run ID, the epsilon it spent and its training cohort's SHA-256.
 LEDGER_FILE = "spent"
+# The file in the ledger's folder that serialises whoever reads the ledger to
+# act on it, across processes.
+LOCK_FILE = "lock"
 # The promise: over all training, whatever someone suspects about whether a
 # patient's record was used, everything the training reveals can raise those
 # odds at most tenfold. An epsilon of ln 10, at ml.hospital.training.DELTA.
@@ -117,6 +123,17 @@ def budget_directory(cohort_directory: Path) -> Path:
     training cohort's folder, so the ClientApp finds it from the data-path it
     already has."""
     return cohort_directory.parent / "budget"
+
+
+@contextmanager
+def ledger_locked(directory: Path) -> Iterator[None]:
+    """Hold the ledger in `directory` for one process: a charge from its read to
+    its write, providing a training cohort from its read to its write, so
+    neither acts on a ledger the other is about to change. flock is POSIX only;
+    the project runs on macOS and Linux."""
+    with (directory / LOCK_FILE).open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def runs_charged(directory: Path) -> dict[str, set[int]]:

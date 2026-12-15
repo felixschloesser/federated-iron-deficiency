@@ -186,7 +186,6 @@ def test_the_page_shows_the_lab_records_that_have_spent_their_privacy_budget(
     response = client.get(reverse("cohort:training_cohort"))
     assertContains(response, "at most tenfold")
     assertNotContains(response, "have trained in 2 runs")
-    budget_directory(cohort_dir).mkdir()
     digest, _, runs = read_training_cohort(cohort_dir, None)
     for run_id in (1, 2):
         charge(budget_directory(cohort_dir), run_id, digest, runs)

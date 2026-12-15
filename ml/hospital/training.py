@@ -1,7 +1,6 @@
 """Local training at each hospital: differential privacy per record, and the
 ledger that charges each run against its patients' budget."""
 
-import fcntl
 import functools
 import os
 import warnings
@@ -16,6 +15,7 @@ from torch import nn
 from ml.hospital.training_cohort import (
     RUN_BUDGET,
     RUNS_PER_PATIENT,
+    ledger_locked,
     record_spent,
     runs_charged,
 )
@@ -27,8 +27,6 @@ from ml.shared.validation import Loader
 # writes the run configuration. Each hospital derives it from the run as
 # configured and its own cohort's batches, so that the run spends RUN_BUDGET.
 MAX_GRADIENT_NORM = 1.0
-# The file in the ledger's folder that serialises charges across processes.
-LOCK_FILE = "lock"
 DELTA = 1e-5
 # How far below RUN_BUDGET the derived noise may leave a run's epsilon.
 TOLERANCE = 0.01
@@ -103,11 +101,13 @@ def charge(directory: Path, run_id: int, cohort: str, runs: int) -> None:
     again, as after an opt-out, does not reset that, or two runs on two cohorts
     that differ by one patient could single her out."""
     # Held from the read to the write, so two ClientApps cannot both see the
-    # last run free. flock is POSIX only; the project runs on macOS and Linux.
-    with (directory / LOCK_FILE).open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    # last run free.
+    with ledger_locked(directory):
         charged = runs_charged(directory)
-        if any(run_id in run_ids for run_ids in charged.values()):
+        # Charged to this cohort, not to any: a run that trains on another
+        # cohort after a restart (Flower's state, which notes the cohort, is
+        # lost) spends that cohort's lab records' budget too.
+        if run_id in charged.get(cohort, ()):
             return
         if len(charged.get(cohort, ())) >= runs:
             raise OverBudget(
