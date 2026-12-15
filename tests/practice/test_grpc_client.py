@@ -119,6 +119,25 @@ def test_a_rejected_lab_order_keeps_its_reason_and_is_sent_no_more(
     assert len(fake_laboratory.laboratory.callers) == 1
 
 
+def test_a_lab_order_the_laboratory_holds_differently_shows_as_rejected_with_why(
+    practice: Laboratory, fake_laboratory: Running
+) -> None:
+    """A conflicting resend is rejected like any other lab order: the order shows
+    the laboratory's reason."""
+    placed = place_cbc("Test Patient 1")
+    reason = (
+        "This lab order differs from the one received for this sample and test;"
+        " the hospital keeps the first."
+    )
+    fake_laboratory.laboratory.rejects[placed.sample.sample_id.value] = [
+        ("age", reason)
+    ]
+    grpc_client.send_pending_lab_orders(practice, now=NOW)
+    order = Order.objects.get(pk=placed.pk)
+    assert order.rejected_at == NOW
+    assert order.reason_for_rejection == f"age: {reason}"
+
+
 def test_a_rejected_lab_order_holds_back_no_other_and_reports_still_arrive(
     practice: Laboratory, fake_laboratory: Running
 ) -> None:
