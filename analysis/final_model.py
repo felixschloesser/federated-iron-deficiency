@@ -30,8 +30,8 @@ from analysis.membership import (
     rows_of,
 )
 from analysis.simulation import rounds
-from ml.dataset import cohorts
-from ml.validation import load_data
+from ml.shared.dataset import cohorts
+from ml.shared.validation import load_data
 
 
 def main() -> None:

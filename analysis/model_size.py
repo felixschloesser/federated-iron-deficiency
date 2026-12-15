@@ -12,7 +12,7 @@ and Boneh (2021, Sec. 4) write that "smaller models are not easier to train
 privately" and put a simple model's advantage down to how fast it converges.
 So this measures; it does not explain.
 
-Three models, each trained as the product trains (ml/training.py: the same
+Three models, each trained as the product trains (ml/hospital/training.py: the same
 clipping, batches and rounds) by the hospitals with enough past patients, at
 several learning rates, as a small model needs larger steps, and several noise
 levels. Per row: each hospital's AUROC on the rows it held out, minus that of
@@ -51,12 +51,12 @@ from torch import nn
 from analysis.alone import SEEDS, alone, held_out_auroc
 from analysis.noise import batches_of
 from analysis.simulation import CONFIG, averaged, train_plain
-from ml import training as product
-from ml.cohort import FEATURES
-from ml.dataset import CYCLES, cohorts
-from ml.final_model import Net
-from ml.training import dataset_size, train
-from ml.validation import load_data
+from ml.hospital import training as product
+from ml.hospital.training import dataset_size, train
+from ml.shared.cohort import FEATURES
+from ml.shared.dataset import CYCLES, cohorts
+from ml.shared.final_model import Net
+from ml.shared.validation import load_data
 
 LEARNING_RATES = (0.01, 0.03, 0.1)
 LEVELS = (None, 1.0, 2.0, 4.0)

@@ -15,6 +15,7 @@ COPY --chown=app pyproject.toml uv.lock /app/
 RUN --mount=from=ghcr.io/astral-sh/uv:0.13.6,source=/uv,target=/usr/local/bin/uv \
     --mount=type=cache,target=/tmp/.cache/uv,uid=1000,gid=1000 \
     uv sync --locked --only-group nhanes
-COPY --chown=app ml/__init__.py ml/cohort.py ml/dataset.py /app/ml/
+COPY --chown=app ml/__init__.py /app/ml/
+COPY --chown=app ml/shared/__init__.py ml/shared/cohort.py ml/shared/dataset.py /app/ml/shared/
 COPY --chown=app demo/__init__.py demo/nhanes.py /app/demo/
 COPY --chown=app demo/seeding/__init__.py demo/seeding/participants.py /app/demo/seeding/

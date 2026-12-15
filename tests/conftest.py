@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from web.shared.accounts.models import User
     from web.shared.accounts.roles import Role
-from ml.cohort import CBC_VARS
+from ml.shared.cohort import CBC_VARS
 
 # The compose project and what runs in it, for every test that needs Docker
 # (tests/compose_project.py): one project per test run, whichever folder asks.
@@ -75,7 +75,7 @@ def nhanes_rows() -> "pd.DataFrame":
             "age": age,
             **dict.fromkeys(CBC_VARS, float(group)),
             # Each copy a record of its own: a record's split follows its values
-            # (ml/validation.py), so identical copies would all share one.
+            # (ml/shared/validation.py), so identical copies would all share one.
             CBC_VARS[0]: group + copy / 1000,
             "LBXFER": ferritin,
             "CRP": None if ferritin is None else 1.0,

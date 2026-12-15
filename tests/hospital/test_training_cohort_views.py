@@ -164,8 +164,8 @@ def test_the_laboratory_director_finds_the_page() -> None:
 def test_the_page_shows_the_lab_records_that_have_spent_their_privacy_budget(
     client: Client, director: User, cohort_dir: Path
 ) -> None:
-    from ml.training import charge
-    from ml.training_cohort import budget_directory, read_training_cohort
+    from ml.hospital.training import charge
+    from ml.hospital.training_cohort import budget_directory, read_training_cohort
 
     make_lab_records(520, iron_deficient=20)
     TrainingCohort.objects.provide(

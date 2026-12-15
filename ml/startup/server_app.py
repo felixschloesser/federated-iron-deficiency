@@ -15,16 +15,16 @@ from flwr.common.logger import log
 from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg
 
-from ml.dataset import public_evaluation_rows
-from ml.final_model import (
+from ml.shared.dataset import public_evaluation_rows
+from ml.shared.final_model import Net
+from ml.shared.validation import evaluate_on
+from ml.startup.final_models import (
     NO_HOSPITAL_TRAINED,
-    Net,
     no_model_marker_path,
     startup_final_models,
     training_parameters,
     write_final_model,
 )
-from ml.validation import evaluate_on
 
 app = ServerApp()
 

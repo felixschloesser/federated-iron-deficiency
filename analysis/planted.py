@@ -28,7 +28,7 @@ Statistics, of each round's model sent and update received:
   other half judges.
 The attacker knows her values and her label, more than the startup has.
 
-Reported per canary and statistic, with the noise per record of ml/training.py:
+Reported per canary and statistic, with the noise per record of ml/hospital/training.py:
 the share of pairs, a run with her and a run without, put in the right order
 (AUC; 0.5 is guessing); the share of runs with her above the statistic that 1
 in 100 runs without her exceeds, which Carlini et al. ask for in place of an
@@ -60,7 +60,7 @@ spends an epsilon of ln 10 / 2, about 1.15), 40 tries:
   of, so she has no gradient for the noise to hide: she inflated a std of her
   hospital to more than three times, which changed how the model read every
   other record there. That is why the standardization is fixed now
-  (ml.cohort.REFERENCE).
+  (ml.shared.cohort.REFERENCE).
 The audit trains the honest model: a model the startup built to single a record
 out is not tried.
 
@@ -93,12 +93,12 @@ from torch import nn
 
 from analysis.simulation import CONFIG, rounds
 from analysis.simulation import Protection as WithRandomness
-from ml import validation
-from ml.cohort import FEATURES
-from ml.dataset import cohorts as cycle_cohorts
-from ml.final_model import Net
-from ml.training import DELTA, MAX_GRADIENT_NORM
-from ml.validation import SEED, load_data, split_frames, standardization
+from ml.hospital.training import DELTA, MAX_GRADIENT_NORM
+from ml.shared import validation
+from ml.shared.cohort import FEATURES
+from ml.shared.dataset import cohorts as cycle_cohorts
+from ml.shared.final_model import Net
+from ml.shared.validation import SEED, load_data, split_frames, standardization
 
 STATISTICS = ("loss drop", "loss", "gradient", "learned")
 # How many times as far from the cohort's mean the far-out canaries lie.
@@ -199,7 +199,7 @@ def trained_on(values: pd.Series, iron_deficient: int, seed: int = SEED) -> bool
 def in_training(canary: Canary) -> Canary:
     """The canary, nudged in its first value by the least amount that puts her
     in the training split: a record's split follows its own values
-    (ml/validation.py), and a canary outside training would never be trained on.
+    (ml/shared/validation.py), and a canary outside training would never be trained on.
     The nudge, a millionth at most, moves no other record."""
     for step in range(10_000):
         values = canary.values.copy()

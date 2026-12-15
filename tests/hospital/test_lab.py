@@ -11,7 +11,7 @@ from django.test import Client
 from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import CBC_VARS
+from ml.shared.cohort import CBC_VARS
 from tests.conftest import World
 from tests.hospital.conftest import make_practice, make_tube, receive_lab_order
 from web.hospital.analyser.models import Participant

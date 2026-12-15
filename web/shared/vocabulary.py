@@ -37,7 +37,7 @@ class Test(models.TextChoices):
 class ResultName(models.TextChoices):
     """The name of a measured value in a lab report: NHANES 2021–2023's label, with
     the NHANES variable as its value (CBC_L and FERTIN_L codebooks). The members
-    follow the order of ml.cohort.CBC_VARS, then ferritin; a test checks it."""
+    follow the order of ml.shared.cohort.CBC_VARS, then ferritin; a test checks it."""
 
     WHITE_BLOOD_CELL_COUNT = "LBXWBCSI", "White blood cell count"
     RED_BLOOD_CELL_COUNT = "LBXRBCSI", "Red blood cell count"

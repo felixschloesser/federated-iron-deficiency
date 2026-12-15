@@ -22,7 +22,7 @@ import torch
 from sklearn.metrics import roc_auc_score
 
 from analysis.simulation import rounds
-from ml.cohort import (
+from ml.shared.cohort import (
     FEATURES,
     FERRITIN_CUTOFF,
     INFLAMED_FERRITIN_CUTOFF,
@@ -30,8 +30,8 @@ from ml.cohort import (
     eligible,
     iron_deficient,
 )
-from ml.dataset import CYCLES, cohorts, participants
-from ml.validation import evaluate, load_data, split_frames
+from ml.shared.dataset import CYCLES, cohorts, participants
+from ml.shared.validation import evaluate, load_data, split_frames
 
 SEEDS = range(20)
 SENSITIVITY = 0.8

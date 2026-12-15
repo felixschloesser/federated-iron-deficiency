@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import TemplateView
 
-from ml.training_cohort import TrainingCohortUnavailable
+from ml.hospital.training_cohort import TrainingCohortUnavailable
 from web.hospital.cohort.models import IRON_DEFICIENCY
 from web.hospital.deployment.forms import TargetSensitivityForm
 from web.hospital.deployment.grpc_client import fetch_screening_models, unreachable

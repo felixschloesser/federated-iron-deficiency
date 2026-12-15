@@ -2,7 +2,7 @@ from typing import Any
 
 from django import forms
 
-from ml.run_configuration import default_run_configuration
+from ml.shared.run_configuration import default_run_configuration
 
 
 class SubmitRunForm(forms.Form):
@@ -18,7 +18,7 @@ class SubmitRunForm(forms.Form):
     )
     weight_decay = forms.FloatField(label="Weight decay", min_value=0.0, max_value=0.1)
     # At least 32: every batch gets the same noise whatever its size
-    # (ml/training.py), which drowns the gradient of a small one.
+    # (ml/hospital/training.py), which drowns the gradient of a small one.
     batch_size = forms.IntegerField(label="Batch size", min_value=32, max_value=1024)
     model_seed = forms.IntegerField(label="Seed", min_value=0, max_value=2**32 - 1)
 

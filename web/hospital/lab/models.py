@@ -12,7 +12,7 @@ from django.db import models, transaction
 from django.db.models import Exists, OuterRef
 from django_stubs_ext import WithAnnotations
 
-from ml.cohort import ELIGIBLE_AGES
+from ml.shared.cohort import ELIGIBLE_AGES
 from web.hospital.analyser import port as analyser
 from web.hospital.deployment.models import (
     DeployedScreeningModel,

@@ -17,8 +17,8 @@ import torch
 from torch.utils.data import DataLoader
 
 from analysis.simulation import rounds
-from ml.dataset import cohorts
-from ml.validation import evaluate, load_data
+from ml.shared.dataset import cohorts
+from ml.shared.validation import evaluate, load_data
 
 # Local epochs and rounds; the first is the default configuration.
 SETTINGS = ((1, 3), (1, 10), (1, 30), (5, 3), (5, 10), (20, 3), (50, 3))

@@ -1,5 +1,5 @@
 """What keeps a hospital's training private, each guarded by what would undo it
-(ml/training.py, ml/validation.py)."""
+(ml/hospital/training.py, ml/shared/validation.py)."""
 
 import os
 from collections.abc import Iterator
@@ -10,16 +10,16 @@ import pytest
 import torch
 from opacus import PrivacyEngine
 
-from ml import training
-from ml.cohort import FEATURES
-from ml.final_model import Net
-from ml.training import (
+from ml.hospital import training
+from ml.hospital.training import (
     MAX_GRADIENT_NORM,
     dataset_size,
     hospital_randomness,
     train,
 )
-from ml.validation import load_data
+from ml.shared.cohort import FEATURES
+from ml.shared.final_model import Net
+from ml.shared.validation import load_data
 
 # A noise multiplier to train with; a hospital derives its own (run_noise).
 NOISE = 1.0
@@ -77,7 +77,7 @@ def test_training_hands_opacus_the_noise_the_clipping_and_the_hospitals_randomne
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Pass: Opacus is given the noise it was handed and the clipping norm of
-    ml/training.py, is left to draw the batches at random, and draws both them
+    ml/hospital/training.py, is left to draw the batches at random, and draws both them
     and the noise from the generator the hospital passed in. This checks what
     is asked of Opacus, not what Opacus then does."""
     handed: dict[str, Any] = {}

@@ -3,7 +3,7 @@ model of a federated run than with one it could train alone (analysis/alone.py).
 
 A hospital would not accept a model worse than its own, so this bounds the
 privacy budget from below: the noise each hospital derives so that a run spends
-half of ln 10 (ml/training.py) must keep within it. The hospitals with enough
+half of ln 10 (ml/hospital/training.py) must keep within it. The hospitals with enough
 past patients train together, with the noise; a hospital with fewer fetches
 their model; each is compared with the network trained on its own cohort alone,
 without noise. Over 20 redrawn splits, as one split's draw moves a hospital's
@@ -23,7 +23,7 @@ before (an epsilon of 2.2 to 6.2 per run): -0.005, +0.007 and +0.007."""
 import pytest
 
 from analysis.alone import differences
-from ml.dataset import cohorts as cycle_cohorts
+from ml.shared.dataset import cohorts as cycle_cohorts
 
 pytestmark = pytest.mark.nhanes
 

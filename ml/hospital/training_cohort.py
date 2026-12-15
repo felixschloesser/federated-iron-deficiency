@@ -30,7 +30,7 @@ RUNS_FILE = "runs"
 LEDGER_FILE = "spent"
 # The promise: over all training, whatever someone suspects about whether a
 # patient's record was used, everything the training reveals can raise those
-# odds at most tenfold. An epsilon of ln 10, at ml.training.DELTA.
+# odds at most tenfold. An epsilon of ln 10, at ml.hospital.training.DELTA.
 LIFETIME_BUDGET = math.log(10)
 # The runs the promise covers, each spending an equal share of it: one training
 # and one retraining. Developing and tuning the model belongs on public data.
@@ -138,3 +138,26 @@ def record_spent(directory: Path, run_id: int, epsilon: float, cohort: str) -> N
     next run does not look."""
     with (directory / LEDGER_FILE).open("a") as ledger:
         ledger.write(f"{run_id} {epsilon!r} {cohort}\n")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    from ml.shared.cohort import FEATURES
+    from ml.shared.dataset import CYCLES, cohorts
+
+    parser = argparse.ArgumentParser(
+        description="Save each hospital's cohort as the training cohort a SuperNode's"
+        " data-path reads."
+    )
+    parser.add_argument("--out-dir", type=Path, default=Path("demo_data"))
+    args = parser.parse_args()
+
+    for partition_id, (cycle, rows) in enumerate(zip(CYCLES, cohorts(), strict=True)):
+        # Each hospital's cohort folder, with its privacy budget's beside it.
+        folder = args.out_dir / cycle / "cohort"
+        write_training_cohort(
+            rows[FEATURES + ["iron_deficient"]], folder, RUNS_PER_PATIENT
+        )
+        budget_directory(folder).mkdir(exist_ok=True)
+        print(f"Saved partition {partition_id} ({cycle}) to {folder}")

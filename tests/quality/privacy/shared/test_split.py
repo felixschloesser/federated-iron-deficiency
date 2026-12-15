@@ -3,9 +3,9 @@ report's R1 and R5: L4, D1 and U3)."""
 
 import pandas as pd
 
-from ml.cohort import FEATURES, REFERENCE
-from ml.training import dataset_size
-from ml.validation import load_data
+from ml.hospital.training import dataset_size
+from ml.shared.cohort import FEATURES, REFERENCE
+from ml.shared.validation import load_data
 
 
 def cohort(rows: int) -> pd.DataFrame:

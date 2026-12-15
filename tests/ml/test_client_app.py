@@ -1,5 +1,5 @@
 """What a hospital's ClientApp sends back and what it refuses, called as Flower
-calls it (ml/client_app.py), on a made-up training cohort on disk.
+calls it (ml/hospital/client_app.py), on a made-up training cohort on disk.
 
 In a process of its own: importing Flower raises a deprecation warning of
 Click's, which this suite would report as an error."""
@@ -20,10 +20,10 @@ import json, sys, time, tomllib
 from pathlib import Path
 import pandas as pd
 from flwr.app import ArrayRecord, ConfigRecord, Context, Message, Metadata, RecordDict
-from ml import client_app
-from ml.cohort import FEATURES
-from ml.final_model import Net
-from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+from ml.hospital import client_app
+from ml.shared.cohort import FEATURES
+from ml.shared.final_model import Net
+from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
 rows = pd.DataFrame(

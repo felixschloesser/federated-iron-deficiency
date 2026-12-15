@@ -1,10 +1,10 @@
 """The simulation's cohort holds whom the hospital's training cohort holds
-(ml/dataset.py)."""
+(ml/shared/dataset.py)."""
 
 import pandas as pd
 
-from ml.cohort import FEATURES, iron_deficient
-from ml.dataset import NEW_CYCLE_YEAR, build_cohort, in_cohort, public_rows
+from ml.shared.cohort import FEATURES, iron_deficient
+from ml.shared.dataset import NEW_CYCLE_YEAR, build_cohort, in_cohort, public_rows
 
 
 def test_a_woman_pregnant_at_the_exam_is_not_in_the_cohort() -> None:

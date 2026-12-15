@@ -14,7 +14,7 @@ from typing import assert_never
 
 import pandas as pd
 
-from ml.cohort import CBC_VARS, ELIGIBLE_SEX, eligible, iron_deficient
+from ml.shared.cohort import CBC_VARS, ELIGIBLE_SEX, eligible, iron_deficient
 
 # Patients per practice unless nhanes-download's --pair gives another number;
 # the groups share them.

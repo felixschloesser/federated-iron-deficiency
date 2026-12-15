@@ -1,9 +1,9 @@
 """Whether the model still learns under the noise per record: the AUROC on
-public data (ml.dataset.public_evaluation_rows, the 2021–2023 women the
+public data (ml.shared.dataset.public_evaluation_rows, the 2021–2023 women the
 startup evaluates each round on) of each round's model, federated over the
 hospitals that train: with standard training (nothing clipped or noised), with
 DP-SGD's random batches, with clipping too, and with the noise each derives
-(ml/training.py), as for the
+(ml/hospital/training.py), as for the
 planted record (analysis/planted.py). Per round, the mean over SEEDS and the
 range.
 
@@ -23,8 +23,8 @@ import numpy as np
 import torch
 
 from analysis.simulation import Protection, rounds
-from ml.dataset import cohorts, public_evaluation_rows
-from ml.validation import evaluate_on
+from ml.shared.dataset import cohorts, public_evaluation_rows
+from ml.shared.validation import evaluate_on
 
 SEEDS = range(5)
 

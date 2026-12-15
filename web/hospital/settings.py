@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from ml.training_cohort import budget_directory
+from ml.hospital.training_cohort import budget_directory
 from web.shared.accounts.roles import Role
 from web.shared.settings import *
 

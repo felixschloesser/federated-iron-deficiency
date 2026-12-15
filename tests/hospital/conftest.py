@@ -3,7 +3,7 @@ its endpoint records, its analyser stand-in, and screening models as they arrive
 
 from typing import TYPE_CHECKING
 
-from ml.cohort import FEATURES
+from ml.shared.cohort import FEATURES
 from tests.conftest import make_user
 from tests.django_settings import use_test_settings
 from web.shared.vocabulary import RegisteredSex
@@ -45,7 +45,7 @@ def make_practice(name: str = "Practice") -> "Practice":
 def make_tube() -> "Participant":
     """What a new patient's samples would measure at the hospital's analyser
     stand-in: placeholder CBC values and ferritin. Its number starts their sample IDs."""
-    from ml.cohort import CBC_VARS
+    from ml.shared.cohort import CBC_VARS
     from web.hospital.analyser.models import Participant
 
     return Participant.objects.create(
@@ -92,7 +92,7 @@ def write_screening_model(
     with `validation`, its confusion matrix at each threshold."""
     import torch
 
-    from ml.final_model import Net
+    from ml.shared.final_model import Net
 
     contents = {
         "state_dict": Net(n_features=n_features).state_dict(),
@@ -122,7 +122,7 @@ def make_lab_records(
     """`count` past patients' lab records, the first `iron_deficient` with ferritin
     below the cutoff; each CBC differs, so each record does. Each is of a sample
     of its own, sent by the practice "Past practice"."""
-    from ml.cohort import CBC_VARS
+    from ml.shared.cohort import CBC_VARS
     from web.hospital.cohort.models import LabRecord
     from web.hospital.lab.models import Practice, Sample
 
@@ -160,7 +160,7 @@ def found_cohort(directory: "Path") -> "pd.DataFrame | None":
     folder, or None when it finds none."""
     import pandas as pd
 
-    from ml.training_cohort import COHORT_FILE
+    from ml.hospital.training_cohort import COHORT_FILE
 
     training_cohorts = (
         [path for path in directory.iterdir() if path.is_dir()]

@@ -5,7 +5,7 @@
 It writes one folder per party (demo/README.md). It runs in the only demo
 container that reaches the internet, and that container mounts no party's volume.
 
-Each --pair names a hospital's NHANES cycles (a key of ml.dataset.CYCLES), the
+Each --pair names a hospital's NHANES cycles (a key of ml.shared.dataset.CYCLES), the
 hospital and the practice that shares them, by folder name, and how many
 patients the practice seeds. demo/compose.yaml passes
 the pairs, so this script holds no list of parties and its image needs no
@@ -16,7 +16,7 @@ participants its analyser stand-in measures; that pool is the same at every
 hospital. A practice's folder holds its stock of sample IDs, drawn from the
 pool, its patients (demo/seeding/participants.py), and the past samples some of
 them sent the paired hospital. The startup's folder holds the public data its
-ServerApp evaluates each round's model on (ml.dataset.public_evaluation_rows).
+ServerApp evaluates each round's model on (ml.shared.dataset.public_evaluation_rows).
 The pairs come in the practices' name order:
 every hospital registers all of them and attributes its past samples to them in
 turn, so a practice's share is every len(pairs)-th.
@@ -36,15 +36,15 @@ from pathlib import Path
 import pandas as pd
 
 from demo.seeding.participants import past_samples, patients, pool, stock
-from ml import dataset
+from ml.shared import dataset
 
 ROOT = Path(__file__).resolve().parents[1]
 # The files that decide the extracts' contents. When any of them changes, the
 # extracts are written again, from huggingface_hub's cache, so nothing is
 # downloaded twice.
 SOURCES = (
-    "ml/cohort.py",
-    "ml/dataset.py",
+    "ml/shared/cohort.py",
+    "ml/shared/dataset.py",
     "demo/nhanes.py",
     "demo/seeding/participants.py",
 )

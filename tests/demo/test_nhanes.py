@@ -6,10 +6,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import ml.dataset
+import ml.shared.dataset
 from demo import nhanes
 from demo.seeding.participants import PAST_SAMPLES, SAMPLE_IDS_PER_PATIENT
-from ml.cohort import CBC_VARS
+from ml.shared.cohort import CBC_VARS
 
 PEOPLE = [
     ("Female", 30, 8.0),
@@ -171,23 +171,23 @@ def test_only_some_patients_hold_a_past_sample() -> None:
 def test_extracts_made_by_the_same_code_are_kept(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(ml.dataset, "participants", lab_records)
+    monkeypatch.setattr(ml.shared.dataset, "participants", lab_records)
     monkeypatch.setattr(nhanes, "nhanes_2021_2023", participants_2021_2023)
-    monkeypatch.setattr(ml.dataset, "public_evaluation_rows", public_rows)
+    monkeypatch.setattr(ml.shared.dataset, "public_evaluation_rows", public_rows)
     assert nhanes.download(tmp_path, PAIRS) is True
     assert all((tmp_path / path).is_file() for path in nhanes.expected(PAIRS))
 
     def offline(*_: object) -> pd.DataFrame:
         raise AssertionError("downloaded again")
 
-    monkeypatch.setattr(ml.dataset, "participants", offline)
+    monkeypatch.setattr(ml.shared.dataset, "participants", offline)
     monkeypatch.setattr(nhanes, "nhanes_2021_2023", offline)
-    monkeypatch.setattr(ml.dataset, "public_evaluation_rows", offline)
+    monkeypatch.setattr(ml.shared.dataset, "public_evaluation_rows", offline)
     assert nhanes.download(tmp_path, PAIRS) is False
     # A missing extract, or other code, makes them again.
-    monkeypatch.setattr(ml.dataset, "participants", lab_records)
+    monkeypatch.setattr(ml.shared.dataset, "participants", lab_records)
     monkeypatch.setattr(nhanes, "nhanes_2021_2023", participants_2021_2023)
-    monkeypatch.setattr(ml.dataset, "public_evaluation_rows", public_rows)
+    monkeypatch.setattr(ml.shared.dataset, "public_evaluation_rows", public_rows)
     (tmp_path / nhanes.expected(PAIRS)[0]).unlink()
     assert nhanes.download(tmp_path, PAIRS) is True
     (tmp_path / nhanes.FINGERPRINT).write_text("older code")

@@ -3,14 +3,14 @@ model's pooled validation AUROC at lifetime budgets from an epsilon of 0.25
 to 20, against no noise. Below 0.25 Opacus's accountant fails at the noise it
 would take.
 
-The noise is found as ml.training.noise_for finds it, but over RDP orders up to
+The noise is found as ml.hospital.training.noise_for finds it, but over RDP orders up to
 512: at the strict budgets the best order lies beyond Opacus's default 63, whose
 bound would then ask for more noise than needed. At ln 10 the orders give the
 same noise as the product's.
 
 A record's lifetime budget is split over RUNS_PER_PATIENT runs, as the product
-splits ln 10 (ml.training_cohort). For each budget, every hospital derives its
-noise for one run as the product does (ml.training.noise_for); the run trains
+splits ln 10 (ml.hospital.training_cohort). For each budget, every hospital derives its
+noise for one run as the product does (ml.hospital.training.noise_for); the run trains
 with it, and the AUROC is pooled over the validation splits of every hospital.
 Mean ± standard deviation over SEEDS.
 
@@ -36,12 +36,12 @@ import torch
 from opacus.accountants import RDPAccountant
 from sklearn.metrics import roc_auc_score
 
-import ml.training as product
+import ml.hospital.training as product
 from analysis import simulation
 from analysis.simulation import CONFIG, rounds
-from ml.dataset import cohorts
-from ml.training_cohort import RUNS_PER_PATIENT
-from ml.validation import evaluate, load_data
+from ml.hospital.training_cohort import RUNS_PER_PATIENT
+from ml.shared.dataset import cohorts
+from ml.shared.validation import evaluate, load_data
 
 LIFETIME_BUDGETS = (0.25, 0.5, 1.0, math.log(10), 5.0, 10.0, 20.0)
 SEEDS = range(10)
@@ -50,7 +50,7 @@ LIFETIME = math.log(10)
 
 
 def budget(noise: float, batches: int, steps: int) -> float:
-    """ml.training.budget, searching ORDERS."""
+    """ml.hospital.training.budget, searching ORDERS."""
     accountant = RDPAccountant()
     for _ in range(steps):
         accountant.step(noise_multiplier=noise, sample_rate=1 / batches)
@@ -58,7 +58,7 @@ def budget(noise: float, batches: int, steps: int) -> float:
 
 
 def noise_for(batches: int, steps: int) -> float:
-    """ml.training.noise_for at the lifetime budget this process spends."""
+    """ml.hospital.training.noise_for at the lifetime budget this process spends."""
     run_budget = LIFETIME / RUNS_PER_PATIENT
     below, noise = 0.0, 1.0
     while budget(noise, batches, steps) > run_budget:
@@ -73,7 +73,7 @@ def noise_for(batches: int, steps: int) -> float:
 
 
 def run_noise(*, batches: int, epochs: int, rounds: int, trained: int) -> float:
-    """ml.training.run_noise with noise_for over ORDERS, for the simulated runs."""
+    """ml.hospital.training.run_noise with noise_for over ORDERS, for the simulated runs."""
     return noise_for(batches, rounds * epochs * batches)
 
 

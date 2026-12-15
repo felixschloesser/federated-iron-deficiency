@@ -111,7 +111,7 @@ services:
   # A hospital's SuperNode. Its ClientApp, the startup's code running at the
   # hospital, mounts only the cohort folder, read-only, and beside it the
   # privacy budget's ledger folder, the one place at the hospital it can write
-  # (ml/training.py, charge); its network reaches nothing but the SuperNode
+  # (ml/hospital/training.py, charge); its network reaches nothing but the SuperNode
   # (tests/quality/security/test_running_containers.py). Both folders belong
   # to the hospital; the hospital's image brings them. A SuperNode is ready
   # when its ClientApp can connect.

@@ -1,13 +1,13 @@
-"""How ml/validation.py splits a cohort into training, validation and test rows."""
+"""How ml/shared/validation.py splits a cohort into training, validation and test rows."""
 
 import pandas as pd
 import pytest
 import torch
 
 from analysis.planted import trained_on
-from ml.cohort import FEATURES
-from ml.final_model import Net
-from ml.validation import auroc, split_frames
+from ml.shared.cohort import FEATURES
+from ml.shared.final_model import Net
+from ml.shared.validation import auroc, split_frames
 
 
 def cohort(rows: int, deficient_every: int = 2) -> pd.DataFrame:

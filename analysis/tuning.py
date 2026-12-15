@@ -32,9 +32,14 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from analysis.simulation import CONFIG, averaged, train_plain
-from ml.dataset import cohorts
-from ml.final_model import Net
-from ml.validation import SEED, TabularDataset, split_frames, standardized_dataset
+from ml.shared.dataset import cohorts
+from ml.shared.final_model import Net
+from ml.shared.validation import (
+    SEED,
+    TabularDataset,
+    split_frames,
+    standardized_dataset,
+)
 
 REPEATS, FOLDS, GAP_LIMIT = 3, 5, 0.10
 NAMES = ("learning rate", "local epochs", "rounds", "weight decay")

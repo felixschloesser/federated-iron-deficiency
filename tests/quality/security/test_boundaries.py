@@ -15,15 +15,15 @@ ROOT = Path(__file__).resolve().parents[3]
 PARTIES = ("hospital", "practice", "startup")
 # The parts of the Flower app any web code may import: the cohort's terms and
 # the dataset's loaders.
-SHARED_ML = {"ml.cohort", "ml.dataset"}
-# The hospital also writes its training cohort and validates and runs the
-# screening models it fetches; the startup reads its own final models and the
-# default run configuration it submits runs with, and nothing of the training.
-PARTY_ML = {
-    "hospital": SHARED_ML
-    | {"ml.final_model", "ml.inference", "ml.training_cohort", "ml.validation"},
-    "practice": SHARED_ML,
-    "startup": SHARED_ML | {"ml.final_model", "ml.run_configuration"},
+SHARED_ML = {"ml.shared.cohort", "ml.shared.dataset"}
+# A party's web code also imports, whole, the packages of the Flower app that
+# serve it: the hospital's own (it writes its training cohort and runs the
+# screening models it fetches), the startup's own (its final models and the
+# default run configuration), and what both sides share. The practice has none.
+PARTY_ML_PACKAGES = {
+    "hospital": ("ml.shared", "ml.hospital"),
+    "practice": (),
+    "startup": ("ml.shared", "ml.startup"),
 }
 ANALYSER_PORT = {"web.hospital.analyser", "web.hospital.analyser.port"}
 
@@ -74,15 +74,40 @@ def test_no_party_imports_another_partys_code() -> None:
 
 @pytest.mark.parametrize("party", [*PARTIES, "shared"])
 def test_web_code_imports_only_its_partys_part_of_the_flower_app(party: str) -> None:
-    """Pass: web/<party>/ imports from ml/ only the modules PARTY_ML allows it
-    (web/shared/ only SHARED_ML)."""
-    allowed = PARTY_ML.get(party, SHARED_ML)
+    """Pass: web/<party>/ imports from ml/ only the modules of SHARED_ML and of
+    the packages PARTY_ML_PACKAGES names for it (web/shared/ only SHARED_ML)."""
+    packages = PARTY_ML_PACKAGES.get(party, ())
     found = [
         f"{path.relative_to(ROOT)}:{line}: imports {module}"
         for path in sources(f"web/{party}")
         for line, module in imports(path)
-        if module.split(".")[0] == "ml" and module not in allowed
+        if module.split(".")[0] == "ml"
+        and module not in SHARED_ML
+        and module.rsplit(".", 1)[0] not in packages
     ]
+    assert found == []
+
+
+def test_the_flower_apps_sides_do_not_import_each_other() -> None:
+    """Pass: inside ml/, nothing in shared/ imports ml.hospital or ml.startup,
+    hospital/ and startup/ do not import each other, and the plain ml package
+    imports nothing from its subpackages."""
+    sides = ("shared", "hospital", "startup")
+    forbidden = {
+        "shared": ("ml.hospital", "ml.startup"),
+        "hospital": ("ml.startup",),
+        "startup": ("ml.hospital",),
+    }
+    found = []
+    for path in sources("ml"):
+        rel = path.relative_to(ROOT)
+        side = rel.parts[1] if rel.parts[1] in sides else None
+        banned = forbidden[side] if side else tuple(f"ml.{name}" for name in sides)
+        found += [
+            f"{rel}:{line}: imports {module}"
+            for line, module in imports(path)
+            if any(module == name or module.startswith(f"{name}.") for name in banned)
+        ]
     assert found == []
 
 
@@ -195,7 +220,7 @@ SUPPRESSIONS = ("# no" + "qa", "# type" + ": ignore", "filter" + "warnings")
 # comes from PyTorch's generator, as the cryptographic one it asks for has no
 # build for Python 3.13.
 ALLOWED_SUPPRESSION = (
-    "ml/training.py",
+    "ml/hospital/training.py",
     "warnings.filter" + 'warnings("ignore", message="Secure RNG turned off")',
 )
 

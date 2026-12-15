@@ -1,9 +1,9 @@
-"""Where the fixed standardization comes from (ml.cohort.REFERENCE)."""
+"""Where the fixed standardization comes from (ml.shared.cohort.REFERENCE)."""
 
 import pytest
 
-from ml.cohort import FEATURES, REFERENCE, eligible
-from ml.dataset import new_cycle_participants
+from ml.shared.cohort import FEATURES, REFERENCE, eligible
+from ml.shared.dataset import new_cycle_participants
 
 pytestmark = pytest.mark.nhanes
 

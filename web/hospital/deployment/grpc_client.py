@@ -14,12 +14,12 @@ import pandas as pd
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from ml.final_model import model_file_paths, weights_from_bytes
-from ml.training_cohort import (
+from ml.hospital.training_cohort import (
     TrainingCohortUnavailable,
     read_training_cohort,
     training_cohorts,
 )
+from ml.shared.final_model import model_file_paths, weights_from_bytes
 from web.hospital.deployment.model_files import store_fetched
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.identity import calling_as

@@ -33,7 +33,7 @@ practitioner's **practice**, the **hospital** (its laboratory), and the
 | startup → hospital | screening model | a released final model's weights and its AUROC on public data; never its run configuration | gRPC, `FetchNewScreeningModels` |
 
 The messages are defined in `web/shared/grpc/messages.proto`; the Flower ones
-in `ml/server_app.py` and `ml/client_app.py`. Every gRPC call is made by the
+in `ml/startup/server_app.py` and `ml/hospital/client_app.py`. Every gRPC call is made by the
 practice or the hospital, which names itself by its name's slug; the demo
 leaves out mutual TLS.
 
@@ -115,7 +115,7 @@ beside it, which must exist. To write one per hospital from NHANES instead
 (`demo_data/2005-2010/cohort`, ..., each with its `budget` folder):
 
 ```shell
-python -m ml.dataset --out-dir demo_data
+python -m ml.hospital.training_cohort --out-dir demo_data
 ```
 
 Then start each SuperNode with its folder:
@@ -186,7 +186,7 @@ v1.3.0:
   with the standardization and a local validation on its held-out split:
   the confusion matrix at each threshold from 0.05 to 0.95, and AUROC. Each
   hospital decides which screening model to deploy, and at which threshold.
-- **Screening at the hospital.** `ml/inference.py` gives a CBC's probability of
+- **Screening at the hospital.** `ml/hospital/inference.py` gives a CBC's probability of
   iron deficiency, which the hospital compares with its threshold. Only
   registered women aged 18–49 are scored, as the model was trained on them
   alone; the lab report says only whether ferritin is suggested.

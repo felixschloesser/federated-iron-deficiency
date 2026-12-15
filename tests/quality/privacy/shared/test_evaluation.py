@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[4]
 ASK_TO_EVALUATE = """
 import time
 from flwr.app import ArrayRecord, ConfigRecord, Context, Message, Metadata, RecordDict
-from ml import client_app
-from ml.final_model import Net
+from ml.hospital import client_app
+from ml.shared.final_model import Net
 
 message = Message(
     content=RecordDict({"arrays": ArrayRecord(Net().state_dict()),

@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from ml.final_model import model_file_path, read_final_model, weights_to_bytes
+from ml.shared.final_model import model_file_path, read_final_model, weights_to_bytes
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.endpoint import start, with_database
 from web.shared.grpc.identity import registered_caller

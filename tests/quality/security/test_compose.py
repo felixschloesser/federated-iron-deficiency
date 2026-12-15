@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from django.utils.text import slugify
 
-from ml.dataset import CYCLES
+from ml.shared.dataset import CYCLES
 
 ROOT = Path(__file__).resolve().parents[3]
 STARTUP_SERVICES = {
@@ -103,7 +103,7 @@ def setup_steps(party: str) -> list[list[str]]:
 
 
 def test_the_demo_pairs_exactly_the_hospitals_training_knows() -> None:
-    """Each hospital trains on its NHANES cycles (ml.dataset.CYCLES). Pass: compose
+    """Each hospital trains on its NHANES cycles (ml.shared.dataset.CYCLES). Pass: compose
     names each hospital's cycles once, in that order, each with a hospital and a practice
     whose web apps run."""
     assert [cycle for cycle, _, _, _ in pairs()] == list(CYCLES)

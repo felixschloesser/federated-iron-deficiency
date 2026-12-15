@@ -49,7 +49,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | stored sample | A sample the laboratory already holds; a later test is measured on it. | WHO LQMS 5-5, p. 68 |
 | analysed | A test request the analyser has measured. | Report |
 | screening | Running the deployed screening model on an analysed CBC to decide whether to suggest ferritin. | Report |
-| inference | The training code's word for the same step (`ml.inference`). | PyTorch docs |
+| inference | The training code's word for the same step (`ml.hospital.inference`). | PyTorch docs |
 | screened indication | A clinical indication for which the shared rule (`ClinicalIndication.is_screened`) screens a CBC; the practice decides, the laboratory never learns which. | Report, Data table |
 | not eligible | A CBC the screening does not cover: indication not screened, not female, or not aged 18–49. | Report, Use case |
 | screening result | Ferritin suggested, ferritin not suggested, not screened, or screening failed (no usable deployed screening model). | Report; "screening failed": project decision 2026-11-08 |

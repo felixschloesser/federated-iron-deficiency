@@ -15,7 +15,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import FEATURES
+from ml.shared.cohort import FEATURES
 from tests.conftest import World
 from tests.hospital.conftest import make_lab_records, make_laboratory_director
 
@@ -47,7 +47,10 @@ def provided(world: World, db: None, cohort_dir: Path) -> None:
 
 
 def read(world: World, cohort_dir: Path) -> None:
-    from ml.training_cohort import TrainingCohortUnavailable, read_training_cohort
+    from ml.hospital.training_cohort import (
+        TrainingCohortUnavailable,
+        read_training_cohort,
+    )
 
     try:
         world["noted"], world["rows"], _ = read_training_cohort(
@@ -112,8 +115,8 @@ def provided_new(world: World, cohort_dir: Path) -> None:
 def run_on(world: World, rounds: int, epochs: int, size: int) -> None:
     """What the ClientApp derives before a round trains: the noise of a run as
     configured, on this cohort's batches."""
-    from ml.training import run_noise
-    from ml.validation import load_data
+    from ml.hospital.training import run_noise
+    from ml.shared.validation import load_data
 
     rows = pd.DataFrame(
         {var: [float(row % 7) for row in range(size)] for var in FEATURES}
@@ -126,7 +129,7 @@ def run_on(world: World, rounds: int, epochs: int, size: int) -> None:
 
 @then("the run spends an epsilon of ln 10 / 2, at most 0.01 below it")
 def spends_half(world: World) -> None:
-    from ml.training import budget
+    from ml.hospital.training import budget
 
     ((noise, batches, steps),) = world["runs"]
     assert math.log(10) / 2 - 0.01 <= budget(noise, batches, steps) <= math.log(10) / 2
@@ -144,8 +147,8 @@ def charged(world: World, cohort_dir: Path, run_id: int) -> None:
     """What the ClientApp does before a round trains: read the training cohort
     and charge the run to the ledger beside it. The round is the same call
     whichever it is: the ledger, keyed by run ID, tells them apart."""
-    from ml.training import OverBudget, charge
-    from ml.training_cohort import budget_directory, read_training_cohort
+    from ml.hospital.training import OverBudget, charge
+    from ml.hospital.training_cohort import budget_directory, read_training_cohort
 
     digest, _, runs = read_training_cohort(cohort_dir, None)
     try:
@@ -173,8 +176,8 @@ def charged_at_once(
     import time
     from concurrent.futures import ThreadPoolExecutor
 
-    from ml.training import OverBudget, charge
-    from ml.training_cohort import (
+    from ml.hospital.training import OverBudget, charge
+    from ml.hospital.training_cohort import (
         budget_directory,
         read_training_cohort,
         record_spent,
@@ -184,7 +187,7 @@ def charged_at_once(
         time.sleep(0.2)
         record_spent(*args)
 
-    monkeypatch.setattr("ml.training.record_spent", slow_record_spent)
+    monkeypatch.setattr("ml.hospital.training.record_spent", slow_record_spent)
     digest, _, runs = read_training_cohort(cohort_dir, None)
 
     def attempt(run_id: int) -> OverBudget | None:
@@ -212,7 +215,7 @@ def refused(world: World, reason: str) -> None:
 
 @then(parsers.re(r"the training cohort has been charged (?P<count>\d+) runs?$"))
 def charged_runs(cohort_dir: Path, count: str) -> None:
-    from ml.training_cohort import budget_directory, runs_charged
+    from ml.hospital.training_cohort import budget_directory, runs_charged
     from web.hospital.cohort.models import TrainingCohort
 
     provided = TrainingCohort.objects.provided()

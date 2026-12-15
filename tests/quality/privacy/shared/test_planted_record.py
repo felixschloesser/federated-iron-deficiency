@@ -10,7 +10,7 @@ the startup tells every run with her from every run without (AUC 1.000), with
 the batches shuffled at random as without; with DP-SGD's random batches but
 no clipping or noise, 0.829; with each record's gradient clipped and the
 batches drawn at random, but no noise, 0.618; with the noise her hospital
-derives for a run of half of ln 10 (ml/training.py), 0.508 (all 2026-12-14). With 200 runs a side, guessing
+derives for a run of half of ln 10 (ml/hospital/training.py), 0.508 (all 2026-12-14). With 200 runs a side, guessing
 gives 0.5 with a standard error of about 0.03.
 
 What it shows: this attack finds her little better than a guess, where it found

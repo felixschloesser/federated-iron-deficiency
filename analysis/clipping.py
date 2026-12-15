@@ -1,17 +1,17 @@
-"""Which clipping length (ml.training.MAX_GRADIENT_NORM, the most any one
+"""Which clipping length (ml.hospital.training.MAX_GRADIENT_NORM, the most any one
 record's gradient may weigh in a step) trains the best model at a fixed privacy
 budget, chosen once on public data.
 
 Why public data: the clipping length changes no epsilon, only how much signal
 survives the noise, but every run on a hospital's cohort to compare lengths
 would spend that cohort's budget. So the lengths are compared on the eligible
-women of NHANES 2021–2023 (ml.dataset.NEW_CYCLE_YEAR), a cycle no hospital
+women of NHANES 2021–2023 (ml.shared.dataset.NEW_CYCLE_YEAR), a cycle no hospital
 trains on, with the cohorts' eligibility, features, label and standardization.
 
 How: for the whole public cohort and random samples of it the size of the two
 smaller hospitals' (620 and 855), the noise multiplier at which one default run
-spends an epsilon of ln 10 / 2 at ml.training.DELTA (half a tenfold promise,
-two runs per patient; ml.training.budget's accounting), found by bisection.
+spends an epsilon of ln 10 / 2 at ml.hospital.training.DELTA (half a tenfold promise,
+two runs per patient; ml.hospital.training.budget's accounting), found by bisection.
 With that noise, one hospital trains alone at each length over 50 redrawn
 splits (and samples), the split's seed also seeding the model, batches and
 noise; per length the validation AUROC, mean ± standard error, and its paired
@@ -44,12 +44,12 @@ import torch
 
 from analysis.noise import noise_and_budget
 from analysis.simulation import CONFIG, trained
-from ml import training as product
-from ml.cohort import FEATURES, iron_deficient
-from ml.dataset import NEW_CYCLE_YEAR, in_cohort, load_cycles
-from ml.final_model import Net
-from ml.training_cohort import RUN_BUDGET
-from ml.validation import evaluate, load_data
+from ml.hospital import training as product
+from ml.hospital.training_cohort import RUN_BUDGET
+from ml.shared.cohort import FEATURES, iron_deficient
+from ml.shared.dataset import NEW_CYCLE_YEAR, in_cohort, load_cycles
+from ml.shared.final_model import Net
+from ml.shared.validation import evaluate, load_data
 
 LENGTHS = (0.001, 0.01, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
 SIZES = (620, 855, None)  # None: the whole public cohort.
@@ -61,7 +61,7 @@ DECAYS = (CONFIG["weight-decay"], 0.0)
 
 def public_cohort() -> pd.DataFrame:
     """The eligible women of the cycle no hospital trains on, labelled as a
-    training cohort is (ml.dataset.build_cohort)."""
+    training cohort is (ml.shared.dataset.build_cohort)."""
     women = load_cycles(NEW_CYCLE_YEAR)
     women = women[in_cohort(women)]
     return women.assign(
@@ -106,7 +106,7 @@ def lengths(public: pd.DataFrame, rows: int) -> None:
     def cohort(seed: int) -> pd.DataFrame:
         return public.sample(n=rows, random_state=seed).reset_index(drop=True)
 
-    # The simulation derives the noise for the cohort itself (ml.training.run_noise).
+    # The simulation derives the noise for the cohort itself (ml.hospital.training.run_noise).
     noise, spent = noise_and_budget(rows)
     print(f"\n{rows} rows: noise {noise:.3f}, spending {spent:.3f}")
     ceiling = [validation_auroc(cohort(seed), seed, False) for seed in SEEDS]
