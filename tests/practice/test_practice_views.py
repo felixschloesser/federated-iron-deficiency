@@ -19,7 +19,7 @@ from tests.practice.conftest import (
     make_patient,
     suggest_ferritin_on,
 )
-from web.practice.models import Order, Patient
+from web.practice.ordering.models import Order, Patient
 from web.shared.accounts.models import User
 from web.shared.views import ServerErrorView
 from web.shared.vocabulary import RegisteredSex
@@ -158,7 +158,7 @@ def test_patient_page_says_for_how_many_samples_the_opt_out_is_confirmed(
     patient.collect_sample(laboratory=a_laboratory(), now=now)
     patient.opt_out_of_training(now=now)
     patient.samples.filter(pk=patient.samples.earliest("pk").pk).update(
-        opt_out_sent_at=now
+        opt_out_confirmed_at=now
     )
     response = logged_in(client, general_practitioner).get(patient_url(patient))
     assertContains(response, "A laboratory confirmed it for 1 of 2 samples.")
@@ -231,7 +231,7 @@ def test_patient_page_offers_ferritin_beside_a_suggestion(
     patient: Patient,
     django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
@@ -270,7 +270,7 @@ def test_patient_page_queries_do_not_grow_with_suggestions(
     patient: Patient,
     django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     logged_in(client, general_practitioner)
     for _ in range(2):
@@ -448,7 +448,7 @@ def test_an_order_that_would_be_refused_returns_to_the_patient(
 ) -> None:
     # Ferritin without a suggestion (features/practice/ordering.feature), then a test the sample has (features/practice/ordering.feature):
     # opening its order page goes back to the patient, with the refusal there.
-    from web.practice.models import NOT_SUGGESTED
+    from web.practice.ordering.models import NOT_SUGGESTED
 
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
@@ -517,7 +517,7 @@ def test_orders_index_names_each_orders_sample(
 def test_order_ferritin_names_its_sample_for_assistive_technology(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
@@ -538,7 +538,7 @@ def test_order_ferritin_names_its_sample_for_assistive_technology(
 def test_ferritin_ordered_beside_a_suggestion_shows_under_it(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
@@ -565,7 +565,7 @@ def test_ferritin_ordered_beside_a_suggestion_shows_under_it(
 def test_each_sample_is_a_details_block_and_only_the_newest_is_open(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
@@ -610,7 +610,7 @@ def test_patients_can_be_searched_by_name(
 def test_the_patients_list_marks_a_patient_awaiting_ferritin(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
@@ -640,7 +640,7 @@ def test_an_order_says_whether_its_lab_order_is_sent(
     response = client.get(patient_url(patient))
     assertContains(response, "<mark>Lab order not sent yet</mark>")
     assertNotContains(response, "Awaiting lab report")
-    Order.objects.update(sent_at="2026-10-30T12:00:00+00:00")
+    Order.objects.update(confirmed_at="2026-10-30T12:00:00+00:00")
     response = client.get(patient_url(patient))
     assertContains(response, "<mark>Awaiting lab report</mark>")
     assertNotContains(response, "not sent yet")
@@ -649,7 +649,7 @@ def test_an_order_says_whether_its_lab_order_is_sent(
 def test_with_several_laboratories_collecting_starts_with_the_choice(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     for name in ("UZ Leuven", "AZ Diest"):
         Laboratory.objects.create(name=name, address="127.0.0.1:1")
@@ -685,7 +685,7 @@ def test_with_several_laboratories_collecting_starts_with_the_choice(
 def test_the_choice_of_laboratory_starts_at_the_primary_one(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     for name in ("UZ Leuven", "AZ Diest"):
         Laboratory.objects.create(name=name, address="127.0.0.1:1")
@@ -703,7 +703,7 @@ def test_the_choice_of_laboratory_starts_at_the_primary_one(
 def test_with_one_laboratory_collecting_is_one_click(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     only = Laboratory.objects.create(name="AZ Diest", address="127.0.0.1:1")
     logged_in(client, general_practitioner)
@@ -759,7 +759,7 @@ def test_the_error_summary_links_to_the_laboratory_choice_on_the_page(
 ) -> None:
     """The summary's link lands on the choice: its first button, or the empty
     group of a practice not yet set up."""
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     for number in range(laboratories):
         Laboratory.objects.create(name=f"Lab {number}", address="127.0.0.1:1")

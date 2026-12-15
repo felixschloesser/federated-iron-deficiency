@@ -6,5 +6,5 @@ from web.shared.urls import *
 
 urlpatterns = [
     *urlpatterns,
-    path("practice/", include("web.practice.pages")),
+    path("practice/", include("web.practice.ordering.urls")),
 ]

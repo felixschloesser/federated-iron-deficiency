@@ -11,7 +11,7 @@ from pytest_bdd import given, parsers, scenario, scenarios, then, when
 
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory
-from web.practice.models import ClinicalIndication, Order, Sample, SampleId
+from web.practice.ordering.models import ClinicalIndication, Order, Sample, SampleId
 from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
@@ -139,7 +139,7 @@ def order_refused_on(world: World, code: str, field: str) -> None:
     )
 )
 def sample_has_lab_report(world: World, suggestion: str) -> None:
-    from web.practice.models import LabReport
+    from web.practice.ordering.models import LabReport
 
     sample = world["sample"]
     cbc = sample.place_order(
@@ -255,7 +255,7 @@ def numbered_sample(
 
 @given(parsers.parse('the practice works with laboratories "{first}" and "{second}"'))
 def laboratories(first: str, second: str) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     for name in (first, second):
         Laboratory.objects.create(name=name, address="127.0.0.1:1")
@@ -269,7 +269,7 @@ def laboratories(first: str, second: str) -> None:
 def collect_for(
     world: World, general_practitioner: str, patient: str, laboratory: str
 ) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     world["sample"] = world["patients"][patient].collect_sample(
         laboratory=Laboratory.objects.get(name=laboratory),
@@ -284,7 +284,7 @@ def sample_goes_to(world: World, laboratory: str) -> None:
 
 @when(parsers.parse('"{laboratory}" is made the primary laboratory'))
 def make_primary(laboratory: str) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     Laboratory.objects.add(
         name=laboratory,
@@ -295,7 +295,7 @@ def make_primary(laboratory: str) -> None:
 
 @then(parsers.parse('"{primary}" is the primary laboratory and "{other}" is not'))
 def is_primary(primary: str, other: str) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     laboratory = Laboratory.objects.primary()
     assert laboratory is not None
@@ -305,7 +305,7 @@ def is_primary(primary: str, other: str) -> None:
 
 @when("both are written straight to the database as primary")
 def both_primary(world: World) -> None:
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     try:
         with transaction.atomic():
