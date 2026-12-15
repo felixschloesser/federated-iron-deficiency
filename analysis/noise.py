@@ -1,5 +1,5 @@
 """What the noise per record buys, and what it costs: the noise each hospital
-derives so that one run spends half its promise (ml/training.py, run_noise).
+derives so that one run spends half its promise (ml/hospital/training.py, run_noise).
 
 Per hospital that trains: its past patients, the noise it derives for a run at
 the default configuration, and the epsilon that run spends, at delta 1e-5, from
@@ -14,7 +14,7 @@ Measured on the pinned NHANES revision (2026-12-14): the large, medium and
 small hospital (4,283, 855 and 620 past patients; 41, 8 and 6 batches) derive a
 noise of 1.37, 2.61 and 2.97, each run spending an epsilon of 1.146 to 1.150 of
 the 1.151 allowed. The planted record is found in 0.508 of pairs with the noise
-(1.000 without), and the validation AUROC, on the split of ml.validation.SEED
+(1.000 without), and the validation AUROC, on the split of ml.shared.validation.SEED
 alone, is 0.777 ± 0.003 (0.789 ± 0.001 without). At the fixed noise of 1.0
 before, a run spent 2.2, 5.4 and 6.2. About two minutes."""
 
@@ -26,9 +26,9 @@ from sklearn.metrics import roc_auc_score
 
 from analysis.planted import detected
 from analysis.simulation import CONFIG, rounds
-from ml import training as product
-from ml.dataset import CYCLES, cohorts
-from ml.validation import evaluate, load_data
+from ml.hospital import training as product
+from ml.shared.dataset import CYCLES, cohorts
+from ml.shared.validation import evaluate, load_data
 
 # 200 runs a side: at 20 the difference cannot be told apart.
 PLANTED_SEEDS = range(200)
@@ -37,7 +37,7 @@ SEEDS = range(5)
 
 def batches_of(cohort_size: int) -> int:
     """The batches an epoch draws, on average, from a cohort of that size: the
-    split assigns each record by its own values (ml.validation), 64% to
+    split assigns each record by its own values (ml.shared.validation), 64% to
     training on average, so a real cohort's count may differ by one."""
     kept = cohort_size - math.ceil(0.2 * cohort_size)
     return int((kept - math.ceil(0.2 * kept)) // CONFIG["batch-size"])
@@ -51,7 +51,7 @@ def noise_and_budget(cohort_size: int) -> tuple[float, float]:
 
 def noise_and_budget_of(batches: int) -> tuple[float, float]:
     """The noise a hospital with that many batches derives for one default run,
-    and the epsilon the run spends at it (ml.training.run_noise)."""
+    and the epsilon the run spends at it (ml.hospital.training.run_noise)."""
     steps = CONFIG["num-server-rounds"] * CONFIG["local-epochs"] * batches
     noise = product.noise_for(batches, steps)
     return noise, product.budget(noise, batches, steps)

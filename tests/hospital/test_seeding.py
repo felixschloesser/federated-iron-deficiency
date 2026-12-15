@@ -7,7 +7,7 @@ import pytest
 from pytest_django.fixtures import Settings
 
 from demo.seed import main
-from ml.cohort import CBC_VARS
+from ml.shared.cohort import CBC_VARS
 from tests.conftest import PEOPLE, write_extracts
 from web.hospital.analyser.models import Participant
 from web.hospital.lab.models import Practice
@@ -167,8 +167,8 @@ def test_a_hospital_seeding_again_after_its_records_spent_their_budget_starts(
     """A demo whose cohort has trained in two runs must start again: the setup
     job finds nothing new to provide, as when the lab records are unchanged,
     rather than failing every start."""
-    from ml.training import charge
-    from ml.training_cohort import budget_directory, read_training_cohort
+    from ml.hospital.training import charge
+    from ml.hospital.training_cohort import budget_directory, read_training_cohort
 
     settings.TRAINING_COHORT_DIR = tmp_path / "cohort"
     path = lab_records_file(tmp_path, deficient=20, sound=500)

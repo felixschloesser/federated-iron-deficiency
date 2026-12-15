@@ -14,7 +14,8 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.6,source=/uv,target=/usr/local/bin/uv
     --mount=type=cache,target=/home/app/.cache/uv,uid=1000,gid=1000 \
     uv sync --locked --only-group web
 COPY --chown=app manage.py /app/
-COPY --chown=app ml/__init__.py ml/cohort.py /app/ml/
+COPY --chown=app ml/__init__.py /app/ml/
+COPY --chown=app ml/shared/__init__.py ml/shared/cohort.py /app/ml/shared/
 COPY --chown=app web/__init__.py /app/web/
 COPY --chown=app web/shared/ /app/web/shared/
 COPY --chown=app web/practice/ /app/web/practice/

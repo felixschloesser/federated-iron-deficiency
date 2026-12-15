@@ -265,7 +265,7 @@ def write_nhanes_extracts(folder: Path) -> None:
 
     from demo.nhanes import PUBLIC_DATA
     from demo.seeding.participants import patients, pool, stock
-    from ml.cohort import FEATURES
+    from ml.shared.cohort import FEATURES
     from tests.conftest import nhanes_rows
 
     (folder / PUBLIC_DATA).parent.mkdir(parents=True, exist_ok=True)
@@ -297,17 +297,17 @@ def in_party(compose: Compose, service: str, script: str) -> str:
 def synthetic_cohort(hospital: str) -> str:
     """Python that gives a hospital a synthetic cohort the real ClientApp trains
     on, as if its laboratory director provided it from new lab records
-    (ml.training_cohort writes it), and an empty screening-models folder: random
+    (ml.hospital.training_cohort writes it), and an empty screening-models folder: random
     values in the real columns, both labels; what a model learns from it is no
     matter."""
     return (
         "; hospital = Path('/data');"
         " (hospital / 'screening-models').mkdir(exist_ok=True);"
         " import numpy as np, pandas as pd;"
-        " from ml.cohort import FEATURES; rng = np.random.default_rng(0);"
+        " from ml.shared.cohort import FEATURES; rng = np.random.default_rng(0);"
         " frame = pd.DataFrame(rng.normal(size=(520, len(FEATURES))), columns=FEATURES);"
         " frame['iron_deficient'] = rng.integers(0, 2, size=520);"
-        " from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort;"
+        " from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort;"
         " write_training_cohort(frame, hospital / 'cohort', RUNS_PER_PATIENT)"
     )
 

@@ -11,7 +11,7 @@ from web.shared.vocabulary import ResultName, Test
 
 class Participant(models.Model):
     seqn = models.PositiveIntegerField(unique=True)
-    # The 13 CBC values keyed by NHANES variable name (ml.cohort.CBC_VARS).
+    # The 13 CBC values keyed by NHANES variable name (ml.shared.cohort.CBC_VARS).
     cbc = models.JSONField()
     ferritin = models.FloatField()
 

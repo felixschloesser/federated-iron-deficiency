@@ -31,11 +31,13 @@ import pandas as pd
 from flwr.app import ArrayRecord, Context, Message, RecordDict
 from flwr.serverapp import Grid
 from flwr.supercore.task_identity import TaskIdentity
-from ml import client_app, server_app
-from ml.cohort import FEATURES
-from ml.final_model import Net, model_file_path, no_final_model_reason, read_final_model
-from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
-from ml.validation import evaluate_on
+from ml.hospital import client_app
+from ml.startup import server_app
+from ml.shared.cohort import FEATURES
+from ml.shared.final_model import Net, model_file_path, read_final_model
+from ml.startup.final_models import no_final_model_reason
+from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+from ml.shared.validation import evaluate_on
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
 folder = Path(sys.argv[1])

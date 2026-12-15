@@ -10,11 +10,11 @@ import pytest
 import torch
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import CBC_VARS, FEATURES
-from ml.final_model import Net
-from ml.inference import probability
-from ml.training import dataset_size
-from ml.validation import load_data
+from ml.hospital.inference import probability
+from ml.hospital.training import dataset_size
+from ml.shared.cohort import CBC_VARS, FEATURES
+from ml.shared.final_model import Net
+from ml.shared.validation import load_data
 from tests.conftest import World
 from web.hospital.deployment.model_files import (
     ScreeningModel,

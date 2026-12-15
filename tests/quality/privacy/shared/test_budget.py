@@ -1,16 +1,16 @@
 """What one training run may spend of a past patient's privacy (the report's
 R1: DD2): the noise per record each hospital derives for a run, and
-the rounds it refuses (ml/training.py)."""
+the rounds it refuses (ml/hospital/training.py)."""
 
 import pandas as pd
 import pytest
 
 from analysis.noise import batches_of
 from analysis.simulation import CONFIG
-from ml.cohort import FEATURES
-from ml.training import OverBudget, budget, run_noise
-from ml.training_cohort import RUN_BUDGET
-from ml.validation import load_data
+from ml.hospital.training import OverBudget, budget, run_noise
+from ml.hospital.training_cohort import RUN_BUDGET
+from ml.shared.cohort import FEATURES
+from ml.shared.validation import load_data
 
 # The batches of the smallest hospital's training cohort, AZ Diest's.
 BATCHES = batches_of(620)

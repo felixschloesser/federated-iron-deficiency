@@ -13,13 +13,13 @@ from opacus import PrivacyEngine
 from opacus.accountants import RDPAccountant
 from torch import nn
 
-from ml.training_cohort import (
+from ml.hospital.training_cohort import (
     RUN_BUDGET,
     RUNS_PER_PATIENT,
     record_spent,
     runs_charged,
 )
-from ml.validation import Loader
+from ml.shared.validation import Loader
 
 # Differential privacy per record (DP-SGD): each record's gradient is clipped to
 # this norm, and each batch's sum gets Gaussian noise of a multiple of it. The

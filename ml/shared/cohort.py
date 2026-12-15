@@ -29,7 +29,7 @@ FEATURES = CBC_VARS + ["RIDAGEYR"]
 # hospital trains on (tests/ml/test_reference.py). Fixed here and not computed
 # from a hospital's own past patients, because a record that moves its
 # hospital's mean and std changes how the model reads every other record there,
-# and the noise added in training (ml/training.py) covers none of that: a record
+# and the noise added in training (ml/hospital/training.py) covers none of that: a record
 # with a value ten times too large was found in every run. The price is that a
 # hospital whose analyser reads off the others' no longer has that cancelled.
 REFERENCE = {

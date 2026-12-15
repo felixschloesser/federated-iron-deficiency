@@ -7,7 +7,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import CBC_VARS
+from ml.shared.cohort import CBC_VARS
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory, collect_and_order
 from web.practice.models import (

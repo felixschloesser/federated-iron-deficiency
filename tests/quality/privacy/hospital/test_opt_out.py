@@ -3,7 +3,7 @@ report's R5: U3)."""
 
 import pytest
 
-from ml.cohort import CBC_VARS, FEATURES
+from ml.shared.cohort import CBC_VARS, FEATURES
 from tests.hospital.conftest import make_lab_records
 from web.hospital.cohort.models import LabRecord
 from web.hospital.lab.models import Sample

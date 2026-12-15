@@ -15,8 +15,8 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from pytest_django.asserts import assertContains
 from pytest_django.fixtures import Settings
 
-from ml.cohort import FEATURES
-from ml.final_model import Net, weights_to_bytes
+from ml.shared.cohort import FEATURES
+from ml.shared.final_model import Net, weights_to_bytes
 from tests.conftest import World
 from tests.hospital.conftest import make_laboratory_director
 from tests.hospital.fake_startup import FakeStartup, running
@@ -54,7 +54,7 @@ def training_cohort(
 ) -> None:
     """The training cohort the hospital's web app validates on, as its laboratory
     director provided it."""
-    from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+    from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
 
     rng = np.random.default_rng(0)
     frame = pd.DataFrame(rng.normal(size=(200, len(FEATURES))), columns=FEATURES)
@@ -176,7 +176,7 @@ def says_unreachable(world: World) -> None:
 
 @given("the laboratory director has not provided a training cohort")
 def no_training_cohort(settings: Settings) -> None:
-    from ml.training_cohort import remove_training_cohort
+    from ml.hospital.training_cohort import remove_training_cohort
 
     remove_training_cohort(settings.TRAINING_COHORT_DIR)
 

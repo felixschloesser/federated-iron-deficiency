@@ -15,7 +15,7 @@ from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
 
-from ml.final_model import no_final_model_reason
+from ml.startup.final_models import no_final_model_reason
 
 logger = logging.getLogger(__name__)
 # Below gunicorn's 30-second worker timeout, so the page can say what happened

@@ -10,8 +10,8 @@ import torch
 from django.db.models import DecimalField, FloatField
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import CBC_VARS, FEATURES, REFERENCE, eligible
-from ml.final_model import (
+from ml.shared.cohort import CBC_VARS, FEATURES, REFERENCE, eligible
+from ml.shared.final_model import (
     Net,
     model_file_path,
     write_contents,

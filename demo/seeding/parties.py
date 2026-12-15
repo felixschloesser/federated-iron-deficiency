@@ -25,7 +25,7 @@ from demo.seeding.accounts import (
     PASSWORD,
 )
 from demo.seeding.names import patient_name
-from ml.cohort import CBC_VARS
+from ml.shared.cohort import CBC_VARS
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role
 from web.shared.vocabulary import RegisteredSex

@@ -30,10 +30,10 @@ from sklearn.metrics import roc_auc_score
 from torch.utils.data import DataLoader
 
 from analysis.simulation import CONFIG, federated, train_plain
-from ml.cohort import FEATURES
-from ml.dataset import cohorts
-from ml.final_model import Net
-from ml.validation import TabularDataset, evaluate, load_data, split_frames
+from ml.shared.cohort import FEATURES
+from ml.shared.dataset import cohorts
+from ml.shared.final_model import Net
+from ml.shared.validation import TabularDataset, evaluate, load_data, split_frames
 
 # Each seed draws its own split of every cohort and seeds its models.
 SPLITS = range(10)

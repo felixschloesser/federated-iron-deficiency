@@ -1,6 +1,6 @@
 Feature: The startup evaluates each round on public data
   Nothing computed from a hospital's patients crosses to the startup but the
-  noised training update (ml/training.py), so no hospital evaluates the global
+  noised training update (ml/hospital/training.py), so no hospital evaluates the global
   model for the startup. The startup's ServerApp evaluates it itself, each
   round, on public data: the women of NHANES 2021–2023 who would belong in a
   training cohort, a cycle no hospital trains on, labelled and standardized as

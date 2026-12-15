@@ -48,7 +48,8 @@ def startup(settings: Settings, tmp_path: Path) -> Iterator[str]:
 def kept(
     world: World, startup: str, settings: Settings, run_id: str, auroc: float
 ) -> None:
-    from ml.final_model import Net, write_final_model
+    from ml.shared.final_model import Net
+    from ml.startup.final_models import write_final_model
 
     world["startup"] = startup
     write_final_model(
@@ -238,7 +239,7 @@ def receives_none(world: World) -> None:
     )
 )
 def receives(world: World, run_id: str, auroc: float) -> None:
-    from ml.final_model import Net, weights_from_bytes
+    from ml.shared.final_model import Net, weights_from_bytes
 
     (model,) = world["fetched"].screening_models
     assert model.run_id == int(run_id)
@@ -254,7 +255,7 @@ def no_run_configuration(world: World) -> None:
 
     import torch
 
-    from ml.final_model import Net
+    from ml.shared.final_model import Net
 
     (model,) = world["fetched"].screening_models
     # The weights are a plain state dict: nothing but the network's parameters.

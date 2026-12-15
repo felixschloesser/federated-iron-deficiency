@@ -1,11 +1,10 @@
 """Build the training cohorts and the demo's data from the merged NHANES dataset
 on Hugging Face."""
 
-from pathlib import Path
 
 import pandas as pd
 
-from ml.cohort import CBC_VARS, FEATURES, eligible, iron_deficient
+from ml.shared.cohort import CBC_VARS, FEATURES, eligible, iron_deficient
 
 # NHANES merged into one row per participant and cycle, pinned to a fixed revision.
 HF_DATASET = "gracemyu/nhanes-merged"
@@ -190,29 +189,3 @@ def new_cycle_ferritin_and_crp() -> pd.DataFrame:
     them."""
     iron = load_cycles(NEW_CYCLE_YEAR)[["SEQN", "LBXFER", "CRP"]]
     return iron.rename(columns={"SEQN": "sample_id"})
-
-
-if __name__ == "__main__":
-    import argparse
-
-    from ml.training_cohort import (
-        RUNS_PER_PATIENT,
-        budget_directory,
-        write_training_cohort,
-    )
-
-    parser = argparse.ArgumentParser(
-        description="Save each hospital's cohort as the training cohort a SuperNode's"
-        " data-path reads."
-    )
-    parser.add_argument("--out-dir", type=Path, default=Path("demo_data"))
-    args = parser.parse_args()
-
-    for partition_id, (cycle, rows) in enumerate(zip(CYCLES, cohorts(), strict=True)):
-        # Each hospital's cohort folder, with its privacy budget's beside it.
-        folder = args.out_dir / cycle / "cohort"
-        write_training_cohort(
-            rows[FEATURES + ["iron_deficient"]], folder, RUNS_PER_PATIENT
-        )
-        budget_directory(folder).mkdir(exist_ok=True)
-        print(f"Saved partition {partition_id} ({cycle}) to {folder}")

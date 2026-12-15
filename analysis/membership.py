@@ -7,7 +7,7 @@ follows the loss attack that Carlini et al. (2022) attribute to Yeom et al.
 and the one it received, summed over the rounds.
 
 Varied: what the hospitals train with (no noise, as before the fix; no noise
-and 50 local epochs, which overfits; the noise per record of ml/training.py),
+and 50 local epochs, which overfits; the noise per record of ml/hospital/training.py),
 what the startup receives (the hospital's own update, or only the hospitals'
 average), whether the attacker knows her label (if not, both labels are
 tried), and whom it tests
@@ -36,10 +36,10 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 
 from analysis.simulation import Round, rounds
-from ml.cohort import FEATURES
-from ml.dataset import CYCLES, cohorts
-from ml.final_model import Net
-from ml.validation import Loader, TabularDataset, load_data, standardization
+from ml.shared.cohort import FEATURES
+from ml.shared.dataset import CYCLES, cohorts
+from ml.shared.final_model import Net
+from ml.shared.validation import Loader, TabularDataset, load_data, standardization
 
 SEEDS = range(20)
 # What the hospitals train with: its name, whether with noise, the local epochs.

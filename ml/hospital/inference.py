@@ -7,9 +7,9 @@ from collections.abc import Mapping
 import pandas as pd
 import torch
 
-from ml.cohort import FEATURES
-from ml.final_model import Net
-from ml.validation import standardization
+from ml.shared.cohort import FEATURES
+from ml.shared.final_model import Net
+from ml.shared.validation import standardization
 
 
 def probability(

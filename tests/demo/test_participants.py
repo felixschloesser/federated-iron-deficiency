@@ -14,7 +14,7 @@ from tests.conftest import nhanes_rows
 
 
 def test_an_inflamed_woman_with_ferritin_40_is_seeded_as_iron_deficient() -> None:
-    """WHO's rule (ml.cohort.iron_deficient): below 70 ng/mL with CRP above 5."""
+    """WHO's rule (ml.shared.cohort.iron_deficient): below 70 ng/mL with CRP above 5."""
     rows = pd.DataFrame(
         {
             "sex": ["Female"] * 3,

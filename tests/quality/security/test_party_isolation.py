@@ -4,11 +4,11 @@ Quality attribute: isolation of the parties. A web app is the one party its
 settings module names (web.hospital.settings, .practice or .startup) and reads
 only its folder, DATA_DIR; it installs, migrates and serves only its own
 party's apps. Code under web/
-imports from the training package only ml.cohort and ml.dataset; the
-hospital's also ml.final_model, ml.inference, ml.training_cohort, to write
-the training cohort its laboratory director provides, and ml.validation, to
-validate the screening models it fetches, the startup's also
-ml.final_model, to read its final models, never to screen (test_boundaries.py
+imports from the training package only ml.shared.cohort and ml.shared.dataset; the
+hospital's also ml.shared and ml.hospital, to write the training cohort its
+laboratory director provides and to validate and run the screening models it
+fetches; the startup's also ml.shared and ml.startup, to read its final models,
+never to screen (test_boundaries.py
 checks that). Each test's docstring states its pass/fail measure."""
 
 import os

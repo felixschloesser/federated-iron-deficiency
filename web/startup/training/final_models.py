@@ -3,7 +3,7 @@ pages and for releasing them."""
 
 from pathlib import Path
 
-from ml.final_model import FinalModel, model_file_paths, read_final_model
+from ml.shared.final_model import FinalModel, model_file_paths, read_final_model
 
 
 def final_models(directory: Path) -> list[FinalModel]:

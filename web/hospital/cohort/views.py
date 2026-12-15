@@ -10,8 +10,8 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import TemplateView
 
-from ml.cohort import CBC_VARS
-from ml.training_cohort import RUNS_PER_PATIENT
+from ml.hospital.training_cohort import RUNS_PER_PATIENT
+from ml.shared.cohort import CBC_VARS
 from web.hospital.cohort.models import IRON_DEFICIENCY, LabRecord, TrainingCohort
 from web.shared.accounts.mixins import LaboratoryDirectorRequiredMixin, signed_in_user
 

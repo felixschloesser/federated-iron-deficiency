@@ -2,9 +2,9 @@
 new patients and the loss attack on the smallest hospital, at 1 to 20 local
 epochs (the report's figure on local epochs).
 
-Each hospital derives its noise for the run as configured (ml.training.run_noise),
+Each hospital derives its noise for the run as configured (ml.hospital.training.run_noise),
 so more epochs bring more noise for the same budget. New patients: the public
-2021–2023 women (ml.dataset.public_evaluation_rows), whom no hospital trains on.
+2021–2023 women (ml.shared.dataset.public_evaluation_rows), whom no hospital trains on.
 The attack is membership.py's: each woman's loss drop between the model sent and
 the one received, summed over the rounds, the attacker knowing her label, from
 the smallest hospital's own update or from the averaged model; members are its
@@ -28,8 +28,8 @@ from sklearn.metrics import roc_auc_score
 
 from analysis.membership import loss_drop, rows_of
 from analysis.simulation import rounds
-from ml.dataset import cohorts, public_evaluation_rows
-from ml.validation import evaluate_on, load_data
+from ml.shared.dataset import cohorts, public_evaluation_rows
+from ml.shared.validation import evaluate_on, load_data
 
 EPOCHS = (1, 2, 5, 10, 20)
 SEEDS = range(10)

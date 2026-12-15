@@ -7,7 +7,7 @@ import pytest
 from django.db import models
 from django.utils import timezone
 
-from ml.cohort import FEATURES
+from ml.shared.cohort import FEATURES
 from tests.hospital.conftest import (
     found_cohort,
     make_lab_records,

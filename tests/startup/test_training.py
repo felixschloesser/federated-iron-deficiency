@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.cohort import FEATURES
+from ml.shared.cohort import FEATURES
 from tests.conftest import World
 
 NOW = datetime(2026, 10, 30, 9, 0, tzinfo=UTC)
@@ -17,7 +17,8 @@ scenarios("startup/training.feature")
 
 
 def keep(directory: Path, run_id: str, auroc: float, at: datetime) -> None:
-    from ml.final_model import Net, write_final_model
+    from ml.shared.final_model import Net
+    from ml.startup.final_models import write_final_model
 
     write_final_model(
         directory,
@@ -71,7 +72,7 @@ NOT_WHOLE: dict[str, tuple[str | None, int]] = {
 def not_whole(world: World, run_id: str, problem: str) -> None:
     import torch
 
-    from ml.final_model import Net, model_file_path
+    from ml.shared.final_model import Net, model_file_path
 
     path = model_file_path(world["final_models_dir"], run_id)
     if problem == "is not a readable model file":
@@ -250,7 +251,7 @@ def receives_configuration(superlink: World, datatable: list[list[str]]) -> None
 
 @then("the run configuration sets nothing but the training parameters")
 def sets_nothing_else(superlink: World) -> None:
-    from ml.final_model import TRAINING_PARAMETERS
+    from ml.startup.final_models import TRAINING_PARAMETERS
 
     sent = run_configuration_sent(superlink)
     assert set(sent) <= set(TRAINING_PARAMETERS), sent
@@ -279,7 +280,8 @@ def final_models_folder(world: World, tmp_path: Path, problem: str) -> None:
 
 @then("the ServerApp keeps the run's final model in that folder")
 def keeps_in_folder(world: World) -> None:
-    from ml.final_model import Net, startup_final_models, write_final_model
+    from ml.shared.final_model import Net
+    from ml.startup.final_models import startup_final_models, write_final_model
 
     folder = startup_final_models(world["environ"])
     assert folder is not None
@@ -296,7 +298,10 @@ def keeps_in_folder(world: World) -> None:
 
 @then("the ServerApp refuses to start the run")
 def refuses_to_start(world: World) -> None:
-    from ml.final_model import FinalModelsFolderUnavailable, startup_final_models
+    from ml.startup.final_models import (
+        FinalModelsFolderUnavailable,
+        startup_final_models,
+    )
 
     with pytest.raises(FinalModelsFolderUnavailable, match="FINAL_MODELS_DIR"):
         startup_final_models(world["environ"])
@@ -304,7 +309,7 @@ def refuses_to_start(world: World) -> None:
 
 @then("the ServerApp keeps no final model")
 def keeps_none(world: World) -> None:
-    from ml.final_model import startup_final_models
+    from ml.startup.final_models import startup_final_models
 
     assert startup_final_models(world["environ"]) is None
 
@@ -335,7 +340,8 @@ def server_app_keeps_configured(
 ) -> None:
     import tomllib
 
-    from ml.final_model import Net, training_parameters, write_final_model
+    from ml.shared.final_model import Net
+    from ml.startup.final_models import training_parameters, write_final_model
 
     run_config = {
         key: tomllib.loads(f"v = {value}")["v"] for key, value in datatable[1:]

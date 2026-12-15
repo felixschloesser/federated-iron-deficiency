@@ -19,14 +19,15 @@ from flwr.app import (
 from flwr.clientapp import ClientApp
 from flwr.common.logger import log
 
-from ml import training, validation
-from ml.dataset import cohorts
-from ml.final_model import Net
-from ml.training_cohort import (
+from ml.hospital import training
+from ml.hospital.training_cohort import (
     TrainingCohortUnavailable,
     budget_directory,
     read_training_cohort,
 )
+from ml.shared import validation
+from ml.shared.dataset import cohorts
+from ml.shared.final_model import Net
 
 app = ClientApp()
 
@@ -88,7 +89,7 @@ def config_float(msg: Message, key: str) -> float:
 def train(msg: Message, context: Context) -> Message:
     """Train the global model on the training split of this node's cohort, with
     noise per record, so the update tells the startup little about any one woman
-    (ml/training.py). Runs on the CPU: for a network this small a GPU is slower."""
+    (ml/hospital/training.py). Runs on the CPU: for a network this small a GPU is slower."""
     # Seed dropout from the run. The batches and the noise are not the run's to
     # seed: their generator takes its seed from this hospital's operating system.
     torch.manual_seed(int(context.run_config["model-seed"]))

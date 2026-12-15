@@ -1,10 +1,10 @@
-"""Inference: a screening model's probability for one CBC (ml/inference.py)."""
+"""Inference: a screening model's probability for one CBC (ml/hospital/inference.py)."""
 
 import pytest
 
-from ml.cohort import CBC_VARS
-from ml.final_model import Net
-from ml.inference import probability
+from ml.hospital.inference import probability
+from ml.shared.cohort import CBC_VARS
+from ml.shared.final_model import Net
 
 
 def test_a_complete_cbc_gets_a_probability() -> None:

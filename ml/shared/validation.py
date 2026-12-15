@@ -13,8 +13,8 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
-from ml.cohort import FEATURES, REFERENCE
-from ml.final_model import Net
+from ml.shared.cohort import FEATURES, REFERENCE
+from ml.shared.final_model import Net
 
 SEED = 42
 
@@ -93,7 +93,7 @@ def splits_hold_both_classes(cohort: pd.DataFrame, seed: int = SEED) -> bool:
 def standardization() -> tuple[pd.Series, pd.Series]:
     """The mean and std every hospital standardizes the features with: fixed
     reference values, the same everywhere, so that no record changes how
-    another is read (ml.cohort.REFERENCE)."""
+    another is read (ml.shared.cohort.REFERENCE)."""
     return (
         pd.Series({var: REFERENCE[var][0] for var in FEATURES}),
         pd.Series({var: REFERENCE[var][1] for var in FEATURES}),
@@ -163,7 +163,7 @@ def evaluate(net: nn.Module, dataloader: Loader) -> Evaluation:
 
 def evaluate_on(net: nn.Module, rows: pd.DataFrame) -> Evaluation:
     """Evaluate the model on every row of a labelled frame, such as the public
-    data the startup evaluates each round on (ml.dataset.public_evaluation_rows)."""
+    data the startup evaluates each round on (ml.shared.dataset.public_evaluation_rows)."""
     return evaluate(net, DataLoader(standardized_dataset(rows), batch_size=256))
 
 

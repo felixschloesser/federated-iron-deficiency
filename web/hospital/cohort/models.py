@@ -14,7 +14,15 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Count, Q
 
-from ml.cohort import (
+from ml.hospital.training_cohort import (
+    RUNS_PER_PATIENT,
+    budget_directory,
+    remove_training_cohort,
+    runs_charged,
+    sha256,
+    write_training_cohort,
+)
+from ml.shared.cohort import (
     CBC_VARS,
     ELIGIBLE_AGES,
     FEATURES,
@@ -23,15 +31,7 @@ from ml.cohort import (
     INFLAMMATION_CRP,
     iron_deficient,
 )
-from ml.training_cohort import (
-    RUNS_PER_PATIENT,
-    budget_directory,
-    remove_training_cohort,
-    runs_charged,
-    sha256,
-    write_training_cohort,
-)
-from ml.validation import splits_hold_both_classes
+from ml.shared.validation import splits_hold_both_classes
 from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
 from web.shared.vocabulary import RegisteredSex
@@ -88,7 +88,7 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
         records whose primary keys are `exhausted`."""
         with_crp = Q(crp__isnull=False)
         usable = ~Q(pk__in=exhausted)
-        # The rule of ml.cohort.iron_deficient, written so the database can count it.
+        # The rule of ml.shared.cohort.iron_deficient, written so the database can count it.
         deficient = Q(ferritin__lt=FERRITIN_CUTOFF) | Q(
             crp__gt=INFLAMMATION_CRP, ferritin__lt=INFLAMED_FERRITIN_CUTOFF
         )
@@ -138,7 +138,7 @@ class LabRecord(models.Model):
     )
     registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
     age = models.PositiveSmallIntegerField()
-    # The CBC values keyed by NHANES variable name (ml.cohort.CBC_VARS); a value
+    # The CBC values keyed by NHANES variable name (ml.shared.cohort.CBC_VARS); a value
     # the analyser did not report is missing.
     cbc = models.JSONField()
     # None when no ferritin was measured.

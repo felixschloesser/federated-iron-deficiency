@@ -14,7 +14,7 @@ import torch
 from django.db.models import TextChoices
 from django.utils import formats, timezone
 
-from ml.final_model import (
+from ml.shared.final_model import (
     MISSING_PART_ERRORS,
     fitting_weights,
     load_contents,
@@ -22,7 +22,7 @@ from ml.final_model import (
     model_file_paths,
     write_contents,
 )
-from ml.validation import auroc, confusion_matrices
+from ml.shared.validation import auroc, confusion_matrices
 
 # The four cells of a confusion matrix, under the names the file uses.
 CELLS = ("true_positives", "false_negatives", "false_positives", "true_negatives")

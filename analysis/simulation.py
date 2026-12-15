@@ -13,10 +13,10 @@ import torch
 from opacus.data_loader import DPDataLoader
 from torch import nn
 
-from ml.final_model import Net
-from ml.run_configuration import default_run_configuration
-from ml.training import dataset_size, run_noise, train
-from ml.validation import SEED, load_data
+from ml.hospital.training import dataset_size, run_noise, train
+from ml.shared.final_model import Net
+from ml.shared.run_configuration import default_run_configuration
+from ml.shared.validation import SEED, load_data
 
 CONFIG = default_run_configuration()
 
