@@ -8,6 +8,7 @@ import math
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -153,6 +154,57 @@ def charged(world: World, cohort_dir: Path, run_id: int) -> None:
         world["refused"] = error
 
 
+@when(
+    parsers.parse(
+        'runs "{first:d}" and "{second:d}" train their first rounds at the hospital'
+        " at once"
+    )
+)
+def charged_at_once(
+    world: World,
+    cohort_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    first: int,
+    second: int,
+) -> None:
+    """Two ClientApps charge at the same moment, each pausing between its check
+    and its write, as a slow disk would make them: a charge not held against the
+    other lets both pass the check."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ml.training import OverBudget, charge
+    from ml.training_cohort import (
+        budget_directory,
+        read_training_cohort,
+        record_spent,
+    )
+
+    def slow_record_spent(*args: Any) -> None:
+        time.sleep(0.2)
+        record_spent(*args)
+
+    monkeypatch.setattr("ml.training.record_spent", slow_record_spent)
+    digest, _, runs = read_training_cohort(cohort_dir, None)
+
+    def attempt(run_id: int) -> OverBudget | None:
+        try:
+            charge(budget_directory(cohort_dir), run_id, digest, runs)
+        except OverBudget as error:
+            return error
+        return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(attempt, [first, second]))
+    world["refusals"] = [error for error in outcomes if error is not None]
+
+
+@then(parsers.parse('exactly one of them is refused, naming "{reason}"'))
+def one_refused(world: World, reason: str) -> None:
+    (error,) = world["refusals"]
+    assert reason in str(error)
+
+
 @then(parsers.parse('training is refused, naming "{reason}"'))
 def refused(world: World, reason: str) -> None:
     assert reason in str(world["refused"])
@@ -204,6 +256,11 @@ def provide_refused(world: World, code: str) -> None:
     assert [error.code for error in world["error"].error_list] == [code]
 
 
+@then(parsers.parse('the refusal says "{words}"'))
+def refusal_says(world: World, words: str) -> None:
+    assert words in str(world["error"].message)
+
+
 @then(parsers.parse("the training cohort holds {count:d} past patients"))
 def holds(count: int) -> None:
     from web.hospital.cohort.models import TrainingCohort
@@ -244,3 +301,50 @@ def reads_provided(world: World) -> None:
 def fails(world: World, reason: str) -> None:
     assert "rows" not in world
     assert reason in str(world["error"])
+
+
+@when("the practice opts out the sample of a past patient in the training cohort")
+def opts_out_held(world: World) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+    from web.hospital.lab.models import Sample
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    record = provided.lab_records.select_related("sample__practice").first()
+    assert record is not None
+    Sample.objects.opt_out(
+        practice=record.sample.practice, sample_id=record.sample.sample_id
+    )
+
+
+@when("the practice opts out the sample of a past patient left out as spent")
+def opts_out_spent() -> None:
+    from web.hospital.cohort.models import LabRecord, TrainingCohort
+    from web.hospital.lab.models import Sample
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    record = (
+        LabRecord.objects.exclude(pk__in=provided.lab_records.all())
+        .select_related("sample__practice")
+        .eligible()
+        .first()
+    )
+    assert record is not None
+    Sample.objects.opt_out(
+        practice=record.sample.practice, sample_id=record.sample.sample_id
+    )
+
+
+@then(
+    parsers.parse(
+        "the provided training cohort holds {count:d} past patients opted out of"
+        " training since"
+    )
+)
+def opted_out_since(count: int) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert provided.opted_out_since() == count

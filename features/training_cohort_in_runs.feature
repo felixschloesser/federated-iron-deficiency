@@ -85,6 +85,12 @@ Feature: A training run trains on one training cohort per hospital
     Then training is refused, naming "runs its lab records allow"
     And the training cohort has been charged 2 runs
 
+  Scenario: Two runs charged at once do not both take the last run
+    Given run "1" trained its first round at the hospital
+    When runs "2" and "3" train their first rounds at the hospital at once
+    Then exactly one of them is refused, naming "runs its lab records allow"
+    And the training cohort has been charged 2 runs
+
   Scenario: A lab record used in two runs is left out when the cohort is provided again
     Given run "1" trained its first round at the hospital
     And run "2" trained its first round at the hospital
@@ -98,6 +104,7 @@ Feature: A training run trains on one training cohort per hospital
     And run "2" trained its first round at the hospital
     When the laboratory director tries to provide the training cohort
     Then providing is refused with code "budget_spent"
+    And the refusal says "a training cohort needs lab records that have not"
 
   Scenario: New lab records can train after older ones are exhausted
     Given run "1" trained its first round at the hospital
@@ -106,6 +113,22 @@ Feature: A training run trains on one training cohort per hospital
     And the laboratory director provided the training cohort
     When run "3" trains its first round at the hospital
     Then the training cohort has been charged 1 run
+
+  Scenario: An opt-out of a past patient in the training cohort is counted since it was provided
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    And the laboratory director provided the training cohort
+    When the practice opts out the sample of a past patient in the training cohort
+    Then the provided training cohort holds 1 past patients opted out of training since
+
+  Scenario: An opt-out of a past patient left out as spent is not counted
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
+    And the laboratory director provided the training cohort
+    When the practice opts out the sample of a past patient left out as spent
+    Then the provided training cohort holds 0 past patients opted out of training since
 
   Scenario: Providing the training cohort again after one run allows one more
     Re-providing after an opt-out must not reset what the other lab records

@@ -32,9 +32,7 @@ class TrainingCohortView(LaboratoryDirectorRequiredMixin, TemplateView):
             **super().get_context_data(**kwargs),
             "provided": provided,
             "summary": summary,
-            "opted_out_since": None
-            if provided is None
-            else provided.opted_out_since(summary),
+            "opted_out_since": None if provided is None else provided.opted_out_since(),
             "runs_per_patient": RUNS_PER_PATIENT,
             "cbc_values": len(CBC_VARS),
             "iron_deficiency": IRON_DEFICIENCY,

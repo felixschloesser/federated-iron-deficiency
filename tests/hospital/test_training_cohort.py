@@ -206,11 +206,11 @@ def left_out_opted_out(count: int) -> None:
     )
 )
 def opted_out_since(count: int) -> None:
-    from web.hospital.cohort.models import LabRecord, TrainingCohort
+    from web.hospital.cohort.models import TrainingCohort
 
     provided = TrainingCohort.objects.provided()
     assert provided is not None
-    assert provided.opted_out_since(LabRecord.objects.summary(set())) == count
+    assert provided.opted_out_since() == count
 
 
 @then(
