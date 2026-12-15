@@ -17,12 +17,13 @@ PARTIES = ("hospital", "practice", "startup")
 # the dataset's loaders.
 SHARED_ML = {"ml.cohort", "ml.dataset"}
 # The hospital also writes its training cohort and validates and runs the
-# screening models it fetches; the startup only reads its own final models.
+# screening models it fetches; the startup reads its own final models and the
+# default run configuration it submits runs with, and nothing of the training.
 PARTY_ML = {
     "hospital": SHARED_ML
     | {"ml.final_model", "ml.inference", "ml.training_cohort", "ml.validation"},
     "practice": SHARED_ML,
-    "startup": SHARED_ML | {"ml.final_model"},
+    "startup": SHARED_ML | {"ml.final_model", "ml.run_configuration"},
 }
 ANALYSER_PORT = {"web.hospital.analyser", "web.hospital.analyser.port"}
 

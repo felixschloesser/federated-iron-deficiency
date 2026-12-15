@@ -31,7 +31,7 @@ from sklearn.model_selection import StratifiedKFold
 from torch import nn
 from torch.utils.data import DataLoader
 
-from analysis.simulation import CONFIG, averaged
+from analysis.simulation import CONFIG, averaged, train_plain
 from ml.cohort import FEATURES
 from ml.dataset import cohorts
 from ml.final_model import Net
@@ -119,15 +119,13 @@ def scored(configuration: Configuration) -> tuple[Configuration, Numbers]:
                     generator=torch.Generator().manual_seed(SEED),
                     drop_last=True,
                 )
-                optimiser = torch.optim.Adam(
-                    local.parameters(), lr=learning_rate, weight_decay=weight_decay
+                train_plain(
+                    local,
+                    batches,
+                    epochs=epochs,
+                    lr=learning_rate,
+                    weight_decay=weight_decay,
                 )
-                local.train()
-                for _ in range(epochs):
-                    for features, labels in batches:
-                        optimiser.zero_grad()
-                        LOSS(local(features), labels).backward()
-                        optimiser.step()
                 updates.append(local)
             model.load_state_dict(
                 averaged([update.state_dict() for update in updates], examples)

@@ -1,8 +1,8 @@
-import tomllib
 from typing import Any
 
 from django import forms
-from django.conf import settings
+
+from ml.run_configuration import default_run_configuration
 
 
 class SubmitRunForm(forms.Form):
@@ -25,8 +25,7 @@ class SubmitRunForm(forms.Form):
     @classmethod
     def defaults(cls) -> dict[str, Any]:
         """The app's default run configuration from pyproject.toml, by field name."""
-        with (settings.BASE_DIR / "pyproject.toml").open("rb") as file:
-            config = tomllib.load(file)["tool"]["flwr"]["app"]["config"]
+        config = default_run_configuration()
         return {name: config[name.replace("_", "-")] for name in cls.base_fields}
 
     @classmethod
