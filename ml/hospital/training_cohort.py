@@ -14,9 +14,13 @@ records that have trained in RUNS_PER_PATIENT runs. Providing or withdrawing a
 training cohort replaces what is in the cohort's folder and leaves the ledger
 alone."""
 
+import fcntl
 import hashlib
 import math
+import os
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -28,9 +32,14 @@ RUNS_FILE = "runs"
 # The privacy budget's ledger: a line per training run that trained at this
 # hospital, its run ID, the epsilon it spent and its training cohort's SHA-256.
 LEDGER_FILE = "spent"
-# The promise: over all training, whatever someone suspects about whether a
-# patient's record was used, everything the training reveals can raise those
-# odds at most tenfold. An epsilon of ln 10, at ml.hospital.training.DELTA.
+# The file in the ledger's folder that serialises whoever reads the ledger to
+# act on it, across processes.
+LOCK_FILE = "lock"
+# The promise: whatever someone suspects about whether a lab record was used,
+# the weights a hospital sends can raise those odds at most tenfold: an epsilon
+# of ln 10 at ml.hospital.training.DELTA, except with probability about delta
+# per run. It protects a lab record, one sample, and not the count of records
+# each update states (num-examples), which FedAvg needs.
 LIFETIME_BUDGET = math.log(10)
 # The runs the promise covers, each spending an equal share of it: one training
 # and one retraining. Developing and tuning the model belongs on public data.
@@ -118,14 +127,30 @@ def budget_directory(cohort_directory: Path) -> Path:
     return cohort_directory.parent / "budget"
 
 
+@contextmanager
+def ledger_locked(directory: Path) -> Iterator[None]:
+    """Hold the ledger in `directory` for one process: a charge from its read to
+    its write, providing a training cohort from its read to its write, so
+    neither acts on a ledger the other is about to change. flock is POSIX only;
+    the project runs on macOS and Linux."""
+    with (directory / LOCK_FILE).open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def runs_charged(directory: Path) -> dict[str, set[int]]:
     """The training runs charged at this hospital, by the SHA-256 of the
     training cohort each read, from the ledger in `directory`; none if no run
-    has trained yet."""
+    has trained yet. A last line without its newline is a charge cut off by a
+    crash: it was written before training started, so that run never trained,
+    and it is left out. A malformed line elsewhere is corruption and raises."""
     ledger = directory / LEDGER_FILE
     charged: dict[str, set[int]] = {}
     if ledger.exists():
-        for line in ledger.read_text().splitlines():
+        # Every charge is one write ending in a newline, so what follows the
+        # last newline is torn.
+        complete = ledger.read_text().rpartition("\n")[0]
+        for line in complete.splitlines():
             run_id, _, cohort = line.split()
             charged.setdefault(cohort, set()).add(int(run_id))
     return charged
@@ -135,8 +160,16 @@ def record_spent(directory: Path, run_id: int, epsilon: float, cohort: str) -> N
     """Add a run's epsilon on the training cohort of SHA-256 `cohort` to the
     ledger in `directory`. The folder must exist: the hospital brings it, so a
     ledger missing its folder fails the round rather than be kept where the
-    next run does not look."""
-    with (directory / LEDGER_FILE).open("a") as ledger:
+    next run does not look. A torn last line (see runs_charged) is cut off
+    first, so the new charge neither merges into it nor leaves it in the middle
+    of the ledger as corruption. The caller holds ledger_locked."""
+    path = directory / LEDGER_FILE
+    if path.exists():
+        earlier = path.read_text()
+        if not earlier.endswith("\n") and earlier:
+            # The ledger is ASCII, so characters are bytes.
+            os.truncate(path, earlier.rfind("\n") + 1)
+    with path.open("a") as ledger:
         ledger.write(f"{run_id} {epsilon!r} {cohort}\n")
 
 

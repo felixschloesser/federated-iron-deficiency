@@ -322,3 +322,50 @@ def opts_out_spent() -> None:
     Sample.objects.opt_out(
         practice=record.sample.practice, sample_id=record.sample.sample_id
     )
+
+
+@when(
+    parsers.parse(
+        'run "{run_id:d}" trains its first round at the hospital while the'
+        " laboratory director provides the training cohort"
+    )
+)
+def charged_while_providing(
+    world: World, cohort_dir: Path, monkeypatch: pytest.MonkeyPatch, run_id: int
+) -> None:
+    """The ClientApp's charge pauses between its check and its write, as a slow
+    disk would make it, and the director provides meanwhile: providing that does
+    not wait for the charge reads the ledger without it."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ml.hospital.training import charge
+    from ml.hospital.training_cohort import (
+        budget_directory,
+        read_training_cohort,
+        record_spent,
+    )
+    from web.hospital.cohort.models import TrainingCohort
+
+    def slow_record_spent(*args: Any) -> None:
+        time.sleep(0.5)
+        record_spent(*args)
+
+    monkeypatch.setattr("ml.hospital.training.record_spent", slow_record_spent)
+    digest, _, runs = read_training_cohort(cohort_dir, None)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        charging = pool.submit(
+            charge, budget_directory(cohort_dir), run_id, digest, runs
+        )
+        time.sleep(0.2)  # The charge holds the ledger by now.
+        TrainingCohort.objects.provide(
+            directory=cohort_dir, by=world["director"], now=NOW
+        )
+        charging.result()
+
+
+@then(parsers.parse("the provided training cohort allows {count:d} more run"))
+def allows(cohort_dir: Path, count: int) -> None:
+    from ml.hospital.training_cohort import read_training_cohort
+
+    assert read_training_cohort(cohort_dir, None)[2] == count
