@@ -33,12 +33,14 @@ from flwr.serverapp import Grid
 from flwr.supercore.task_identity import TaskIdentity
 from ml import client_app, server_app
 from ml.cohort import FEATURES
-from ml.final_model import Net, model_file_path, read_final_model
+from ml.final_model import Net, model_file_path, no_final_model_reason, read_final_model
 from ml.training_cohort import RUNS_PER_PATIENT, write_training_cohort
 from ml.validation import evaluate_on
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
 folder = Path(sys.argv[1])
+# Whether no hospital's laboratory director provided a training cohort.
+untrained = sys.argv[2] == "untrained"
 # What Flower's ServerApp process knows of itself, which a new message carries.
 TaskIdentity.run_id, TaskIdentity.node_id, TaskIdentity.task_id = 1, 0, 0
 
@@ -51,8 +53,9 @@ def rows(count, step):
 hospitals = {}
 for node_id in (1, 2):
     cohort = folder / str(node_id) / "cohort"
-    write_training_cohort(rows(500, node_id), cohort, RUNS_PER_PATIENT)
-    (cohort.parent / "budget").mkdir()
+    (cohort.parent / "budget").mkdir(parents=True)
+    if not untrained:
+        write_training_cohort(rows(500, node_id), cohort, RUNS_PER_PATIENT)
     hospitals[node_id] = Context(run_id=1, node_id=node_id,
                                  node_config={"data-path": str(cohort)},
                                  state=RecordDict(), run_config=dict(CONFIG))
@@ -87,9 +90,10 @@ kept.mkdir()
 startup = Context(run_id=1, node_id=0, node_config={}, state=RecordDict(),
                   run_config=dict(CONFIG))
 server_app.training_run(Hospitals(), startup, kept, public)
-model = read_final_model(model_file_path(kept, 1))
+model = None if untrained else read_final_model(model_file_path(kept, 1))
 net = Net()
-net.load_state_dict(model.state_dict)
+if model is not None:
+    net.load_state_dict(model.state_dict)
 
 evaluate = Message(content=RecordDict({"arrays": ArrayRecord(Net().state_dict())}),
                    message_type="evaluate", dst_node_id=1)
@@ -101,17 +105,18 @@ except ValueError as error:
 print("REPORT " + json.dumps({
     "rounds": CONFIG["num-server-rounds"],
     "asked": asked,
-    "public_auroc": model.public_auroc,
+    "public_auroc": None if model is None else model.public_auroc,
+    "kept": sorted(path.name for path in kept.iterdir()),
+    "reason": no_final_model_reason(kept, 1),
     "auroc_on_public_data": evaluate_on(net, public).auroc,
     "evaluate_refused": refused,
 }))
 """
 
 
-@pytest.fixture(scope="module")
-def report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+def run_report(folder: Path, cohorts: str) -> dict[str, Any]:
     result = subprocess.run(
-        [sys.executable, "-c", RUN, str(tmp_path_factory.mktemp("run"))],
+        [sys.executable, "-c", RUN, str(folder), cohorts],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -125,6 +130,16 @@ def report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     assert reports, result.stderr
     told: dict[str, Any] = json.loads(reports[0])
     return told
+
+
+@pytest.fixture(scope="module")
+def report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    return run_report(tmp_path_factory.mktemp("run"), "provided")
+
+
+@pytest.fixture(scope="module")
+def untrained_report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    return run_report(tmp_path_factory.mktemp("untrained"), "untrained")
 
 
 @given("two hospitals whose laboratory directors provided training cohorts")
@@ -163,3 +178,15 @@ def only_trains(report: dict[str, Any]) -> None:
 @then("it keeps the final model with the AUROC of its weights on the public data")
 def keeps_public_auroc(report: dict[str, Any]) -> None:
     assert report["public_auroc"] == report["auroc_on_public_data"]
+
+
+@when("the startup runs a training run in which no hospital trains")
+def runs_untrained(untrained_report: dict[str, Any]) -> None:
+    """The run above gives no hospital a training cohort."""
+
+
+@then("it keeps no final model and records that no hospital trained")
+def keeps_no_model(untrained_report: dict[str, Any]) -> None:
+    assert untrained_report["public_auroc"] is None
+    assert [name for name in untrained_report["kept"] if name.endswith(".pt")] == []
+    assert untrained_report["reason"] == "no hospital trained: no final model kept"

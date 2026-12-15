@@ -16,7 +16,7 @@ from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg
 
 from ml.dataset import public_evaluation_rows
-from ml.final_model import Net
+from ml.final_model import NO_HOSPITAL_TRAINED, Net, no_model_marker_path
 from ml.training import (
     keep_final_model,
     startup_final_models,
@@ -72,6 +72,14 @@ def training_run(
         num_rounds=num_rounds,
         evaluate_fn=on_public_data,
     )
+
+    # FedAvg leaves result.arrays at the untrained starting weights, and records
+    # no train metrics, when no hospital's update came back in any round; those
+    # weights are no screening model, however well the public AUROC reads.
+    if directory is not None and not result.train_metrics_clientapp:
+        no_model_marker_path(directory, context.run_id).touch()
+        log(INFO, NO_HOSPITAL_TRAINED)
+        return
 
     public_auroc = result.evaluate_metrics_serverapp[num_rounds]["public-auroc"]
     if not isinstance(public_auroc, float):

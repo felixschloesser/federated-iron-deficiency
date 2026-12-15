@@ -88,6 +88,23 @@ def model_file_path(directory: Path, run_id: int | str) -> Path:
     return directory / f"{run_id}.pt"
 
 
+# Why a run has no final model; the startup's run list shows it as the run's details.
+NO_HOSPITAL_TRAINED = "no hospital trained: no final model kept"
+
+
+def no_model_marker_path(directory: Path, run_id: int | str) -> Path:
+    """The path of the marker a run leaves when no hospital trained: a file
+    beside the final models, which the ServerApp writes and the startup's web
+    app reads, as they share no other channel."""
+    return directory / f"{run_id}.untrained"
+
+
+def no_final_model_reason(directory: Path, run_id: int | str) -> str | None:
+    """Why the run has no final model, or None if it left no marker."""
+    marker = no_model_marker_path(directory, run_id)
+    return NO_HOSPITAL_TRAINED if marker.exists() else None
+
+
 def model_file_paths(directory: Path) -> list[Path]:
     """The final model files in `directory`: only files named the way
     model_file_path names them; any other file is ignored."""
