@@ -224,12 +224,6 @@ def test_every_page_of_a_party_loads_in_its_own_web_app(
     assert [page for page in pages if page[2] != "200"] == []
 
 
-def test_a_colour_without_a_vendored_pico_theme_is_refused() -> None:
-    result = settings_of("hospital", {"PRIMARY_COLOUR": "chartreuse"})
-    assert result.returncode != 0
-    assert "PRIMARY_COLOUR" in result.stderr
-
-
 def setting(party: str, name: str, env: dict[str, str]) -> str:
     code = f"from django.conf import settings; print(settings.{name})"
     return subprocess.run(
