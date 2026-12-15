@@ -8,7 +8,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory, make_patient
 from web.practice.ordering.models import ClinicalIndication, Laboratory, Patient, Sample
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -38,9 +38,7 @@ def collect(world: World, general_practitioner: str, patient: str) -> None:
 def collect_for(
     world: World, general_practitioner: str, patient: str, laboratory: str
 ) -> None:
-    record = world["patients"].get(patient) or make_patient(
-        patient, RegisteredSex.FEMALE, 40
-    )
+    record = world["patients"].get(patient) or make_patient(patient, Gender.FEMALE, 40)
     record.collect_sample(
         laboratory=Laboratory.objects.add(
             name=laboratory, address="127.0.0.1:1", primary=False

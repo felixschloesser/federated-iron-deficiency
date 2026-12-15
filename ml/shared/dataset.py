@@ -24,7 +24,7 @@ CYCLES = {
 # relative sizes by beds (UZ Leuven 1,800, Heilig Hart Leuven 287, AZ Diest 224).
 CYCLE_FRACTIONS = {"2015-2016": 0.6, "2017-2018": 0.5}
 # No hospital trains on the latest cycle, 2021–2023, so the demo uses it for the
-# new routine blood counts (any sex and age) that are screened after training,
+# new routine blood counts (any gender and age) that are screened after training,
 # and the startup evaluates each round's model on it (public_evaluation_rows).
 NEW_CYCLE_YEAR = 2021
 
@@ -152,7 +152,8 @@ def participants(cycle: str) -> pd.DataFrame:
     ).sort_values("SEQN")
     return pd.DataFrame(
         {
-            "sex": sampled["RIAGENDR"],
+            # NHANES's gender answer, Male or Female.
+            "gender": sampled["RIAGENDR"],
             "age": sampled["RIDAGEYR"].astype(int),
             **{var: sampled[var] for var in CBC_VARS},
             "LBXFER": sampled["LBXFER"],
@@ -175,7 +176,8 @@ def new_cycle_participants() -> pd.DataFrame:
     return pd.DataFrame(
         {
             "sample_id": samples["SEQN"].astype(int),
-            "sex": samples["RIAGENDR"],
+            # NHANES's gender answer, Male or Female.
+            "gender": samples["RIAGENDR"],
             "age": samples["RIDAGEYR"],
             **{var: samples[var] for var in CBC_VARS},
         }

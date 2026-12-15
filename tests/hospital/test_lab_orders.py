@@ -12,7 +12,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from tests.conftest import World
 from web.hospital.analyser.models import Participant
 from web.hospital.lab.models import Practice, Sample, TestRequest
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 10, 0, tzinfo=UTC)
@@ -42,7 +42,7 @@ def receive(
         sample_id=sample_id,
         test=test,
         screened=screened,
-        registered_sex=RegisteredSex.FEMALE,
+        gender=Gender.FEMALE,
         age=32,
         sample_age_hours=1,
         now=NOW,
@@ -74,7 +74,7 @@ def sends_cbc_without_screened(world: World, practice: str, sample_id: str) -> N
             sample_id=sample_id,
             test=OrderedTest.CBC,
             screened=None,
-            registered_sex=RegisteredSex.FEMALE,
+            gender=Gender.FEMALE,
             age=32,
             sample_age_hours=1,
             now=NOW,

@@ -55,14 +55,14 @@ FERRITIN_CUTOFF = 15.0
 INFLAMED_FERRITIN_CUTOFF = 70.0
 INFLAMMATION_CRP = 5.0
 # Who is screened: women of reproductive age.
-ELIGIBLE_SEX = "Female"
+ELIGIBLE_GENDER = "Female"
 ELIGIBLE_AGES = (18, 49)
 
 
-def eligible(sex: "pd.Series", age: "pd.Series") -> "pd.Series[bool]":
+def eligible(gender: "pd.Series", age: "pd.Series") -> "pd.Series[bool]":
     """True for women aged 18–49: the people who are screened and whom the model
-    trains on. `sex` uses NHANES's labels."""
-    return (sex == ELIGIBLE_SEX) & age.between(*ELIGIBLE_AGES)
+    trains on. `gender` holds NHANES's labels."""
+    return (gender == ELIGIBLE_GENDER) & age.between(*ELIGIBLE_AGES)
 
 
 def iron_deficient(ferritin: "pd.Series", crp: "pd.Series") -> "pd.Series[bool]":

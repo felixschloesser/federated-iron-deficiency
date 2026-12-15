@@ -17,7 +17,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | laboratory | A hospital's laboratory that a practice sends samples to; every test on a sample goes where the sample went. | Report, "Federated version" |
 | startup | The company that trains the model with the hospitals and keeps the final models. | Report, Stakeholders table |
 | name | A party's own name, shown on its pages; a practice or hospital calls another party as the name's slug, which the receiving party must know. | Project decision; stands for the certificate name of the report's mutual TLS |
-| lab order | What travels from practice to hospital: sample ID, test, screened yes/no, registered sex and age, and the sample's age in whole hours; no name, no values, no clinical indication, no collection time. | Report |
+| lab order | What travels from practice to hospital: sample ID, test, screened yes/no, gender and age, and the sample's age in whole hours; no name, no values, no clinical indication, no collection time. | Report |
 | lab report | What the hospital returns for one test: the results, and whether ferritin is suggested. | Report |
 | acknowledgement | The practice's word that a lab report arrived; the laboratory then sends it no more. | HL7 v2, ch. 2 (ACK) |
 | rejection | The laboratory refuses a lab order whose information is insufficient, with a reason per field; the general practitioner collects a new sample to order again. | WHO LQMS 5-4, p. 66 |
@@ -26,7 +26,7 @@ Each party speaks its own language: the practice *orders*, the wire carries a
 | CBC (complete blood count) | The routine blood test the hospital screens: 13 values such as haemoglobin and red cell size. | Report, Use case |
 | sample | Blood collected from one patient at one time; it may carry a CBC and a later ferritin. | WHO LQMS ch. 5 |
 | sample ID | The number on a sample's label that links its lab order, results and lab report; each sample has its own. | Report; WHO LQMS 5-3, p. 64 |
-| registered sex | The sex in the patient's record, which may differ from the person's; the screening covers women. | Report, Data table |
+| gender | The gender in the patient's record, as the general practitioner records it; the screening goes by it and covers women. NHANES records the same variable (Male or Female) for its participants, which fills it in the demo. | Report, Data table |
 | clinical indication | Why the general practitioner orders a CBC; the practice decides from it, by the shared rule, whether the CBC is screened, and the hospital hears only that yes/no. | Report, Data table |
 | suspected anaemia | Screened: ferritin follows only once anaemia is found, so iron deficiency without anaemia is missed. | Domus Medica 2012, S6; NHG Anemie 2014 |
 | suspected irritable bowel syndrome | Screened: the guideline orders a CBC without ferritin. | Domus Medica 2012, S8 |

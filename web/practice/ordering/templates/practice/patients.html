@@ -6,13 +6,13 @@
 {% if patients %}
 <div class="overflow-auto"><table>
   <thead>
-    <tr><th scope="col">Name</th><th scope="col">Registered sex</th><th scope="col">Age</th></tr>
+    <tr><th scope="col">Name</th><th scope="col">Gender</th><th scope="col">Age</th></tr>
   </thead>
   <tbody>
     {% for patient in patients %}
     <tr>
       <td><a href="{% url 'practice:patient' patient.pk %}">{{ patient.name }}</a>{% if patient.ferritin_suggested %} <mark>Ferritin suggested</mark>{% endif %}</td>
-      <td>{{ patient.get_registered_sex_display }}</td>
+      <td>{{ patient.get_gender_display }}</td>
       <td>{{ patient.age }}</td>
     </tr>
     {% endfor %}

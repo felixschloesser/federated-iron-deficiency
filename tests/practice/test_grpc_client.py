@@ -32,7 +32,7 @@ from web.practice.ordering.models import (
 )
 from web.shared.accounts.models import User
 from web.shared.grpc import messages_pb2
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 10, 0, tzinfo=UTC)
@@ -62,7 +62,7 @@ def owner() -> User:
 
 def send_cbc(laboratory: Laboratory, indication: ClinicalIndication) -> Order:
     """Order a CBC for a new patient and send the pending lab orders."""
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     placed = collect_and_order(
         patient=record, test=OrderedTest.CBC, indication=indication, now=NOW
     )
@@ -79,7 +79,7 @@ def test_a_placed_order_reaches_the_hospital_as_its_lab_order(
     assert sent.test == messages_pb2.TEST_CBC
     # Unexplained fatigue is screened by the shared rule.
     assert sent.screened is True
-    assert sent.registered_sex == messages_pb2.REGISTERED_SEX_FEMALE
+    assert sent.gender == messages_pb2.GENDER_FEMALE
     assert sent.age == 32
     # Collected and sent at NOW: no timestamp crosses, only the sample's age.
     assert sent.HasField("sample_age_hours")
@@ -91,7 +91,7 @@ def test_a_placed_order_reaches_the_hospital_as_its_lab_order(
 
 def place_cbc(name: str) -> Order:
     """A CBC order for a new patient, not sent yet."""
-    record = make_patient(name, RegisteredSex.FEMALE, 32)
+    record = make_patient(name, Gender.FEMALE, 32)
     return collect_and_order(
         patient=record,
         test=OrderedTest.CBC,
@@ -137,7 +137,7 @@ def test_a_rejected_lab_order_holds_back_no_other_and_reports_still_arrive(
 def test_placing_an_order_the_laboratory_rejects_says_why(
     client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     client.force_login(owner)
     url = new_order_url(client, record)
     fake_laboratory.laboratory.rejects[latest_sample_id(record)] = AGE_REQUIRED
@@ -237,7 +237,7 @@ def released_ferritin(
 ) -> tuple[Order, Key]:
     """A patient's ferritin order, analysed and released at the hospital; the
     order and the lab report's sample ID and test."""
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     placed = collect_and_order(
         patient=record, test=OrderedTest.FERRITIN, indication=None, now=NOW
     )
@@ -367,7 +367,7 @@ def new_order_url(client: Client, record: Patient) -> str:
 def test_placing_an_order_sends_its_lab_order(
     client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     client.force_login(owner)
     client.post(new_order_url(client, record))
     (sent,) = fake_laboratory.laboratory.lab_orders
@@ -381,7 +381,7 @@ def test_an_unreachable_hospital_gets_the_order_with_the_next_check(
     client: Client, practice: Laboratory, owner: User
 ) -> None:
     Laboratory.objects.update(address="127.0.0.1:1")
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     client.force_login(owner)
     response = client.post(new_order_url(client, record), follow=True)
     assertContains(response, "Ferritin ordered on sample")
@@ -398,7 +398,7 @@ def test_a_hospital_refusing_a_lab_order_is_not_called_unreachable(
     """A message the hospital rejects (INVALID_ARGUMENT) is a fault to report,
     not a network problem to wait out."""
     fake_laboratory.laboratory.refusal = grpc.StatusCode.INVALID_ARGUMENT
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     collect_and_order(
         patient=record, test=OrderedTest.FERRITIN, indication=None, now=NOW
     )
@@ -414,7 +414,7 @@ def test_a_hospital_refusing_a_placed_order_says_so_as_check_does(
 ) -> None:
     """Every page that sends names a refusal in the same words."""
     fake_laboratory.laboratory.refusal = grpc.StatusCode.INVALID_ARGUMENT
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     client.force_login(owner)
     response = client.post(new_order_url(client, record), follow=True)
     assertContains(response, "Ferritin ordered on sample")
@@ -455,7 +455,7 @@ def test_without_a_laboratory_check_for_reports_asks_no_one(
 ) -> None:
     """A practice with no laboratory has not been set up: its pages are the same,
     and checking asks no one and says nothing (add_laboratory sets it up)."""
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     page = reverse("practice:patient", kwargs={"pk": record.pk})
     check = reverse("practice:patient_check_for_reports", kwargs={"patient": record.pk})
     client.force_login(owner)
@@ -475,7 +475,7 @@ def test_an_awaited_lab_report_says_how_to_fetch_it(
     client: Client, practice: Laboratory, owner: User
 ) -> None:
     # No timer fetches lab reports: only Check for reports does.
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     client.force_login(owner)
     client.post(new_order_url(client, record))
     response = client.get(reverse("practice:patient", kwargs={"pk": record.pk}))
@@ -492,8 +492,8 @@ def test_lab_orders_go_only_to_their_samples_laboratory(
     practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
     uz_leuven = second_laboratory()
-    first = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
-    second = make_patient("Test Patient 2", RegisteredSex.FEMALE, 40)
+    first = make_patient("Test Patient 1", Gender.FEMALE, 32)
+    second = make_patient("Test Patient 2", Gender.FEMALE, 40)
     for record, laboratory in ((first, practice), (second, uz_leuven)):
         sample = record.collect_sample(laboratory=laboratory, now=NOW)
         suggest_ferritin_on(sample, NOW)
@@ -512,7 +512,7 @@ def test_a_laboratory_reports_only_on_the_samples_sent_to_it(
     """A lab report from AZ Diest for a sample that went to UZ Leuven is not
     stored; AZ Diest is told it arrived."""
     uz_leuven = second_laboratory()
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     sample = record.collect_sample(laboratory=uz_leuven, now=NOW)
     suggest_ferritin_on(sample, NOW)
     placed = sample.place_order(test=OrderedTest.FERRITIN, indication=None, now=NOW)
@@ -535,7 +535,7 @@ def test_an_opted_out_patients_samples_are_opted_out_once_each(
     """Existing samples hear it at once, one request per sample, each after its
     lab order: the stand-in, like the real endpoint, refuses a sample it never
     received."""
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     for _ in range(2):
         collect_and_order(
             patient=record,
@@ -557,7 +557,7 @@ def test_a_sample_the_laboratory_does_not_know_is_not_opted_out(
 ) -> None:
     """No confirmed lab order, no opt-out: the laboratory cannot mark a sample
     it does not know."""
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     record.collect_sample(laboratory=practice, now=NOW)
     record.opt_out_of_training(now=NOW)
     grpc_client.send_pending_lab_orders(practice, now=NOW)
@@ -569,7 +569,7 @@ def test_a_later_samples_opt_out_follows_its_lab_order(
 ) -> None:
     """A sample collected after the choice: its opt-out goes with its lab
     order, after it."""
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     record.opt_out_of_training(now=NOW)
     placed = collect_and_order(
         patient=record,
@@ -602,7 +602,7 @@ def test_check_for_reports_names_an_unreachable_laboratory_and_asks_the_others(
 def test_opting_out_shows_the_standing_choice(
     client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     collect_and_order(
         patient=record,
         test=OrderedTest.CBC,
@@ -630,7 +630,7 @@ def test_opting_out_an_unknown_patient_is_not_found(
 def test_an_unreachable_laboratory_hears_the_opt_out_with_the_next_check(
     client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
 ) -> None:
-    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
     collect_and_order(
         patient=record,
         test=OrderedTest.CBC,

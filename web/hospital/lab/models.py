@@ -21,7 +21,7 @@ from web.hospital.deployment.models import (
 )
 from web.shared.parsing import once_each, parsed
 from web.shared.registry import RegisteredCaller, RegisteredCallerManager
-from web.shared.vocabulary import RegisteredSex, Test
+from web.shared.vocabulary import Gender, Test
 
 
 class ScreeningResult(models.TextChoices):
@@ -154,7 +154,7 @@ class TestRequestManager(models.Manager["TestRequest"]):
         sample_id: str,
         test: str | None,
         screened: bool | None,
-        registered_sex: str | None,
+        gender: str | None,
         age: int | None,
         sample_age_hours: int | None,
         now: datetime,
@@ -174,7 +174,7 @@ class TestRequestManager(models.Manager["TestRequest"]):
                 {
                     "test": test,
                     "screened": screened,
-                    "registered_sex": registered_sex,
+                    "gender": gender,
                     "age": age,
                     "sample_age_hours": sample_age_hours,
                 },
@@ -241,7 +241,7 @@ class TestRequest(models.Model):
     # practice), which is all the hospital learns of the clinical indication; None
     # for ferritin, which is never screened.
     screened = models.BooleanField(null=True, blank=True)
-    registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
+    gender = models.CharField(max_length=6, choices=Gender.choices)
     age = models.PositiveSmallIntegerField()
     # No general practitioner field: the sample's practice says who ordered.
     # How old the sample was when the lab order arrived, in whole hours: what
@@ -297,12 +297,12 @@ class TestRequest(models.Model):
 
     def is_eligible(self) -> bool:
         """Whether the screening covers the CBC: the practice screened it, and
-        registered sex female and an age in the trained range, which the hospital
+        gender female and an age in the trained range, which the hospital
         checks itself. Which condition excluded a CBC is not recorded, because
         nobody acts on it."""
         return (
             bool(self.screened)
-            and self.registered_sex == RegisteredSex.FEMALE
+            and self.gender == Gender.FEMALE
             and ELIGIBLE_AGES[0] <= self.age <= ELIGIBLE_AGES[1]
         )
 

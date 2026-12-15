@@ -29,7 +29,7 @@ def test_the_committed_generated_code_matches_the_proto(tmp_path: Path) -> None:
     ("message", "field", "kind"),
     [
         ("LabOrder", "test", "Test"),
-        ("LabOrder", "registered_sex", "RegisteredSex"),
+        ("LabOrder", "gender", "Gender"),
         ("LabReport", "test", "Test"),
         ("LabReport", "released_at", "Timestamp"),
     ],
@@ -48,7 +48,7 @@ def test_the_contract_types_choices_and_times(
 
 
 # The vocabularies that cross the wire; the clinical indication does not.
-VOCABULARIES = ("Test", "RegisteredSex", "ResultName")
+VOCABULARIES = ("Test", "Gender", "ResultName")
 
 
 def _members() -> list[tuple[str, str]]:

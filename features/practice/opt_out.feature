@@ -6,7 +6,7 @@ Feature: Opting out of training
   lab order: the laboratory cannot mark a sample it does not know.
 
   Background:
-    Given general practitioner "Dr. Demo A" with patient "Test Patient 1", registered sex female, aged 32
+    Given general practitioner "Dr. Demo A" with patient "Test Patient 1", gender female, aged 32
     And "Dr. Demo A" collected a sample from "Test Patient 1"
 
   Scenario: Opting out is a standing choice

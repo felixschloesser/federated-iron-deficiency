@@ -3,7 +3,7 @@
 
 from typing import assert_never
 
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 
 # Fictional names that sound Flemish: the ten most common family names in the
 # Flemish Region on 1 January 2026 (Statbel, "Family names"), and common Flemish
@@ -23,9 +23,9 @@ SURNAMES = (
 )
 
 
-def first_names(sex: RegisteredSex) -> tuple[str, ...]:
-    match sex:
-        case RegisteredSex.FEMALE:
+def first_names(gender: Gender) -> tuple[str, ...]:
+    match gender:
+        case Gender.FEMALE:
             return (
                 "Maria",
                 "Sarah",
@@ -36,15 +36,15 @@ def first_names(sex: RegisteredSex) -> tuple[str, ...]:
                 "Lien",
                 "Sofie",
             )
-        case RegisteredSex.MALE:
+        case Gender.MALE:
             return ("Marc", "Jan", "Luc", "Peter", "Tom", "Pieter", "Bart", "Wim")
         case _:
-            assert_never(sex)
+            assert_never(gender)
 
 
-def patient_name(nhanes_number: int, sex: RegisteredSex) -> str:
+def patient_name(nhanes_number: int, gender: Gender) -> str:
     """A fictional name for a demo patient, the same every time it is seeded."""
-    first = first_names(sex)
+    first = first_names(gender)
     return (
         f"{first[nhanes_number % len(first)]}"
         f" {SURNAMES[nhanes_number // len(first) % len(SURNAMES)]}"

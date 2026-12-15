@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         Sample,
     )
     from web.shared.accounts.models import User
-    from web.shared.vocabulary import RegisteredSex, Test
+    from web.shared.vocabulary import Gender, Test
 
 # The settings every test of this party runs with (tests/django_settings.py).
 __all__ = ["use_test_settings"]
@@ -38,13 +38,13 @@ def make_general_practitioner(name: str) -> "User":
     return make_user(name, Role.GENERAL_PRACTITIONER)
 
 
-def make_patient(name: str, sex: "RegisteredSex", age: int) -> "Patient":
+def make_patient(name: str, gender: "Gender", age: int) -> "Patient":
     """A patient of the practice, and three more sample IDs in its stock, as the
     demo seeds three for each patient."""
     from web.practice.ordering.models import Patient
 
     stock_sample_ids(3)
-    return Patient.objects.create(name=name, registered_sex=sex, age=age)
+    return Patient.objects.create(name=name, gender=gender, age=age)
 
 
 def stock_sample_ids(count: int) -> list[str]:
@@ -61,7 +61,7 @@ def stock_sample_ids(count: int) -> list[str]:
 @given(
     parsers.re(
         r'general practitioner "(?P<general_practitioner>[^"]+)" with patient "(?P<patient>[^"]+)"'
-        r"(?:, registered sex (?P<sex>\w+), aged (?P<age>\d+))?$"
+        r"(?:, gender (?P<gender>\w+), aged (?P<age>\d+))?$"
     )
 )
 def general_practitioner_with_patient(
@@ -69,17 +69,17 @@ def general_practitioner_with_patient(
     db: None,
     general_practitioner: str,
     patient: str,
-    sex: str | None,
+    gender: str | None,
     age: str | None,
 ) -> None:
-    from web.shared.vocabulary import RegisteredSex
+    from web.shared.vocabulary import Gender
 
     owner = world["general_practitioners"].get(
         general_practitioner
     ) or make_general_practitioner(general_practitioner)
     world["general_practitioners"][general_practitioner] = owner
     world["patients"][patient] = make_patient(
-        patient, RegisteredSex(sex or "female"), int(age or 30)
+        patient, Gender(gender or "female"), int(age or 30)
     )
 
 

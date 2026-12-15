@@ -18,7 +18,7 @@ from tests.hospital.conftest import (
 )
 from web.hospital.lab.models import TestRequest
 from web.shared.accounts.models import User
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 ORDERED = datetime(2026, 10, 29, 9, 0, tzinfo=UTC)
@@ -112,16 +112,16 @@ def test_laboratory_director_cannot_run_the_analyser(
     assert test_request.analysed_at is None
 
 
-def cbc_lab_order(sex: RegisteredSex) -> TestRequest:
+def cbc_lab_order(gender: Gender) -> TestRequest:
     """A CBC the practice screened, aged 32, as the lab received it."""
-    receive_lab_order(str(make_tube().seqn), OrderedTest.CBC, ORDERED, sex=sex)
+    receive_lab_order(str(make_tube().seqn), OrderedTest.CBC, ORDERED, gender=gender)
     return TestRequest.objects.select_related("sample").get()
 
 
 def test_a_cbc_not_screened_for_a_model_problem_warns(
     client: Client, staff_member: User
 ) -> None:
-    test_request = cbc_lab_order(RegisteredSex.FEMALE)
+    test_request = cbc_lab_order(Gender.FEMALE)
     response = logged_in(client, staff_member).post(
         analyse_url(test_request), follow=True
     )
@@ -136,7 +136,7 @@ def test_a_cbc_not_screened_for_a_model_problem_warns(
 def test_a_cbc_not_screened_for_eligibility_does_not_warn(
     client: Client, staff_member: User
 ) -> None:
-    test_request = cbc_lab_order(RegisteredSex.MALE)
+    test_request = cbc_lab_order(Gender.MALE)
     response = logged_in(client, staff_member).post(
         analyse_url(test_request), follow=True
     )
@@ -166,7 +166,7 @@ def test_to_analyse_shows_only_what_running_the_analyser_needs(
         "General practitioner",
         "Clinical indication",
         "Collected",
-        "Registered sex",
+        "Gender",
         "Age",
     ):
         assertNotContains(response, f'<th scope="col">{heading}</th>')

@@ -34,7 +34,7 @@ from ml.shared.cohort import (
 from ml.shared.validation import splits_hold_both_classes
 from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 
 # The cutoffs cohort/iron_deficient.html shows, as the training label uses them.
 IRON_DEFICIENCY = {
@@ -76,7 +76,7 @@ class LabRecordQuerySet(models.QuerySet["LabRecord"]):
 
     def _eligible_but_for_crp_and_opt_out(self) -> LabRecordQuerySet:
         return self.filter(
-            registered_sex=RegisteredSex.FEMALE,
+            gender=Gender.FEMALE,
             age__range=ELIGIBLE_AGES,
             screened=True,
             ferritin__isnull=False,
@@ -136,7 +136,7 @@ class LabRecord(models.Model):
     sample = models.OneToOneField(
         Sample, on_delete=models.PROTECT, related_name="lab_record"
     )
-    registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
+    gender = models.CharField(max_length=6, choices=Gender.choices)
     age = models.PositiveSmallIntegerField()
     # The CBC values keyed by NHANES variable name (ml.shared.cohort.CBC_VARS); a value
     # the analyser did not report is missing.

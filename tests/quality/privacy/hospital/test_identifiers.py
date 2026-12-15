@@ -20,7 +20,7 @@ from web.hospital.lab.models import Sample, TestRequest
 @pytest.mark.parametrize(
     ("model", "fields"),
     [
-        # Of the patient, only registered sex and age, copied at ordering.
+        # Of the patient, only gender and age, copied at ordering.
         (
             TestRequest,
             {
@@ -28,7 +28,7 @@ from web.hospital.lab.models import Sample, TestRequest
                 "sample",
                 "test",
                 "screened",
-                "registered_sex",
+                "gender",
                 "age",
                 "sample_age_hours",
                 # When the order arrived: with the sample's age, the collection
@@ -50,7 +50,7 @@ from web.hospital.lab.models import Sample, TestRequest
             {
                 "id",
                 "sample",
-                "registered_sex",
+                "gender",
                 "age",
                 "cbc",
                 "ferritin",

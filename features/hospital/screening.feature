@@ -39,13 +39,13 @@ Feature: Screening a CBC
       | below | without   |
 
   Scenario Outline: A CBC outside the screening is not eligible, never why
-    Given a CBC sample <screened>, registered sex <sex>, aged <age>
+    Given a CBC sample <screened>, gender <gender>, aged <age>
     When laboratory staff run the analyser
     Then the screening result is "not screened"
     And the lab report is released without ferritin suggested
 
     Examples:
-      | screened                     | sex    | age |
+      | screened                     | gender    | age |
       | the practice did not screen  | female | 30  |
       | the practice screened        | male   | 30  |
       | the practice screened        | female | 17  |
@@ -54,7 +54,7 @@ Feature: Screening a CBC
 
   Scenario Outline: The age range includes its ends
     Given the laboratory director deployed "1" at threshold 0.5
-    And a CBC sample the practice screened, registered sex female, aged <age>
+    And a CBC sample the practice screened, gender female, aged <age>
     When laboratory staff run the analyser
     Then the sample is screened by the model
 

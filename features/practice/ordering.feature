@@ -3,17 +3,17 @@ Feature: Collecting a sample and ordering tests on it
   orders tests on it: blood is collected into the standard tubes first and the tests
   are chosen afterwards (a simplification of WHO LQMS 5-3, where the request
   comes first). The order carries only what the lab needs: the sample ID, the
-  test, the clinical indication, registered sex and age. Ferritin is ordered
+  test, the clinical indication, gender and age. Ferritin is ordered
   only on suspicion: beside a lab report of the sample that suggests it.
 
   Background:
-    Given general practitioner "Dr. Demo A" with patient "Test Patient 1", registered sex female, aged 32
+    Given general practitioner "Dr. Demo A" with patient "Test Patient 1", gender female, aged 32
     And "Dr. Demo A" collected a sample from "Test Patient 1"
 
-  Scenario: A CBC order records the indication and copies sex and age
+  Scenario: A CBC order records the indication and copies gender and age
     When "Dr. Demo A" orders a CBC for "Test Patient 1" with indication unexplained fatigue
     Then the order has test CBC and indication unexplained fatigue
-    And the order has registered sex female and age 32
+    And the order has gender female and age 32
 
   Scenario: A CBC order without an indication is refused
     When "Dr. Demo A" orders a CBC for "Test Patient 1" without an indication

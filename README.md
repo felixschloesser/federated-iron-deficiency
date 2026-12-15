@@ -25,7 +25,7 @@ practitioner's **practice**, the **hospital** (its laboratory), and the
 
 | From → to | What | Carries | Over |
 |---|---|---|---|
-| practice → hospital | lab order | sample ID, test, screened yes or no, registered sex, age, the sample's age in hours; no name, no clinical indication, no values | gRPC, `SendLabOrder` |
+| practice → hospital | lab order | sample ID, test, screened yes or no, gender, age, the sample's age in hours; no name, no clinical indication, no values | gRPC, `SendLabOrder` |
 | hospital → practice | lab report | sample ID, test, results, whether ferritin is suggested; never the score | gRPC, `FetchNewLabReports` |
 | practice → hospital | acknowledgement | sample ID and test of each lab report received | gRPC, `AcknowledgeLabReports` |
 | startup → SuperLink | training run | the app and its run configuration | `flwr run` |
