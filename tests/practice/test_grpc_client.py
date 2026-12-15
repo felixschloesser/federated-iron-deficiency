@@ -3,6 +3,7 @@ over gRPC, and its pages and commands that do. The hospital is the stand-in
 tests/practice/fake_laboratory.py: no hospital code, no hospital database; the
 real endpoint is held to the same messages by tests/hospital/test_grpc_server.py."""
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -119,6 +120,25 @@ def test_a_rejected_lab_order_keeps_its_reason_and_is_sent_no_more(
     assert len(fake_laboratory.laboratory.callers) == 1
 
 
+def test_a_lab_order_the_laboratory_holds_differently_shows_as_rejected_with_why(
+    practice: Laboratory, fake_laboratory: Running
+) -> None:
+    """A conflicting resend is rejected like any other lab order: the order shows
+    the laboratory's reason."""
+    placed = place_cbc("Test Patient 1")
+    reason = (
+        "This lab order differs from the one received for this sample and test;"
+        " the hospital keeps the first."
+    )
+    fake_laboratory.laboratory.rejects[placed.sample.sample_id.value] = [
+        ("age", reason)
+    ]
+    grpc_client.send_pending_lab_orders(practice, now=NOW)
+    order = Order.objects.get(pk=placed.pk)
+    assert order.rejected_at == NOW
+    assert order.reason_for_rejection == f"age: {reason}"
+
+
 def test_a_rejected_lab_order_holds_back_no_other_and_reports_still_arrive(
     practice: Laboratory, fake_laboratory: Running
 ) -> None:
@@ -127,7 +147,7 @@ def test_a_rejected_lab_order_holds_back_no_other_and_reports_still_arrive(
     fake_laboratory.laboratory.rejects[rejected.sample.sample_id.value] = AGE_REQUIRED
     accepted = place_cbc("Test Patient 3")
     placed, key = released_ferritin(fake_laboratory.laboratory)
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 1
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 1
     sent = [order.sample_id for order in fake_laboratory.laboratory.lab_orders]
     assert accepted.sample.sample_id.value in sent
     assert LabReport.objects.filter(order=placed).exists()
@@ -195,7 +215,7 @@ def test_checking_fetches_a_lab_report_and_acknowledges_it(
     practice: Laboratory, fake_laboratory: Running
 ) -> None:
     placed, key = released_ferritin(fake_laboratory.laboratory, ferritin_suggested=True)
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 1
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 1
     assert LabReport.objects.get(order=placed).ferritin_suggested is True
     assert key in fake_laboratory.laboratory.acknowledged
 
@@ -220,9 +240,42 @@ def test_a_lab_report_the_app_cannot_match_is_sent_once(
     stranger = fake_laboratory.laboratory.release(
         "999999-1", messages_pb2.TEST_FERRITIN, NOW
     )
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 1
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 1
     assert LabReport.objects.filter(order=placed).exists()
     assert {key, stranger} <= fake_laboratory.laboratory.acknowledged
+
+
+def test_check_for_reports_warns_of_a_report_it_cannot_store_and_stores_the_rest(
+    client: Client,
+    practice: Laboratory,
+    owner: User,
+    fake_laboratory: Running,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A report no order matches is acknowledged, so it is not sent again, but the
+    general practitioner and the log hear of it; the report beside it is stored."""
+    placed, key = released_ferritin(fake_laboratory.laboratory)
+    stranger = fake_laboratory.laboratory.release(
+        "999999-1", messages_pb2.TEST_FERRITIN, NOW
+    )
+    client.force_login(owner)
+    with caplog.at_level(logging.WARNING):
+        response = client.post(reverse("practice:check_for_reports"), follow=True)
+    assertContains(response, "1 new lab report.")
+    assertContains(
+        response,
+        "1 lab report from AZ Diest could not be stored (sample 999999-1)."
+        " Tell the administrator.",
+    )
+    assert LabReport.objects.filter(order=placed).exists()
+    assert {key, stranger} <= fake_laboratory.laboratory.acknowledged
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING
+    ] == [
+        "AZ Diest sent a lab report on sample 999999-1 that was not stored: unknown_order"
+    ]
 
 
 # Each part of a lab report the practice stores or finds its order by, from its
@@ -249,7 +302,7 @@ def test_a_lab_report_missing_any_part_is_not_stored(
             if field.name != part
         }
     )
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 0
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 0
     assert not LabReport.objects.filter(order=placed).exists()
     # Acknowledged by what it said: received, whatever it lacks.
     sent = fake_laboratory.laboratory.reports[key]
@@ -268,7 +321,7 @@ def test_a_lab_report_with_a_result_missing_any_part_is_not_stored(
     del result[part]
     del report.results[:]
     report.results.append(messages_pb2.Result(**result))
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 0
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 0
     assert not LabReport.objects.filter(order=placed).exists()
 
 
@@ -282,7 +335,7 @@ def test_a_lab_report_naming_a_result_twice_is_not_stored(
     report.results.append(
         messages_pb2.Result(name=messages_pb2.RESULT_NAME_FERRITIN, value=12.0)
     )
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 0
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 0
     assert not LabReport.objects.filter(order=placed).exists()
     assert key in fake_laboratory.laboratory.acknowledged
 
@@ -440,7 +493,7 @@ def test_a_laboratory_reports_only_on_the_samples_sent_to_it(
     key = fake_laboratory.laboratory.release(
         sample.sample_id.value, messages_pb2.TEST_FERRITIN, NOW
     )
-    assert grpc_client.check_for_lab_reports(practice, now=NOW) == 0
+    assert grpc_client.check_for_lab_reports(practice, now=NOW).stored == 0
     assert not LabReport.objects.filter(order=placed).exists()
     assert key in fake_laboratory.laboratory.acknowledged
 

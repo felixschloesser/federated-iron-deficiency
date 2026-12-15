@@ -32,7 +32,7 @@ for party in hospital practice startup; do uv run --frozen pytest -W error --ds=
 
 ## Code
 
-- **Core** is what the assessment rests on: what crosses a party boundary (`web/shared/grpc/`, each party's `grpc_server` and `grpc_client`), who logs in where, screening (`web/hospital/lab/`, `web/hospital/deployment/`), the training cohort (`web/hospital/cohort/`) and `ml/`. Core behaviour has scenarios (pytest-bdd, `features/`) against model and manager methods. Everything else is plain Django with view tests (status, redirect, error codes).
+- **Core** is what the assessment rests on: what crosses a party boundary (`web/shared/grpc/`, each party's `grpc_server` and `grpc_client`, and the content of the Flower messages between the startup's ServerApp and a hospital's ClientApp: what an update, a reply and a run configuration carry), who logs in where, screening (`web/hospital/lab/`, `web/hospital/deployment/`), the training cohort (`web/hospital/cohort/`) and `ml/`. Core behaviour has scenarios (pytest-bdd, `features/`) against model and manager methods. Everything else is plain Django with view tests (status, redirect, error codes).
 - Write the failing test first; a behaviour lands with its tests in one commit, with its migration.
 - Domain logic lives on models, querysets and managers; views parse the form, call one method, redirect or re-render. Writing methods are `@transaction.atomic`.
 - Absence is `None`, never a placeholder choice; `null=True` only where absence is a real state. A setting that is always set is never optional.
@@ -47,6 +47,7 @@ for party in hospital practice startup; do uv run --frozen pytest -W error --ds=
 
 - Each party's tests live in a folder named after it (`tests/<party>/`, `tests/quality/privacy/hospital/`) and import no other party's code (`tests/quality/security/test_boundaries.py`).
 - `tests/e2e/` runs through the demo's containers; `tests/quality/security/` and `tests/quality/privacy/` hold one plain pytest per threat, its docstring stating the pass/fail measure. A test that needs Docker is marked `containers`, one that starts a process `subprocess`; the quick loop is `pytest -m "not containers and not subprocess"`.
+- Code that reads shared state and then writes it across processes (a ledger file, the files in a folder two processes use) has a test that runs it against a concurrent writer, like the charge and provide tests for the budget ledger (`tests/quality/privacy/shared/test_budget.py`, `features/training_cohort_in_runs.feature`).
 - In tests, `string_if_invalid` fails the test. No whole-page HTML snapshots.
 - A branch that changes templates or CSS gets a look in a browser before merging; say what was checked in the merge commit.
 

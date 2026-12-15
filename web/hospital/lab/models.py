@@ -161,13 +161,17 @@ class TestRequestManager(models.Manager["TestRequest"]):
         now: datetime,
     ) -> TestRequest:
         """Receive a lab order from `practice` as a test request, recorded once
-        however often it arrives. The parts are as the order arrived: no patient
-        name, no values, no clinical indication, no collection time; a part left
-        out is None. Each is checked against the model fields. Raises ValidationError with one error for each
-        part the Sample or TestRequest fields refuse (web/shared/parsing.py), and
-        on `screened` when a CBC order does not say whether it is screened or a
-        ferritin order does: the hospital screens what the practice says to, so
-        a CBC without the yes or no would quietly go unscreened."""
+        however often it arrives. A lab order sent again with another screened,
+        gender or age is refused (conflicting_order on each field that differs),
+        so the practice does not believe a correction went through; the first
+        values stay. The parts are as the order arrived: no patient name, no
+        values, no clinical indication, no collection time; a part left out is
+        None. Each is checked against the model fields. Raises ValidationError
+        with one error for each part the Sample or TestRequest fields refuse
+        (web/shared/parsing.py), and on `screened` when a CBC order does not say
+        whether it is screened or a ferritin order does: the hospital screens
+        what the practice says to, so a CBC without the yes or no would quietly
+        go unscreened."""
         values = parsed(
             (Sample, {"sample_id": sample_id}),
             (
@@ -203,11 +207,24 @@ class TestRequestManager(models.Manager["TestRequest"]):
         sample, _ = Sample.objects.get_or_create(
             practice=practice, sample_id=values.pop("sample_id")
         )
-        test_request, _ = self.get_or_create(
+        test_request, created = self.get_or_create(
             sample=sample,
             test=values.pop("test"),
             defaults={**values, "arrived_at": now},
         )
+        # The sample's age is left out: a resend after a lost acknowledgement
+        # arrives later, so its age legitimately differs.
+        differing = {
+            name: ValidationError(
+                "This lab order differs from the one received for this sample"
+                " and test; the hospital keeps the first.",
+                code="conflicting_order",
+            )
+            for name in ("screened", "gender", "age")
+            if not created and getattr(test_request, name) != values[name]
+        }
+        if differing:
+            raise ValidationError(differing)
         return test_request
 
     @transaction.atomic
