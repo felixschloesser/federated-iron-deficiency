@@ -9,38 +9,20 @@ from typing import TYPE_CHECKING
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.utils.text import slugify
 
+from web.shared.registry import RegisteredCaller, RegisteredCallerManager
 from web.startup.training.final_models import final_models
 
 if TYPE_CHECKING:
     from web.shared.accounts.models import User
 
 
-class RecipientManager(models.Manager["Recipient"]):
-    @transaction.atomic
-    def add(self, *, name: str) -> "Recipient":
-        """Register a recipient hospital by name; the same name again returns the
-        existing one. A name whose slug another recipient already has is
-        refused."""
-        recipient = self.filter(name=name).first()
-        if recipient is None:
-            recipient = Recipient(name=name, slug=slugify(name))
-            recipient.full_clean()
-            recipient.save()
-        return recipient
-
-
-class Recipient(models.Model):
+class Recipient(RegisteredCaller):
     """A hospital the startup registered by its name, which never changes. The
     hospital calls as the name's slug and may fetch every released final model,
     whether or not it took part in training."""
 
-    name = models.CharField(max_length=100, unique=True)
-    # The name the hospital's web app calls as; derived from the name.
-    slug = models.SlugField(max_length=100, editable=False)
-
-    objects = RecipientManager()
+    objects = RegisteredCallerManager["Recipient"]()
 
     class Meta:
         constraints = (
@@ -51,9 +33,6 @@ class Recipient(models.Model):
                 violation_error_message="Another hospital's name has this slug.",
             ),
         )
-
-    def __str__(self) -> str:
-        return self.name
 
 
 class ReleaseQuerySet(models.QuerySet["Release"]):

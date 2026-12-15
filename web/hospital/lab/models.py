@@ -11,7 +11,6 @@ from typing import TypedDict
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Exists, OuterRef
-from django.utils.text import slugify
 from django_stubs_ext import WithAnnotations
 
 from ml.cohort import ELIGIBLE_AGES
@@ -22,6 +21,7 @@ from web.hospital.deployment.models import (
     NoUsableModel,
 )
 from web.shared.parsing import once_each, parsed
+from web.shared.registry import RegisteredCaller, RegisteredCallerManager
 from web.shared.vocabulary import RegisteredSex, Test
 
 
@@ -36,28 +36,11 @@ class ScreeningResult(models.TextChoices):
     SCREENING_FAILED = "screening_failed", "Screening failed"
 
 
-class PracticeManager(models.Manager["Practice"]):
-    @transaction.atomic
-    def add(self, *, name: str) -> Practice:
-        """Register a practice by its name, once; a name whose slug another
-        practice already has is refused."""
-        practice = self.filter(name=name).first()
-        if practice is None:
-            practice = Practice(name=name, slug=slugify(name))
-            practice.full_clean()
-            practice.save()
-        return practice
-
-
-class Practice(models.Model):
+class Practice(RegisteredCaller):
     """A practice the hospital works with. Its name never changes, and its app
     calls as the name's slug."""
 
-    name = models.CharField(max_length=100, unique=True)
-    # The name the practice's app calls as; derived from the name.
-    slug = models.SlugField(max_length=100, editable=False)
-
-    objects = PracticeManager()
+    objects = RegisteredCallerManager["Practice"]()
 
     class Meta:
         constraints = (
@@ -68,9 +51,6 @@ class Practice(models.Model):
                 violation_error_message="Another practice's name has this slug.",
             ),
         )
-
-    def __str__(self) -> str:
-        return self.name
 
 
 class SampleManager(models.Manager["Sample"]):
