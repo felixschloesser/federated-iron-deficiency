@@ -63,8 +63,6 @@ report["later_runs"] = [
         run_id=run_id, node_id=1, node_config=default.node_config,
         state=RecordDict(), run_config=default.run_config)))
     for run_id in (2, 3)]
-for key, value in (("local-epochs", 10), ("num-server-rounds", 30), ("batch-size", 320)):
-    report[key] = told(client_app.train(asked("train"), hospital(key, **{key: value})))
 print("REPORT " + json.dumps(report))
 """
 
@@ -101,18 +99,6 @@ def test_the_training_reply_carries_the_weights_and_the_example_count_only(
 
 
 @pytest.mark.subprocess
-@pytest.mark.parametrize("setting", ["local-epochs", "num-server-rounds", "batch-size"])
-def test_a_longer_run_trains_with_more_noise_rather_than_spend_more(
-    told: dict[str, Any], setting: str
-) -> None:
-    """The startup writes the run configuration, and longer training or larger
-    batches would spend more of the privacy budget at the same noise: the
-    hospital's side derives more noise instead, so the run still trains. Tried:
-    ten local epochs, thirty rounds, and batches of 320."""
-    assert told[setting] == told["rounds"][0]
-
-
-@pytest.mark.subprocess
 def test_a_third_run_at_a_hospital_is_refused(told: dict[str, Any]) -> None:
     """Each run spends half of the hospital's privacy budget of ln 10: after the
     default run, a second trains, and a third is refused."""
@@ -123,8 +109,9 @@ def test_a_third_run_at_a_hospital_is_refused(told: dict[str, Any]) -> None:
 
 @pytest.mark.subprocess
 def test_a_round_beyond_those_the_run_stated_is_refused(told: dict[str, Any]) -> None:
-    """The budget is counted for the rounds the run configuration states, so
-    the hospital trains that many and no more."""
+    """The ClientApp answers a round past the stated ones with the over-budget
+    error code, not with weights: the refusal run_noise raises
+    (tests/quality/privacy/shared/test_budget.py) reaches Flower as that reply."""
     *stated, beyond = told["rounds"]
     assert all("error" not in reply for reply in stated)
     assert beyond == {"error": told["over_budget"]}

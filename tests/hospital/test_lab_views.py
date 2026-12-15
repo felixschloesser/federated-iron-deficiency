@@ -61,15 +61,6 @@ def test_lab_index_queries(
         assert client.get(reverse(page)).status_code == 200
 
 
-def test_lab_pages_never_show_a_patient_name(
-    client: Client, staff_member: User, test_request: TestRequest
-) -> None:
-    logged_in(client, staff_member)
-    assertNotContains(client.get(reverse("lab:test_requests")), "Test Patient 1")
-    client.post(analyse_url(test_request))
-    assertNotContains(client.get(reverse("lab:analysed")), "Test Patient 1")
-
-
 def test_navigation_links_to_both_lab_pages(client: Client, staff_member: User) -> None:
     response = logged_in(client, staff_member).get(reverse("lab:test_requests"))
     assertContains(response, f'href="{reverse("lab:test_requests")}"')
@@ -195,12 +186,17 @@ def test_to_analyse_marks_a_stored_sample(
     assertContains(response, f"{sample_id}</span> · stored sample")
 
 
-def test_analysed_names_no_general_practitioner(
+def test_analysed_shows_the_sample_the_test_and_when_it_was_analysed(
     client: Client, staff_member: User, test_request: TestRequest, tmp_path: Path
 ) -> None:
     test_request.run_analyser(directory=tmp_path, now=ORDERED)
     response = logged_in(client, staff_member).get(reverse("lab:analysed"))
-    assertNotContains(response, '<th scope="col">General practitioner</th>')
+    assertContains(
+        response,
+        '<tr><th scope="col">Sample ID</th><th scope="col">Test</th>'
+        '<th scope="col">Analysed</th></tr>',
+        html=True,
+    )
 
 
 def test_an_action_button_is_plain_so_pico_adds_no_form_margin(

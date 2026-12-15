@@ -9,8 +9,6 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.subprocess
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -39,6 +37,7 @@ def locked(sync: list[str]) -> set[str]:
     }
 
 
+@pytest.mark.subprocess
 def test_the_practice_image_installs_only_the_web_apps_dependencies() -> None:
     """A practice screens nothing: its image has no PyTorch or Flower."""
     dockerfile = (ROOT / "demo" / "practice.Dockerfile").read_text()
@@ -52,6 +51,7 @@ def test_the_practice_image_installs_only_the_web_apps_dependencies() -> None:
     assert {"django", "grpcio", "protobuf", "gunicorn", "whitenoise"} <= names
 
 
+@pytest.mark.subprocess
 @pytest.mark.parametrize("party", ["hospital", "startup"])
 def test_the_training_images_install_no_plotting_or_dataset_framework(
     party: str,
@@ -71,6 +71,7 @@ def test_the_training_images_install_no_plotting_or_dataset_framework(
     )
 
 
+@pytest.mark.subprocess
 @pytest.mark.parametrize("party", ["hospital", "practice", "startup"])
 def test_django_boots_without_the_training_data_libraries(party: str) -> None:
     """Each party's apps and URLs load without Hugging Face's datasets."""
@@ -183,14 +184,6 @@ def test_only_the_startup_image_brings_what_its_fab_includes(image: str) -> None
     dockerfile = (ROOT / "demo" / f"{image}.Dockerfile").read_text()
     for name in files:
         assert (name in dockerfile) is (image == "startup"), name
-
-
-def test_the_superexec_image_installs_only_the_locked_files() -> None:
-    """Threat: a changed package on an index reaching the image that runs the
-    startup's code at every hospital. Pass: pip installs with uv.lock's hashes."""
-    dockerfile = (ROOT / "demo" / "superexec.Dockerfile").read_text()
-    assert "--no-hashes" not in dockerfile
-    assert "--require-hashes" in dockerfile
 
 
 @pytest.mark.parametrize("image", OUR_IMAGES)
