@@ -1,7 +1,6 @@
 """Build the training cohorts and the demo's data from the merged NHANES dataset
 on Hugging Face."""
 
-
 import pandas as pd
 
 from ml.shared.cohort import CBC_VARS, FEATURES, eligible, iron_deficient
