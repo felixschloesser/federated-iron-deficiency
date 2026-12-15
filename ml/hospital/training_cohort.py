@@ -35,9 +35,11 @@ LEDGER_FILE = "spent"
 # The file in the ledger's folder that serialises whoever reads the ledger to
 # act on it, across processes.
 LOCK_FILE = "lock"
-# The promise: over all training, whatever someone suspects about whether a
-# patient's record was used, everything the training reveals can raise those
-# odds at most tenfold. An epsilon of ln 10, at ml.hospital.training.DELTA.
+# The promise: whatever someone suspects about whether a lab record was used,
+# the weights a hospital sends can raise those odds at most tenfold: an epsilon
+# of ln 10 at ml.hospital.training.DELTA, except with probability about delta
+# per run. It protects a lab record, one sample, and not the count of records
+# each update states (num-examples), which FedAvg needs.
 LIFETIME_BUDGET = math.log(10)
 # The runs the promise covers, each spending an equal share of it: one training
 # and one retraining. Developing and tuning the model belongs on public data.

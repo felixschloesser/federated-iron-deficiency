@@ -42,7 +42,7 @@ Feature: A training run trains on one training cohort per hospital
     Then it reads the provided training cohort's rows
 
   # The promise: over all training, whatever someone suspects about whether a
-  # patient's record was used, what the training reveals raises those odds at
+  # patient's record was used, the weights a hospital sends raise those odds at
   # most tenfold, an epsilon of ln 10 at delta 1e-5. Each run spends half of it
   # on every lab record in its training cohort, so a lab record trains in two
   # runs at most: a training and a retraining. Records that arrive later bring
