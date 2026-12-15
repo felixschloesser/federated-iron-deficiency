@@ -12,6 +12,20 @@ Feature: Lab orders in, lab reports out, practice by practice
     When practice "De Ceder" sends a lab order for a CBC on sample "135318"
     Then "AZ Diest" has one test request on sample "135318"
 
+  Scenario: A lab order sent again with a different value is refused
+    The practice believes its correction went through unless the hospital says
+    otherwise; the hospital keeps the values it first received.
+    Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
+    When practice "De Ceder" sends a lab order for a CBC on sample "135318" with age 33
+    Then the lab order is refused with code "conflicting_order" on "age"
+    And "AZ Diest" holds the test request on sample "135318" with age 32
+
+  Scenario: The same lab order sent again changes nothing
+    Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
+    When practice "De Ceder" sends a lab order for a CBC on sample "135318" with age 32
+    Then "AZ Diest" has one test request on sample "135318"
+    And "AZ Diest" holds the test request on sample "135318" with age 32
+
   Scenario: The same sample ID from two practices is two samples
     Given practice "De Ceder" sent a lab order for a CBC on sample "135318"
     When practice "De Berk" sends a lab order for a CBC on sample "135318"

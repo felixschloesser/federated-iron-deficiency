@@ -32,6 +32,7 @@ def receive(
     sample_id: str,
     test: OrderedTest,
     screened: bool | None = None,
+    age: int = 32,
 ) -> TestRequest:
     """A lab order as the practice sends it: a CBC it screens, unless
     `screened` says otherwise; ferritin with no yes or no."""
@@ -43,7 +44,7 @@ def receive(
         test=test,
         screened=screened,
         gender=Gender.FEMALE,
-        age=32,
+        age=age,
         sample_age_hours=1,
         now=NOW,
     )
@@ -249,3 +250,30 @@ def refused_slug_taken(world: World) -> None:
     refused = world["refused"].error_dict.values()
     assert [error.code for errors in refused for error in errors] == ["slug_taken"]
     assert Practice.objects.count() == 2
+
+
+@when(
+    parsers.parse(
+        'practice "{practice}" sends a lab order for a CBC on sample "{sample_id}"'
+        " with age {age:d}"
+    )
+)
+def sends_with_age(world: World, practice: str, sample_id: str, age: int) -> None:
+    try:
+        receive(practice, sample_id, OrderedTest.CBC, age=age)
+    except ValidationError as error:
+        world["refused"] = error
+
+
+@then(parsers.parse('the lab order is refused with code "{code}" on "{field}"'))
+def lab_order_refused_on(world: World, code: str, field: str) -> None:
+    assert [error.code for error in world["refused"].error_dict[field]] == [code]
+
+
+@then(
+    parsers.parse(
+        '"{name}" holds the test request on sample "{sample_id}" with age {age:d}'
+    )
+)
+def holds_age(name: str, sample_id: str, age: int) -> None:
+    assert TestRequest.objects.get(sample__sample_id=sample_id).age == age
