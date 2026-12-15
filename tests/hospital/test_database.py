@@ -16,7 +16,7 @@ OTHER_COMMITS_AFTER_SECONDS = 1.0
 
 def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
     from tests.hospital.conftest import make_practice
-    from web.hospital.lab.models import LabOrderDetails, TestRequest
+    from web.hospital.lab.models import TestRequest
     from web.shared.vocabulary import RegisteredSex, Test
 
     practice = make_practice()
@@ -31,14 +31,12 @@ def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
     try:
         TestRequest.objects.receive(
             practice=practice,
-            details=LabOrderDetails(
-                sample_id="135318",
-                test=Test.CBC,
-                screened=True,
-                registered_sex=RegisteredSex.FEMALE,
-                age=30,
-                sample_age_hours=1,
-            ),
+            sample_id="135318",
+            test=Test.CBC,
+            screened=True,
+            registered_sex=RegisteredSex.FEMALE,
+            age=30,
+            sample_age_hours=1,
             now=timezone.now(),
         )
     finally:

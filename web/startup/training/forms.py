@@ -29,6 +29,18 @@ class SubmitRunForm(forms.Form):
             config = tomllib.load(file)["tool"]["flwr"]["app"]["config"]
         return {name: config[name.replace("_", "-")] for name in cls.base_fields}
 
+    @classmethod
+    def labelled(
+        cls, run_configuration: dict[str, int | float]
+    ) -> list[tuple[str, int | float]]:
+        """The parameters a run was configured with, labelled and ordered as in
+        this form, for showing them."""
+        return [
+            (str(field.label), run_configuration[key])
+            for name, field in cls.base_fields.items()
+            if (key := name.replace("_", "-")) in run_configuration
+        ]
+
     def run_configuration(self) -> dict[str, int | float]:
         """The cleaned values under their run configuration keys."""
         return {

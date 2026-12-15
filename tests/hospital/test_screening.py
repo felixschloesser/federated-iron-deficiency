@@ -22,7 +22,6 @@ from web.hospital.analyser.models import Participant
 from web.hospital.deployment.model_files import sha256
 from web.hospital.deployment.models import Deployment, TargetSensitivity
 from web.hospital.lab.models import (
-    LabOrderDetails,
     Sample,
     ScreeningResult,
     TestRequest,
@@ -142,14 +141,12 @@ def lab_sample(
     )
     world["test_request"] = TestRequest.objects.receive(
         practice=make_practice(PRACTICE),
-        details=LabOrderDetails(
-            sample_id=str(seqn),
-            test=test,
-            screened=screened,
-            registered_sex=sex,
-            age=age,
-            sample_age_hours=1,
-        ),
+        sample_id=str(seqn),
+        test=test,
+        screened=screened,
+        registered_sex=sex,
+        age=age,
+        sample_age_hours=1,
         now=NOW,
     )
 
