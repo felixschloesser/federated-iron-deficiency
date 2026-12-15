@@ -32,51 +32,19 @@ class Role(models.TextChoices):
             case _:
                 assert_never(self)
 
-    def start_url(self) -> str:
-        """The page a user of this role lands on after logging in."""
-        match self:
-            case Role.GENERAL_PRACTITIONER:
-                return reverse("practice:patients")
-            case Role.LABORATORY_STAFF:
-                return reverse("lab:test_requests")
-            case Role.LABORATORY_DIRECTOR:
-                return reverse("deployment:screening_models")
-            case Role.DATA_SCIENTIST:
-                return reverse("training:runs")
-            case _:
-                assert_never(self)
-
     def nav_links(self) -> list[dict[str, str]]:
-        """The links to this role's pages in the page header."""
-        match self:
-            case Role.GENERAL_PRACTITIONER:
-                return [
-                    {"url": reverse("practice:patients"), "label": "Patients"},
-                    {"url": reverse("practice:orders"), "label": "Orders"},
-                ]
-            case Role.LABORATORY_STAFF:
-                return [
-                    {"url": reverse("lab:test_requests"), "label": "To analyse"},
-                    {"url": reverse("lab:analysed"), "label": "Analysed"},
-                ]
-            case Role.LABORATORY_DIRECTOR:
-                return [
-                    {
-                        "url": reverse("deployment:screening_models"),
-                        "label": "Screening models",
-                    },
-                    {
-                        "url": reverse("cohort:training_cohort"),
-                        "label": "Training cohort",
-                    },
-                ]
-            case Role.DATA_SCIENTIST:
-                return [
-                    {"url": reverse("training:runs"), "label": "Training runs"},
-                    {"url": reverse("training:models"), "label": "Final models"},
-                ]
-            case _:
-                assert_never(self)
+        """The links to this role's pages in the page header, as this party's
+        settings list them (settings.NAVIGATION), so shared code names no party's
+        pages."""
+        return [
+            {"url": reverse(url_name), "label": label}
+            for url_name, label in settings.NAVIGATION[self]
+        ]
+
+    def start_url(self) -> str:
+        """The page a user of this role lands on after logging in: the first of
+        their header links."""
+        return self.nav_links()[0]["url"]
 
 
 def role_of(user: "AbstractBaseUser | AnonymousUser | None") -> Role | None:
