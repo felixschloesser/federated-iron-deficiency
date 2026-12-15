@@ -32,10 +32,10 @@ from ml.shared.final_model import Net
 app = ClientApp()
 
 simulated: list[pd.DataFrame] | None = None  # Cached across calls in a simulation
-# The key under which a run's state records which training cohort it read, and
-# the runs its lab records allow.
+# The key under which a run's state records which training cohort it read.
 TRAINING_COHORT = "training-cohort"
-# The key under which a run's state counts the rounds this hospital trained.
+# The key under which a simulation's state counts the rounds it trained; a
+# hospital counts them in its budget folder, which a restart does not empty.
 ROUNDS_TRAINED = "rounds-trained"
 # The error code of a reply from a hospital without a training cohort; above
 # Flower's own ErrorCode values, so it names no failure of Flower's.
@@ -53,11 +53,11 @@ def load_cohort(context: Context) -> pd.DataFrame:
     # run's state, which Flower keeps on this SuperNode between rounds.
     if "data-path" in context.node_config:
         noted = context.state.config_records.get(TRAINING_COHORT)
-        digest, rows, runs = read_training_cohort(
+        digest, rows = read_training_cohort(
             Path(str(context.node_config["data-path"])),
             None if noted is None else str(noted["sha256"]),
         )
-        context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest, "runs": runs})
+        context.state[TRAINING_COHORT] = ConfigRecord({"sha256": digest})
         return rows
 
     # Simulation Runtime: download the cohorts once, split by hospital.
@@ -103,25 +103,27 @@ def train(msg: Message, context: Context) -> Message:
         return no_training_cohort(msg, error)
     trainloader = validation.load_data(cohort, batch_size).train
     epochs = int(context.run_config["local-epochs"])
-    counted = context.state.config_records.get(ROUNDS_TRAINED)
-    trained = 0 if counted is None else int(str(counted["rounds"]))
+    rounds = int(context.run_config["num-server-rounds"])
+    # The training split's size is a public input of the noise: every update
+    # states it (num-examples), so the guarantee is given it (training.run_noise).
+    batches = len(trainloader)
     try:
-        noise = training.run_noise(
-            batches=len(trainloader),
-            epochs=epochs,
-            rounds=int(context.run_config["num-server-rounds"]),
-            trained=trained,
-        )
-        # At a hospital, its privacy budget's ledger lies beside the training
-        # cohort; a simulation has no hospital to keep one.
+        training.require_batches(batches)
         if "data-path" in context.node_config:
-            read = context.state.config_records[TRAINING_COHORT]
-            training.charge(
+            # At a hospital the ledger decides, and counts the run's rounds: the
+            # cohort this round read is charged lab record by lab record.
+            trained = training.charge(
                 budget_directory(Path(str(context.node_config["data-path"]))),
                 context.run_id,
-                str(read["sha256"]),
-                int(str(read["runs"])),
+                cohort,
+                rounds,
             )
+        else:
+            counted = context.state.config_records.get(ROUNDS_TRAINED)
+            trained = 0 if counted is None else int(str(counted["rounds"]))
+        noise = training.run_noise(
+            batches=batches, epochs=epochs, rounds=rounds, trained=trained
+        )
     except training.OverBudget as error:
         log(INFO, "No part in this round: %s", error)
         return Message(error=Error(OVER_BUDGET, str(error)), reply_to=msg)

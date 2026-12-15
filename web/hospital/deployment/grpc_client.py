@@ -71,7 +71,7 @@ def fetch_screening_models(*, now: datetime) -> list[int]:
             if state_dict is None:
                 continue
             if cohort is None:
-                _, cohort, _ = read_training_cohort(cohort_dir, None)
+                _, cohort = read_training_cohort(cohort_dir, None)
             try:
                 store_fetched(
                     directory,

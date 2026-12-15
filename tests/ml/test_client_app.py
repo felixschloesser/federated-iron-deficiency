@@ -23,7 +23,7 @@ from flwr.app import ArrayRecord, ConfigRecord, Context, Message, Metadata, Reco
 from ml.hospital import client_app
 from ml.shared.cohort import FEATURES
 from ml.shared.final_model import Net
-from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+from ml.hospital.training_cohort import write_training_cohort
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
 rows = pd.DataFrame(
@@ -33,7 +33,7 @@ rows = pd.DataFrame(
 
 def hospital(name, cohort=rows, **settings):
     folder = Path(sys.argv[1]) / name / "cohort"
-    write_training_cohort(cohort, folder, RUNS_PER_PATIENT)
+    write_training_cohort(cohort, folder)
     (folder.parent / "budget").mkdir()
     return Context(run_id=1, node_id=1, node_config={"data-path": str(folder)},
                    state=RecordDict(), run_config=dict(CONFIG) | settings)
@@ -63,6 +63,10 @@ report["later_runs"] = [
         run_id=run_id, node_id=1, node_config=default.node_config,
         state=RecordDict(), run_config=default.run_config)))
     for run_id in (2, 3)]
+# A SuperNode restart empties Flower's state; the run's rounds are still counted.
+report["restarted"] = told(client_app.train(asked("train"), Context(
+    run_id=1, node_id=1, node_config=default.node_config,
+    state=RecordDict(), run_config=default.run_config)))
 print("REPORT " + json.dumps(report))
 """
 
@@ -115,3 +119,10 @@ def test_a_round_beyond_those_the_run_stated_is_refused(told: dict[str, Any]) ->
     *stated, beyond = told["rounds"]
     assert all("error" not in reply for reply in stated)
     assert beyond == {"error": told["over_budget"]}
+
+
+@pytest.mark.subprocess
+def test_a_restart_does_not_give_a_run_its_rounds_back(told: dict[str, Any]) -> None:
+    """After a SuperNode restart Flower's state is empty; the run's rounds still
+    count, from the budget folder, so a round beyond those stated is refused."""
+    assert told["restarted"] == {"error": told["over_budget"]}

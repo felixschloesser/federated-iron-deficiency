@@ -71,25 +71,25 @@ Feature: A training run trains on one training cohort per hospital
 
   Scenario: A run's first round is charged to the training cohort
     When run "1" trains its first round at the hospital
-    Then the training cohort has been charged 1 run
+    Then the training cohort's most charged lab record has been charged 1 run
 
   Scenario: A later round of the same run does not count again
     Given run "1" trained its first round at the hospital
     When run "1" trains its next round at the hospital
-    Then the training cohort has been charged 1 run
+    Then the training cohort's most charged lab record has been charged 1 run
 
   Scenario: A cohort is not used for more runs than its records allow
     Given run "1" trained its first round at the hospital
     And run "2" trained its first round at the hospital
     When run "3" trains its first round at the hospital
     Then training is refused, naming "runs its lab records allow"
-    And the training cohort has been charged 2 runs
+    And the training cohort's most charged lab record has been charged 2 runs
 
   Scenario: Two runs charged at once do not both take the last run
     Given run "1" trained its first round at the hospital
     When runs "2" and "3" train their first rounds at the hospital at once
     Then exactly one of them is refused, naming "runs its lab records allow"
-    And the training cohort has been charged 2 runs
+    And the training cohort's most charged lab record has been charged 2 runs
 
   Scenario: A lab record used in two runs is left out when the cohort is provided again
     Given run "1" trained its first round at the hospital
@@ -112,7 +112,7 @@ Feature: A training run trains on one training cohort per hospital
     And lab records of 530 more eligible past patients arrived, 20 of them iron deficient
     And the laboratory director provided the training cohort
     When run "3" trains its first round at the hospital
-    Then the training cohort has been charged 1 run
+    Then the training cohort's most charged lab record has been charged 1 run
 
   Scenario: An opt-out of a past patient in the training cohort is counted since it was provided
     Given run "1" trained its first round at the hospital
@@ -130,23 +130,24 @@ Feature: A training run trains on one training cohort per hospital
     When the practice opts out the sample of a past patient left out as spent
     Then the provided training cohort holds 0 past patients opted out of training since
 
-  Scenario: Providing the training cohort again after one run allows one more
+  Scenario: Providing the training cohort again after one run does not reset what its lab records spent
     Re-providing after an opt-out must not reset what the other lab records
     have spent, or two runs on cohorts that differ by one patient could single
-    them out.
+    them out. The ledger counts per lab record, by a hash of its values, so the
+    new cohort finds the same keys.
     Given run "1" trained its first round at the hospital
     And the laboratory director provided a new training cohort after new lab records arrived
     And run "2" trained its first round at the hospital
     When run "3" trains its first round at the hospital
     Then training is refused, naming "runs its lab records allow"
-    And the training cohort has been charged 1 run
+    And the training cohort's most charged lab record has been charged 2 runs
 
   Scenario: The same training cohort provided again counts the runs it was charged before
     Given run "1" trained its first round at the hospital
     And the laboratory director withdrew the training cohort
     And the laboratory director provided the training cohort
     When run "2" trains its first round at the hospital
-    Then the training cohort has been charged 2 runs
+    Then the training cohort's most charged lab record has been charged 2 runs
 
   Scenario: A run that restarted on another training cohort is charged to it too
     A SuperNode restart loses the run's note of its training cohort, so the run
@@ -155,7 +156,7 @@ Feature: A training run trains on one training cohort per hospital
     Given run "1" trained its first round at the hospital
     And the laboratory director provided a new training cohort after new lab records arrived
     When run "1" trains its next round at the hospital
-    Then the training cohort has been charged 1 run
+    Then the training cohort's most charged lab record has been charged 1 run
 
   Scenario: A run charged to two training cohorts counts once for a lab record in both
     A lab record in both trained in that run once, and the budget is per run.
@@ -167,9 +168,28 @@ Feature: A training run trains on one training cohort per hospital
     Then the training cohort holds 535 past patients
     And providing leaves out 0 past patients whose lab records trained in two runs
 
-  Scenario: Providing waits for a charge in progress
-    A run's charge that has begun is counted in the runs the new training cohort
-    allows, or one lab record could train in three runs.
-    Given lab records of 10 more eligible past patients arrived, 5 of them iron deficient
-    When run "1" trains its first round at the hospital while the laboratory director provides the training cohort
-    Then the provided training cohort allows 1 more run
+  Scenario: Two training cohorts that overlap share the overlapping lab records' budget
+    Given run "1" trained its first round at the hospital
+    And the laboratory director provided a new training cohort after new lab records arrived
+    When run "2" trains its first round at the hospital
+    Then the lab records of the first training cohort have been charged 2 runs
+    And the lab records only the second training cohort holds have been charged 1 run
+
+  Scenario: A lab record at the limit makes a charge refuse, though the training cohort is new
+    A training cohort of a SHA-256 the ledger has not seen can still hold a lab
+    record that has trained in two runs; the charge refuses it and charges none.
+    Given run "1" trained its first round at the hospital
+    And run "2" trained its first round at the hospital
+    And a training cohort holding a lab record that trained in two runs is in the folder
+    When run "3" trains its first round at the hospital
+    Then training is refused, naming "runs its lab records allow"
+    And run "3" has charged no lab record
+
+  Scenario: A restarted run's rounds still count
+    A SuperNode restart empties Flower's state, so the rounds a run trained are
+    counted in the ledger's folder.
+    Given run "1" trained 2 rounds of 3 stated at the hospital
+    When run "1" trains a round after a restart
+    Then the run had trained 2 rounds before it
+    When run "1" trains a round after a restart
+    Then training is refused, naming "has trained 3"

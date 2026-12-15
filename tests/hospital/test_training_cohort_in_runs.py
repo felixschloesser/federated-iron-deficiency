@@ -15,12 +15,18 @@ import pytest
 from django.core.exceptions import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.shared.cohort import FEATURES
+from ml.shared.cohort import FEATURES, row_keys
 from tests.conftest import World
-from tests.hospital.conftest import make_lab_records, make_laboratory_director
+from tests.hospital.conftest import (
+    found_cohort,
+    make_lab_records,
+    make_laboratory_director,
+)
 
 NOW = datetime(2026, 11, 6, 9, 0, tzinfo=UTC)
 pytestmark = pytest.mark.django_db
+# The rounds the runs of these scenarios state.
+ROUNDS = 3
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"][
     "config"
@@ -42,6 +48,9 @@ def provided(world: World, db: None, cohort_dir: Path) -> None:
     world["director"] = make_laboratory_director("Director One")
     make_lab_records(520, iron_deficient=20)
     TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
+    first = found_cohort(cohort_dir)
+    assert first is not None
+    world["first_keys"] = row_keys(first)
 
 
 def read(world: World, cohort_dir: Path) -> None:
@@ -51,7 +60,7 @@ def read(world: World, cohort_dir: Path) -> None:
     )
 
     try:
-        world["noted"], world["rows"], _ = read_training_cohort(
+        world["noted"], world["rows"] = read_training_cohort(
             cohort_dir, world.get("noted")
         )
     except TrainingCohortUnavailable as error:
@@ -148,9 +157,9 @@ def charged(world: World, cohort_dir: Path, run_id: int) -> None:
     from ml.hospital.training import OverBudget, charge
     from ml.hospital.training_cohort import budget_directory, read_training_cohort
 
-    digest, _, runs = read_training_cohort(cohort_dir, None)
+    _, rows = read_training_cohort(cohort_dir, None)
     try:
-        charge(budget_directory(cohort_dir), run_id, digest, runs)
+        charge(budget_directory(cohort_dir), run_id, rows, ROUNDS)
     except OverBudget as error:
         world["refused"] = error
 
@@ -186,11 +195,11 @@ def charged_at_once(
         record_spent(*args)
 
     monkeypatch.setattr("ml.hospital.training.record_spent", slow_record_spent)
-    digest, _, runs = read_training_cohort(cohort_dir, None)
+    _, rows = read_training_cohort(cohort_dir, None)
 
     def attempt(run_id: int) -> OverBudget | None:
         try:
-            charge(budget_directory(cohort_dir), run_id, digest, runs)
+            charge(budget_directory(cohort_dir), run_id, rows, ROUNDS)
         except OverBudget as error:
             return error
         return None
@@ -211,15 +220,110 @@ def refused(world: World, reason: str) -> None:
     assert reason in str(world["refused"])
 
 
-@then(parsers.re(r"the training cohort has been charged (?P<count>\d+) runs?$"))
-def charged_runs(cohort_dir: Path, count: str) -> None:
+def runs_of(cohort_dir: Path, keys: list[str]) -> list[int]:
+    """How many runs the ledger has charged to each lab record of `keys`."""
     from ml.hospital.training_cohort import budget_directory, runs_charged
-    from web.hospital.cohort.models import TrainingCohort
 
-    provided = TrainingCohort.objects.provided()
-    assert provided is not None
     charged = runs_charged(budget_directory(cohort_dir))
-    assert len(charged.get(provided.sha256, set())) == int(count)
+    return [len(charged.get(key, ())) for key in keys]
+
+
+@then(
+    parsers.re(
+        r"the training cohort's most charged lab record has been charged"
+        r" (?P<count>\d+) runs?$"
+    )
+)
+def charged_runs(cohort_dir: Path, count: str) -> None:
+    held = found_cohort(cohort_dir)
+    assert held is not None
+    assert max(runs_of(cohort_dir, row_keys(held))) == int(count)
+
+
+@then(
+    parsers.re(
+        r"the lab records of the first training cohort have been charged"
+        r" (?P<count>\d+) runs?$"
+    )
+)
+def first_charged(world: World, cohort_dir: Path, count: str) -> None:
+    assert set(runs_of(cohort_dir, world["first_keys"])) == {int(count)}
+
+
+@then(
+    parsers.re(
+        r"the lab records only the second training cohort holds have been charged"
+        r" (?P<count>\d+) runs?$"
+    )
+)
+def second_charged(world: World, cohort_dir: Path, count: str) -> None:
+    held = found_cohort(cohort_dir)
+    assert held is not None
+    only_second = [key for key in row_keys(held) if key not in world["first_keys"]]
+    assert only_second
+    assert set(runs_of(cohort_dir, only_second)) == {int(count)}
+
+
+@given(
+    "a training cohort holding a lab record that trained in two runs is in the folder"
+)
+def spent_record_in_folder(world: World, cohort_dir: Path) -> None:
+    """A cohort of a new SHA-256 that keeps one spent record, as one the director
+    did not filter would be."""
+    from ml.hospital.training_cohort import write_training_cohort
+
+    held = found_cohort(cohort_dir)
+    assert held is not None
+    fresh = held.iloc[:5].copy()
+    fresh[FEATURES] = fresh[FEATURES] + 1000.0
+    world["spent_keys"] = row_keys(fresh)
+    write_training_cohort(pd.concat([held.iloc[:1], fresh]), cohort_dir)
+
+
+@then(parsers.parse('run "{run_id:d}" has charged no lab record'))
+def charged_none(world: World, cohort_dir: Path, run_id: int) -> None:
+    from ml.hospital.training_cohort import budget_directory, runs_charged
+
+    charged = runs_charged(budget_directory(cohort_dir))
+    assert not [key for key, runs in charged.items() if run_id in runs]
+
+
+@given(
+    parsers.parse(
+        'run "{run_id:d}" trained {count:d} rounds of {rounds:d} stated at the hospital'
+    )
+)
+def trained_rounds(
+    world: World, cohort_dir: Path, run_id: int, count: int, rounds: int
+) -> None:
+    from ml.hospital.training import charge
+    from ml.hospital.training_cohort import budget_directory, read_training_cohort
+
+    _, rows = read_training_cohort(cohort_dir, None)
+    world["stated"] = rounds
+    for _ in range(count):
+        charge(budget_directory(cohort_dir), run_id, rows, rounds)
+
+
+@when(parsers.parse('run "{run_id:d}" trains a round after a restart'))
+def restarted_round(world: World, cohort_dir: Path, run_id: int) -> None:
+    """A fresh ClientApp call: Flower's state is empty, the count only in the
+    ledger's folder."""
+    from ml.hospital.training import OverBudget, charge
+    from ml.hospital.training_cohort import budget_directory, read_training_cohort
+
+    _, rows = read_training_cohort(cohort_dir, None)
+    try:
+        world["before"] = charge(
+            budget_directory(cohort_dir), run_id, rows, world["stated"]
+        )
+    except OverBudget as error:
+        world["refused"] = error
+
+
+@then(parsers.parse("the run had trained {count:d} rounds before it"))
+def trained_before(world: World, count: int) -> None:
+    assert world["before"] == count
 
 
 @given(
@@ -322,50 +426,3 @@ def opts_out_spent() -> None:
     Sample.objects.opt_out(
         practice=record.sample.practice, sample_id=record.sample.sample_id
     )
-
-
-@when(
-    parsers.parse(
-        'run "{run_id:d}" trains its first round at the hospital while the'
-        " laboratory director provides the training cohort"
-    )
-)
-def charged_while_providing(
-    world: World, cohort_dir: Path, monkeypatch: pytest.MonkeyPatch, run_id: int
-) -> None:
-    """The ClientApp's charge pauses between its check and its write, as a slow
-    disk would make it, and the director provides meanwhile: providing that does
-    not wait for the charge reads the ledger without it."""
-    import time
-    from concurrent.futures import ThreadPoolExecutor
-
-    from ml.hospital.training import charge
-    from ml.hospital.training_cohort import (
-        budget_directory,
-        read_training_cohort,
-        record_spent,
-    )
-    from web.hospital.cohort.models import TrainingCohort
-
-    def slow_record_spent(*args: Any) -> None:
-        time.sleep(0.5)
-        record_spent(*args)
-
-    monkeypatch.setattr("ml.hospital.training.record_spent", slow_record_spent)
-    digest, _, runs = read_training_cohort(cohort_dir, None)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        charging = pool.submit(
-            charge, budget_directory(cohort_dir), run_id, digest, runs
-        )
-        time.sleep(0.2)  # The charge holds the ledger by now.
-        TrainingCohort.objects.provide(
-            directory=cohort_dir, by=world["director"], now=NOW
-        )
-        charging.result()
-
-
-@then(parsers.parse("the provided training cohort allows {count:d} more run"))
-def allows(cohort_dir: Path, count: int) -> None:
-    from ml.hospital.training_cohort import read_training_cohort
-
-    assert read_training_cohort(cohort_dir, None)[2] == count

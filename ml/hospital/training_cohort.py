@@ -8,30 +8,34 @@ the hospital's web app can write the one Parquet file the ClientApp reads using
 only pandas.
 
 Beside the training cohort's folder, never in it, lies the privacy budget's
-ledger: the training runs the ClientApp charged, each to the training cohort
-it read. The web app reads it to leave out of the next training cohort the lab
-records that have trained in RUNS_PER_PATIENT runs. Providing or withdrawing a
-training cohort replaces what is in the cohort's folder and leaves the ledger
-alone."""
+ledger: the training runs the ClientApp charged, each to every lab record of
+the training cohort it read, by the record's key. The ClientApp's charge is
+the one place that decides whether a run may train; the web app reads the
+ledger only to leave out of the next training cohort the lab records that have
+trained in RUNS_PER_PATIENT runs. Providing or withdrawing a training cohort
+replaces what is in the cohort's folder and leaves the ledger alone."""
 
 import fcntl
 import hashlib
 import math
 import os
 import shutil
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
 
-# The files in a training cohort's folder: its rows, and how many runs charged
-# to its SHA-256 its lab records allow, counting any charged before.
+# The file in a training cohort's folder: its rows.
 COHORT_FILE = "cohort.parquet"
-RUNS_FILE = "runs"
-# The privacy budget's ledger: a line per training run that trained at this
-# hospital, its run ID, the epsilon it spent and its training cohort's SHA-256.
+# The privacy budget's ledger: a line per training run and lab record it
+# trained, its run ID, the epsilon it spent and the record's key
+# (ml.shared.cohort.row_keys).
 LEDGER_FILE = "spent"
+# The rounds each run trained at this hospital: a line, the run ID, per round.
+# Flower's state, where the ClientApp could count them, is lost when a
+# SuperNode restarts.
+ROUNDS_FILE = "rounds"
 # The file in the ledger's folder that serialises whoever reads the ledger to
 # act on it, across processes.
 LOCK_FILE = "lock"
@@ -69,9 +73,9 @@ def training_cohorts(directory: Path) -> list[Path]:
     ]
 
 
-def write_training_cohort(rows: pd.DataFrame, directory: Path, runs: int) -> str:
-    """Make `rows` the only training cohort in `directory`, allowing `runs`
-    charged runs, and return its SHA-256. The cohort is written to a dot folder
+def write_training_cohort(rows: pd.DataFrame, directory: Path) -> str:
+    """Make `rows` the only training cohort in `directory`, and return its
+    SHA-256. The cohort is written to a dot folder
     first and then renamed, so a reader never sees half a cohort."""
     digest = sha256(rows)
     directory.mkdir(parents=True, exist_ok=True)
@@ -79,7 +83,6 @@ def write_training_cohort(rows: pd.DataFrame, directory: Path, runs: int) -> str
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir()
     rows.to_parquet(staging / COHORT_FILE, index=False)
-    (staging / RUNS_FILE).write_text(f"{runs}\n")
     staging.rename(directory / digest)
     remove_training_cohort(directory, keep=digest)
     return digest
@@ -94,9 +97,8 @@ def remove_training_cohort(directory: Path, keep: str | None = None) -> None:
 
 def read_training_cohort(
     directory: Path, noted: str | None
-) -> tuple[str, pd.DataFrame, int]:
-    """The training cohort in `directory`: its SHA-256, its rows, and how many
-    runs charged to it its lab records allow.
+) -> tuple[str, pd.DataFrame]:
+    """The training cohort in `directory`: its SHA-256 and its rows.
 
     `noted` is the SHA-256 the run read in an earlier round, or None in its
     first round. A run must train on one training cohort throughout, so if the
@@ -113,11 +115,7 @@ def read_training_cohort(
             " provided another."
         )
     (training_cohort,) = found
-    return (
-        training_cohort.name,
-        pd.read_parquet(training_cohort / COHORT_FILE),
-        int((training_cohort / RUNS_FILE).read_text()),
-    )
+    return training_cohort.name, pd.read_parquet(training_cohort / COHORT_FILE)
 
 
 def budget_directory(cohort_directory: Path) -> Path:
@@ -130,47 +128,71 @@ def budget_directory(cohort_directory: Path) -> Path:
 @contextmanager
 def ledger_locked(directory: Path) -> Iterator[None]:
     """Hold the ledger in `directory` for one process: a charge from its read to
-    its write, providing a training cohort from its read to its write, so
-    neither acts on a ledger the other is about to change. flock is POSIX only;
-    the project runs on macOS and Linux."""
+    its write, so two charges never act on a ledger the other is about to
+    change. flock is POSIX only; the project runs on macOS and Linux."""
     with (directory / LOCK_FILE).open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
 
 def runs_charged(directory: Path) -> dict[str, set[int]]:
-    """The training runs charged at this hospital, by the SHA-256 of the
-    training cohort each read, from the ledger in `directory`; none if no run
-    has trained yet. A last line without its newline is a charge cut off by a
-    crash: it was written before training started, so that run never trained,
-    and it is left out. A malformed line elsewhere is corruption and raises."""
-    ledger = directory / LEDGER_FILE
+    """The training runs charged at this hospital, by the key of each lab record
+    they trained, from the ledger in `directory`; none if no run has trained
+    yet. A last line without its newline is a charge cut off by a crash and is
+    left out. A malformed line elsewhere is corruption and raises."""
     charged: dict[str, set[int]] = {}
-    if ledger.exists():
-        # Every charge is one write ending in a newline, so what follows the
-        # last newline is torn.
-        complete = ledger.read_text().rpartition("\n")[0]
-        for line in complete.splitlines():
-            run_id, _, cohort = line.split()
-            charged.setdefault(cohort, set()).add(int(run_id))
+    for line in complete_lines(directory / LEDGER_FILE):
+        run_id, _, key = line.split()
+        charged.setdefault(key, set()).add(int(run_id))
     return charged
 
 
-def record_spent(directory: Path, run_id: int, epsilon: float, cohort: str) -> None:
-    """Add a run's epsilon on the training cohort of SHA-256 `cohort` to the
-    ledger in `directory`. The folder must exist: the hospital brings it, so a
-    ledger missing its folder fails the round rather than be kept where the
-    next run does not look. A torn last line (see runs_charged) is cut off
-    first, so the new charge neither merges into it nor leaves it in the middle
-    of the ledger as corruption. The caller holds ledger_locked."""
-    path = directory / LEDGER_FILE
+def complete_lines(path: Path) -> list[str]:
+    """The lines of the append-only file `path`, none if it does not exist. Every
+    write ends in a newline, so what follows the last newline is torn, and left
+    out."""
+    if not path.exists():
+        return []
+    return path.read_text().rpartition("\n")[0].splitlines()
+
+
+def append_lines(path: Path, lines: Iterable[str]) -> None:
+    """Append `lines` to `path` in one write, first cutting off a torn last line
+    (see complete_lines), so the new lines neither merge into it nor leave it in
+    the middle of the file as corruption. The caller holds ledger_locked."""
     if path.exists():
         earlier = path.read_text()
         if not earlier.endswith("\n") and earlier:
-            # The ledger is ASCII, so characters are bytes.
+            # The files are ASCII, so characters are bytes.
             os.truncate(path, earlier.rfind("\n") + 1)
-    with path.open("a") as ledger:
-        ledger.write(f"{run_id} {epsilon!r} {cohort}\n")
+    with path.open("a") as file:
+        file.write("".join(f"{line}\n" for line in lines))
+
+
+def rounds_trained(directory: Path, run_id: int) -> int:
+    """How many rounds of run `run_id` have trained at this hospital, from the
+    rounds file in `directory`."""
+    return complete_lines(directory / ROUNDS_FILE).count(str(run_id))
+
+
+def record_round(directory: Path, run_id: int) -> None:
+    """Add a round of run `run_id` to the rounds file in `directory`. The caller
+    holds ledger_locked."""
+    append_lines(directory / ROUNDS_FILE, [str(run_id)])
+
+
+def record_spent(
+    directory: Path, run_id: int, epsilon: float, keys: Iterable[str]
+) -> None:
+    """Add a run's epsilon on each lab record of `keys` to the ledger in
+    `directory`. The folder must exist: the hospital brings it, so a ledger
+    missing its folder fails the round rather than be kept where the next run
+    does not look. A crash mid-write can leave some records charged to a run
+    that never trained: that errs on the safe side, for the budget is spent,
+    not saved. The caller holds ledger_locked."""
+    append_lines(
+        directory / LEDGER_FILE, (f"{run_id} {epsilon!r} {key}" for key in keys)
+    )
 
 
 if __name__ == "__main__":
@@ -189,8 +211,6 @@ if __name__ == "__main__":
     for partition_id, (cycle, rows) in enumerate(zip(CYCLES, cohorts(), strict=True)):
         # Each hospital's cohort folder, with its privacy budget's beside it.
         folder = args.out_dir / cycle / "cohort"
-        write_training_cohort(
-            rows[FEATURES + ["iron_deficient"]], folder, RUNS_PER_PATIENT
-        )
+        write_training_cohort(rows[FEATURES + ["iron_deficient"]], folder)
         budget_directory(folder).mkdir(exist_ok=True)
         print(f"Saved partition {partition_id} ({cycle}) to {folder}")

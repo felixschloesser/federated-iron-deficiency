@@ -7,6 +7,7 @@ import warnings
 from collections.abc import Sized
 from pathlib import Path
 
+import pandas as pd
 import torch
 from opacus import PrivacyEngine
 from opacus.accountants import RDPAccountant
@@ -16,9 +17,12 @@ from ml.hospital.training_cohort import (
     RUN_BUDGET,
     RUNS_PER_PATIENT,
     ledger_locked,
+    record_round,
     record_spent,
+    rounds_trained,
     runs_charged,
 )
+from ml.shared.cohort import row_keys
 from ml.shared.validation import Loader
 
 # Differential privacy per record (DP-SGD): each record's gradient is clipped to
@@ -71,16 +75,27 @@ def noise_for(batches: int, steps: int) -> float:
     return noise
 
 
+def require_batches(batches: int) -> None:
+    """Refuse a training split smaller than one batch, which has nothing to draw
+    records by."""
+    if batches == 0:
+        raise OverBudget(
+            "The training split holds fewer records than one of the run's batches."
+        )
+
+
 def run_noise(*, batches: int, epochs: int, rounds: int, trained: int) -> float:
     """The noise this hospital trains a round of a run with: that at which the
     run as stated spends RUN_BUDGET on this cohort. The startup writes the run
     configuration, so more rounds, more local epochs or larger batches get more
     noise, and no round beyond those the run states trains. `trained` is how
-    many rounds of the run this hospital has trained."""
-    if batches == 0:
-        raise OverBudget(
-            "The training split holds fewer records than one of the run's batches."
-        )
+    many rounds of the run this hospital has trained.
+
+    The accounting takes the training split's size, and so its batches, as a
+    public input: every update states it (num-examples), so the guarantee is
+    given that size and says nothing about it. The noise follows from these
+    four numbers and from nothing else about the cohort."""
+    require_batches(batches)
     if trained >= rounds:
         raise OverBudget(
             f"The run stated {rounds} rounds, and this hospital has trained {trained}."
@@ -88,35 +103,49 @@ def run_noise(*, batches: int, epochs: int, rounds: int, trained: int) -> float:
     return noise_for(batches, rounds * epochs * batches)
 
 
-def charge(directory: Path, run_id: int, cohort: str, runs: int) -> None:
-    """Charge a run's RUN_BUDGET to the training cohort of SHA-256 `cohort`, in
-    the ledger in `directory`, before any of its rounds trains; refuse the run
-    if the cohort has been charged the `runs` its lab records allow. Called
-    before every round: a run already in the ledger paid in its first, so its
-    later rounds do not count again, and a run cannot train a round unrecorded.
+def charge(directory: Path, run_id: int, rows: pd.DataFrame, rounds: int) -> int:
+    """Charge a round of run `run_id` on the training cohort `rows` to the ledger
+    in `directory`, and return how many rounds of the run had trained here
+    before it. One hold of the ledger covers the whole decision, so the ledger
+    is the only state it rests on: nothing a hospital provided earlier is
+    trusted.
 
-    The budget is each lab record's: the hospital leaves out of a training
-    cohort the records that have trained in RUNS_PER_PATIENT runs, and tells
-    the cohort how many runs its records still allow. Providing the cohort
-    again, as after an opt-out, does not reset that, or two runs on two cohorts
-    that differ by one patient could single her out."""
+    Refused, charging nothing, if the run has trained its `rounds` already, or
+    if a lab record in `rows` has trained in RUNS_PER_PATIENT other runs. A
+    lab record the run charged in an earlier round does not count again, so
+    later rounds, and a cohort provided again after an opt-out, which finds the
+    same keys, cannot reset what a lab record has spent: two runs on two
+    cohorts that differ by one patient could single her out."""
+    keys = set(row_keys(rows))
     # Held from the read to the write, so two ClientApps cannot both see the
     # last run free.
     with ledger_locked(directory):
-        charged = runs_charged(directory)
-        # Charged to this cohort, not to any: a run that trains on another
-        # cohort after a restart (Flower's state, which notes the cohort, is
-        # lost) spends that cohort's lab records' budget too.
-        if run_id in charged.get(cohort, ()):
-            return
-        if len(charged.get(cohort, ())) >= runs:
+        trained = rounds_trained(directory, run_id)
+        if trained >= rounds:
             raise OverBudget(
-                f"The training cohort has been charged the {runs} runs its lab"
-                f" records allow: each lab record trains in {RUNS_PER_PATIENT} runs"
-                f" at most, each spending an epsilon of {RUN_BUDGET:.2f} of its"
-                " privacy budget."
+                f"The run stated {rounds} rounds, and this hospital has trained"
+                f" {trained}."
             )
-        record_spent(directory, run_id, RUN_BUDGET, cohort)
+        charged = runs_charged(directory)
+        if any(
+            run_id not in charged.get(key, set())
+            and len(charged.get(key, set())) >= RUNS_PER_PATIENT
+            for key in keys
+        ):
+            raise OverBudget(
+                f"A lab record in the training cohort has been charged the"
+                f" {RUNS_PER_PATIENT} runs its lab records allow: each lab record"
+                f" trains in {RUNS_PER_PATIENT} runs at most, each spending an"
+                f" epsilon of {RUN_BUDGET:.2f} of its privacy budget."
+            )
+        record_spent(
+            directory,
+            run_id,
+            RUN_BUDGET,
+            sorted(key for key in keys if run_id not in charged.get(key, set())),
+        )
+        record_round(directory, run_id)
+        return trained
 
 
 def hospital_randomness() -> torch.Generator:
