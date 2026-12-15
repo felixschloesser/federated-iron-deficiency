@@ -54,3 +54,22 @@ Feature: Lab reports for the general practitioner
   Scenario: Ferritin that NHANES does not have
     Given a ferritin lab report for "Test Patient 1" without a value
     Then the lab report shows no values
+
+  Scenario: A lab report is stored once however often it arrives
+    Given a CBC lab report for "Test Patient 1" with ferritin suggested
+    When the laboratory sends the lab report again
+    Then "Test Patient 1" has 1 lab report
+
+  Scenario: A lab report on no order of this practice is refused
+    When a laboratory sends a lab report on sample "999999-1"
+    Then the lab report is refused with code "unknown_order"
+
+  Scenario: A lab report from another laboratory than the sample's is refused
+    Given a CBC lab report for "Test Patient 1" with ferritin suggested
+    When another laboratory sends the lab report again
+    Then the lab report is refused with code "unknown_order"
+
+  Scenario: A lab report naming a result twice is refused
+    Given a ferritin order for "Test Patient 1"
+    When the laboratory sends a lab report on it naming ferritin twice
+    Then the lab report is refused with code "duplicate_result_name"

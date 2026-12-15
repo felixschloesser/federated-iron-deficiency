@@ -1,17 +1,11 @@
 """Reads the final models the startup keeps on disk, for its data scientist's
-pages and for release to hospitals."""
+pages and for releasing them."""
 
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ml.final_model import (
-    model_file_path,
-    model_file_paths,
-    read_final_model,
-    weights_to_bytes,
-)
-from web.shared.grpc import messages_pb2
+from ml.final_model import model_file_paths, read_final_model
 from web.startup.training.forms import SubmitRunForm
 
 
@@ -50,20 +44,3 @@ def final_models(directory: Path) -> list[KeptFinalModel]:
         if (model := read_final_model(path)) is not None
     ]
     return sorted(kept, key=lambda model: model.stored_at, reverse=True)
-
-
-def released_final_model(
-    directory: Path, run_id: str
-) -> messages_pb2.ScreeningModel | None:
-    """A released final model as a recipient hospital fetches it: its weights,
-    the AUROC on public data and its run ID, but never its run configuration.
-    None if the startup has no readable model for that run."""
-    path = model_file_path(directory, run_id)
-    model = read_final_model(path) if path.is_file() else None
-    if model is None:
-        return None
-    return messages_pb2.ScreeningModel(
-        run_id=model.run_id,
-        weights=weights_to_bytes(model.state_dict),
-        public_auroc=model.public_auroc,
-    )

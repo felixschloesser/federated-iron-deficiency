@@ -10,13 +10,12 @@ import grpc
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from web.practice.models import Laboratory, LabReport, Order, Sample
+from web.practice.models import ClinicalIndication, Laboratory, LabReport, Order, Sample
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, moment, to_proto
 from web.shared.grpc.identity import calling_as
 from web.shared.grpc.rejection import reason_for_rejection
-from web.shared.parsing import once_each, parsed
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex, ResultName, Test
+from web.shared.vocabulary import RegisteredSex, ResultName, Test
 
 TIMEOUT_SECONDS = 10
 # Shorter timeout for sending during the order's own web request, because the
@@ -88,7 +87,7 @@ def _send_opt_outs(
             if reason_for_rejection(error) is None:
                 raise
             continue
-        Sample.objects.filter(pk=sample.pk).update(opt_out_sent_at=now)
+        sample.confirm_opt_out(now=now)
 
 
 def _send_pending(
@@ -115,7 +114,7 @@ def _send_pending(
                 raise
             order.reject(reason=reason, now=now)
             continue
-        Order.objects.filter(pk=order.pk).update(sent_at=now)
+        order.confirm(now=now)
         sent += 1
     _send_opt_outs(endpoint, laboratory, now=now, timeout=timeout)
     return sent
@@ -144,6 +143,32 @@ def unreachable(error: grpc.RpcError) -> bool:
             return True
         case _:
             return False
+
+
+def failure(
+    laboratory: Laboratory, error: grpc.RpcError, *, unsent: str | None = None
+) -> str:
+    """What to tell the general practitioner when an exchange with the
+    laboratory failed: whether waiting helps, and, if the failed exchange
+    carried it, that `unsent` (the lab order, the opt-out) waits for the next
+    check."""
+    if not unreachable(error):
+        return f"{laboratory} refused a message. Tell the administrator."
+    if unsent is None:
+        return f"{laboratory} could not be reached. Try again later."
+    return f"{laboratory} could not be reached, so {unsent} is not sent yet."
+
+
+def send_now(laboratory: Laboratory, *, unsent: str, now: datetime) -> str | None:
+    """Send the laboratory its pending lab orders and opt-outs while the
+    general practitioner waits for the page, with the shorter timeout; return
+    what to tell her if it failed, or None. What is not sent goes with the
+    next check."""
+    try:
+        send_pending_lab_orders(laboratory, now=now, timeout=IN_REQUEST_TIMEOUT_SECONDS)
+    except grpc.RpcError as error:
+        return failure(laboratory, error, unsent=unsent)
+    return None
 
 
 def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
@@ -179,49 +204,31 @@ def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
 def _store(
     report: messages_pb2.LabReport, laboratory: Laboratory, *, now: datetime
 ) -> bool:
-    """Store a lab report if it belongs to one of this practice's orders on a
-    sample sent to this laboratory and every field parses. Return False
-    otherwise; the practice never fills in a part the hospital left out.
-
-    The hospital is another party, so its reports are not trusted. A report
-    that cannot be stored is still acknowledged, so it is sent only once and
-    does not hold back the others. Matching on the laboratory means a
-    laboratory can report only on samples sent to it."""
-    order = Order.objects.filter(
-        sample__sample_id__value=report.sample_id,
-        sample__laboratory=laboratory,
-        test=from_proto(report.test, messages_pb2.Test, Test),
-    ).first()
-    if order is None:
-        return False
+    """Store a lab report (LabReport.objects.receive); return False if it is
+    refused. A report that cannot be stored is still acknowledged, so it is
+    sent only once and does not hold back the others."""
     try:
-        once_each(
-            "results",
-            (result.name for result in report.results),
-            code="duplicate_result_name",
-        )
-        values = parsed(
-            (
-                LabReport,
-                {
-                    "results": {
-                        from_proto(
-                            result.name, messages_pb2.ResultName, ResultName
-                        ): result.value if result.HasField("value") else None
-                        for result in report.results
-                    },
-                    "ferritin_suggested": report.ferritin_suggested
-                    if report.HasField("ferritin_suggested")
-                    else None,
-                    "released_at": moment(report.released_at)
-                    if report.HasField("released_at")
-                    else None,
-                },
-            )
+        LabReport.objects.receive(
+            laboratory=laboratory,
+            sample_id=report.sample_id,
+            test=from_proto(report.test, messages_pb2.Test, Test),
+            results=[
+                (
+                    from_proto(result.name, messages_pb2.ResultName, ResultName),
+                    result.value if result.HasField("value") else None,
+                )
+                for result in report.results
+            ],
+            ferritin_suggested=report.ferritin_suggested
+            if report.HasField("ferritin_suggested")
+            else None,
+            released_at=moment(report.released_at)
+            if report.HasField("released_at")
+            else None,
+            now=now,
         )
     except ValidationError:
         return False
-    LabReport.objects.get_or_create(order=order, defaults=values | {"fetched_at": now})
     return True
 
 

@@ -6,9 +6,9 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
-from tests.practice.conftest import a_laboratory
-from web.practice.models import Order, Patient, Sample
-from web.shared.vocabulary import ClinicalIndication
+from tests.practice.conftest import a_laboratory, make_patient
+from web.practice.models import ClinicalIndication, Laboratory, Patient, Sample
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -27,6 +27,32 @@ def collect(world: World, general_practitioner: str, patient: str) -> None:
     world["sample"] = world["patients"][patient].collect_sample(
         laboratory=a_laboratory(), now=NOW
     )
+
+
+@given(
+    parsers.parse(
+        '"{general_practitioner}" collected a sample from "{patient}"'
+        ' for laboratory "{laboratory}"'
+    )
+)
+def collect_for(
+    world: World, general_practitioner: str, patient: str, laboratory: str
+) -> None:
+    record = world["patients"].get(patient) or make_patient(
+        patient, RegisteredSex.FEMALE, 40
+    )
+    record.collect_sample(
+        laboratory=Laboratory.objects.add(
+            name=laboratory, address="127.0.0.1:1", primary=False
+        ),
+        now=NOW,
+    )
+
+
+@then(parsers.parse('the opt-out of "{patient}" goes to "{first}" and "{second}"'))
+def opt_out_goes_to(world: World, patient: str, first: str, second: str) -> None:
+    laboratories = world["patients"][patient].laboratories().order_by("name")
+    assert [laboratory.name for laboratory in laboratories] == [first, second]
 
 
 OPTS_OUT = (
@@ -81,13 +107,13 @@ def order_cbc(
 @when("the laboratory confirms the lab order")
 @given("the laboratory confirmed the lab order")
 def laboratory_confirms_lab_order(world: World) -> None:
-    Order.objects.filter(pk=world["order"].pk).update(sent_at=NOW)
+    world["order"].confirm(now=NOW)
 
 
 @when("the laboratory confirms the sample's opt-out")
 @given("the laboratory confirmed the sample's opt-out")
 def laboratory_confirms_opt_out(world: World) -> None:
-    Sample.objects.filter(pk=world["sample"].pk).update(opt_out_sent_at=NOW)
+    world["sample"].confirm_opt_out(now=NOW)
 
 
 @then(

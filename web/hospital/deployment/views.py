@@ -46,31 +46,6 @@ def director(request: HttpRequest) -> User:
     return request.user
 
 
-def history() -> list[dict[str, Any]]:
-    """Every target sensitivity set and every deployment, newest first."""
-    targets = [
-        {
-            "at": target.set_at,
-            "by": target.set_by.username,
-            "decision": f"Target sensitivity set to {target}",
-        }
-        for target in TargetSensitivity.objects.select_related("set_by")
-    ]
-    deployments = [
-        {
-            "at": deployment.deployed_at,
-            "by": deployment.deployed_by.username,
-            "decision": f"{deployment.deployed_screening_model.name} deployed at"
-            f" threshold {deployment.deployed_screening_model.threshold:.2f}"
-            f" (target {deployment.target_sensitivity}%)",
-        }
-        for deployment in Deployment.objects.select_related(
-            "deployed_screening_model", "deployed_by"
-        )
-    ]
-    return sorted(targets + deployments, key=lambda entry: entry["at"], reverse=True)
-
-
 class ScreeningModelsView(LaboratoryDirectorRequiredMixin, TemplateView):
     """The screening models and the target sensitivity they are deployed at. A
     POST sets the target sensitivity; an invalid one shows the page again with
@@ -134,7 +109,7 @@ class ScreeningModelsView(LaboratoryDirectorRequiredMixin, TemplateView):
             "no_usable_model": deployed
             if isinstance(deployed, NoUsableModel)
             else None,
-            "history": history(),
+            "history": Deployment.objects.history(),
             # Only a hospital that knows the startup's endpoint can fetch.
             "post_actions": [
                 {

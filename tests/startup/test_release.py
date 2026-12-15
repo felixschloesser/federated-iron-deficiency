@@ -93,13 +93,30 @@ def refused_slug_taken(world: World) -> None:
 
 @given(parsers.parse('data scientist "{name}" released final model "{run_id}"'))
 @when(parsers.parse('data scientist "{name}" releases final model "{run_id}"'))
-def releases(world: World, name: str, run_id: str) -> None:
+def releases(world: World, settings: Settings, name: str, run_id: str) -> None:
+    from django.core.exceptions import ValidationError
+
     from web.startup.training.models import Release
 
     world["data_scientist"] = make_data_scientist(name)
-    Release.objects.release(
-        final_model_run_id=run_id, released_by=world["data_scientist"], now=NOW
-    )
+    try:
+        Release.objects.release(
+            final_model_run_id=run_id,
+            released_by=world["data_scientist"],
+            directory=settings.FINAL_MODELS_DIR,
+            now=NOW,
+        )
+    except ValidationError as error:
+        world["refused"] = error
+
+
+@then("releasing is refused as no final model")
+def refused_no_final_model(world: World) -> None:
+    from web.startup.training.models import Release
+
+    refused = world["refused"].error_dict.values()
+    assert [error.code for errors in refused for error in errors] == ["no_final_model"]
+    assert not Release.objects.exists()
 
 
 @then(parsers.parse('final model "{run_id}" is released by "{name}"'))

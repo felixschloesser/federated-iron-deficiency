@@ -42,3 +42,9 @@ Feature: Opting out of training
     And the laboratory confirmed the sample's opt-out
     And "Dr. Demo A" collected a sample from "Test Patient 1"
     Then a laboratory confirmed the opt-out of "Test Patient 1" for 1 of 2 samples
+
+  Scenario: The opt-out goes to each laboratory she has samples at, once
+    Given "Dr. Demo A" collected a sample from "Test Patient 1" for laboratory "UZ Leuven"
+    And "Dr. Demo A" collected a sample from "Test Patient 1"
+    And "Dr. Demo A" collected a sample from "Other Patient" for laboratory "AZ Gent"
+    Then the opt-out of "Test Patient 1" goes to "Test Laboratory" and "UZ Leuven"

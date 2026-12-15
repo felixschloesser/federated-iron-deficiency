@@ -1,7 +1,6 @@
 from functools import cached_property
 from typing import Any
 
-import grpc
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import F, Prefetch, QuerySet
@@ -137,12 +136,7 @@ class CheckForReportsView(GeneralPractitionerRequiredMixin, View):
             back = reverse("practice:patient", kwargs={"pk": record.pk})
         check = grpc_client.check_every_laboratory(now=timezone.now())
         for laboratory, error in check.failures:
-            messages.error(
-                request,
-                f"{laboratory} could not be reached. Try again later."
-                if grpc_client.unreachable(error)
-                else f"{laboratory} refused a message. Tell the administrator.",
-            )
+            messages.error(request, grpc_client.failure(laboratory, error))
         if len(check.failures) < check.asked:
             fetched = check.fetched
             messages.success(
@@ -161,22 +155,11 @@ class OptOutOfTrainingView(GeneralPractitionerRequiredMixin, View):
         record = get_object_or_404(Patient, pk=patient)
         now = timezone.now()
         record.opt_out_of_training(now=now)
-        laboratories = Laboratory.objects.filter(samples__patient=record).distinct()
-        for laboratory in laboratories:
-            try:
-                grpc_client.send_pending_lab_orders(
-                    laboratory,
-                    now=now,
-                    timeout=grpc_client.IN_REQUEST_TIMEOUT_SECONDS,
-                )
-            except grpc.RpcError as error:
-                messages.warning(
-                    request,
-                    f"{laboratory} could not be reached, so the opt-out is not"
-                    " sent yet."
-                    if grpc_client.unreachable(error)
-                    else f"{laboratory} refused a message. Tell the administrator.",
-                )
+        for laboratory in record.laboratories():
+            if warning := grpc_client.send_now(
+                laboratory, unsent="the opt-out", now=now
+            ):
+                messages.warning(request, warning)
         messages.success(request, f"{record.name} is opted out of training.")
         return redirect("practice:patient", pk=record.pk)
 
@@ -272,11 +255,12 @@ class NewOrderView(GeneralPractitionerRequiredMixin, FormView[OrderForm]):
         return reverse("practice:patient", kwargs={"pk": self.patient.pk})
 
     def form_valid(self, form: OrderForm) -> HttpResponse:
+        now = timezone.now()
         try:
             placed = self.sample.place_order(
                 test=self.kwargs["test"],
                 indication=form.cleaned_data.get("indication"),
-                now=timezone.now(),
+                now=now,
             )
         except ValidationError as error:
             for field, errors in error.error_dict.items():
@@ -289,19 +273,8 @@ class NewOrderView(GeneralPractitionerRequiredMixin, FormView[OrderForm]):
             f" {placed.sample.sample_id}.",
         )
         laboratory = self.sample.laboratory
-        try:
-            grpc_client.send_pending_lab_orders(
-                laboratory,
-                now=timezone.now(),
-                timeout=grpc_client.IN_REQUEST_TIMEOUT_SECONDS,
-            )
-        except grpc.RpcError as error:
-            messages.warning(
-                self.request,
-                f"{laboratory} could not be reached, so the lab order is not sent yet."
-                if grpc_client.unreachable(error)
-                else f"{laboratory} refused the lab order. Tell the administrator.",
-            )
+        if warning := grpc_client.send_now(laboratory, unsent="the lab order", now=now):
+            messages.warning(self.request, warning)
         placed.refresh_from_db(fields=["reason_for_rejection"])
         if placed.reason_for_rejection is not None:
             messages.error(

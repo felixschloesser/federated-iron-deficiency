@@ -112,13 +112,16 @@ class ReleaseView(DataScientistRequiredMixin, View):
             user, User
         ):  # Narrows the type: the mixin let in only a data scientist.
             raise PermissionDenied
-        if run_id not in {
-            model.run_id for model in final_models(settings.FINAL_MODELS_DIR)
-        }:
-            raise Http404(f"No final model of run {run_id}.")
-        Release.objects.release(
-            final_model_run_id=run_id, released_by=user, now=timezone.now()
-        )
+        try:
+            Release.objects.release(
+                final_model_run_id=run_id,
+                released_by=user,
+                directory=settings.FINAL_MODELS_DIR,
+                now=timezone.now(),
+            )
+        except ValidationError as error:
+            # Release is offered only beside a kept final model: a typed or stale URL.
+            raise Http404(" ".join(error.messages)) from error
         messages.success(
             request,
             f"Final model of run {run_id} released: recipient hospitals may fetch it.",

@@ -1,15 +1,22 @@
 """Scenarios: lab reports for the general practitioner (features/practice/reports.feature)."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
+from django.core.exceptions import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ml.cohort import CBC_VARS
 from tests.conftest import World
-from tests.practice.conftest import collect_and_order
-from web.practice.models import LabReport, Order, Patient
-from web.shared.vocabulary import ClinicalIndication
+from tests.practice.conftest import a_laboratory, collect_and_order
+from web.practice.models import (
+    ClinicalIndication,
+    Laboratory,
+    LabReport,
+    Order,
+    Patient,
+)
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 12, 0, tzinfo=UTC)
@@ -39,13 +46,16 @@ def lab_report(
     *,
     ferritin_suggested: bool,
 ) -> None:
-
-    world["lab_report"] = LabReport.objects.create(
-        order=order(world["patients"][patient], test),
-        results=results,
-        ferritin_suggested=ferritin_suggested,
-        released_at=NOW,
-        fetched_at=NOW,
+    placed = order(world["patients"][patient], test)
+    world["sent"] = {
+        "sample_id": placed.sample.sample_id.value,
+        "test": test.value,
+        "results": list(results.items()),
+        "ferritin_suggested": ferritin_suggested,
+        "released_at": NOW,
+    }
+    world["lab_report"] = LabReport.objects.receive(
+        laboratory=placed.sample.laboratory, **world["sent"], now=NOW
     )
     world["results"] = results
 
@@ -84,7 +94,66 @@ def ferritin_without_value(world: World, patient: str) -> None:
 
 @given(parsers.parse('a ferritin order for "{patient}"'))
 def ferritin_order(world: World, patient: str) -> None:
-    order(world["patients"][patient], OrderedTest.FERRITIN)
+    world["order"] = order(world["patients"][patient], OrderedTest.FERRITIN)
+
+
+def sends(world: World, laboratory: Laboratory, **sent: Any) -> None:
+    """The laboratory sends a lab report; a refusal is kept for the Then step."""
+    try:
+        LabReport.objects.receive(laboratory=laboratory, **sent, now=NOW)
+    except ValidationError as error:
+        world["error"] = error
+
+
+@when("the laboratory sends the lab report again")
+def sends_again(world: World) -> None:
+    sends(world, world["lab_report"].order.sample.laboratory, **world["sent"])
+
+
+@when("another laboratory sends the lab report again")
+def another_sends_again(world: World) -> None:
+    other = Laboratory.objects.create(name="UZ Leuven", address="127.0.0.1:1")
+    sends(world, other, **world["sent"])
+
+
+@when(parsers.parse('a laboratory sends a lab report on sample "{sample_id}"'))
+def sends_on_unknown_sample(world: World, sample_id: str) -> None:
+    sends(
+        world,
+        a_laboratory(),
+        sample_id=sample_id,
+        test=OrderedTest.FERRITIN.value,
+        results=[("LBXFER", 11.0)],
+        ferritin_suggested=False,
+        released_at=NOW,
+    )
+
+
+@when("the laboratory sends a lab report on it naming ferritin twice")
+def sends_ferritin_twice(world: World) -> None:
+    placed = world["order"]
+    sends(
+        world,
+        placed.sample.laboratory,
+        sample_id=placed.sample.sample_id.value,
+        test=placed.test,
+        results=[("LBXFER", 11.0), ("LBXFER", 12.0)],
+        ferritin_suggested=False,
+        released_at=NOW,
+    )
+
+
+@then(parsers.parse('"{patient}" has {count:d} lab report'))
+def has_lab_reports(world: World, patient: str, count: int) -> None:
+    patient_record = world["patients"][patient]
+    reports = LabReport.objects.filter(order__sample__patient=patient_record)
+    assert reports.count() == count
+
+
+@then(parsers.parse('the lab report is refused with code "{code}"'))
+def refused(world: World, code: str) -> None:
+    (field_errors,) = world["error"].error_dict.values()
+    assert [error.code for error in field_errors] == [code]
 
 
 @when("ferritin is ordered on the lab report's sample")
