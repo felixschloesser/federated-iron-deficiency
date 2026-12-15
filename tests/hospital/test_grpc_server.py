@@ -16,7 +16,6 @@ from google.protobuf.message_factory import GetMessageClass
 from web.hospital.analyser.models import Participant
 from web.hospital.lab.grpc_server import serve
 from web.hospital.lab.models import (
-    LabOrderDetails,
     Practice,
     Sample,
     ScreeningResult,
@@ -208,14 +207,12 @@ def test_a_released_lab_report_is_fetched_until_acknowledged(
     Participant.objects.create(seqn=1, cbc={}, ferritin=40.0)
     test_request = TestRequest.objects.receive(
         practice=Practice.objects.get(),
-        details=LabOrderDetails(
-            sample_id="1",
-            test=OrderedTest.CBC,
-            screened=True,
-            registered_sex=RegisteredSex.FEMALE,
-            age=32,
-            sample_age_hours=2,
-        ),
+        sample_id="1",
+        test=OrderedTest.CBC,
+        screened=True,
+        registered_sex=RegisteredSex.FEMALE,
+        age=32,
+        sample_age_hours=2,
         now=NOW,
     ).run_analyser(directory=tmp_path, now=NOW)
     # As the deployed screening model would have decided (features/hospital/screening.feature).

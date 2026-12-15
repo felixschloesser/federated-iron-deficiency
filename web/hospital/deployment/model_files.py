@@ -1,5 +1,5 @@
 """Screening models as files in the hospital's folder: storing a fetched final
-model with the standardization and this hospital's local validation, and what the
+model with this hospital's local validation, and what the
 laboratory director sees of each. A file missing any part is treated as
 unreadable (features/hospital/deployment.feature)."""
 
@@ -20,10 +20,9 @@ from ml.final_model import (
     load_contents,
     model_file_path,
     model_file_paths,
-    standardization_tensor,
     write_contents,
 )
-from ml.validation import auroc, confusion_matrices, standardization
+from ml.validation import auroc, confusion_matrices
 
 # The four cells of a confusion matrix, under the names the file uses.
 CELLS = ("true_positives", "false_negatives", "false_positives", "true_negatives")
@@ -171,9 +170,6 @@ class ScreeningModel:
     screening model."""
 
     state_dict: dict[str, torch.Tensor]
-    # The fixed standardization (ml.cohort.REFERENCE), in FEATURES order.
-    mean: torch.Tensor
-    std: torch.Tensor
     run_id: str
     stored_at: datetime
     # The AUROC on public data the startup sent; no hospital's own metrics.
@@ -232,8 +228,6 @@ def read_screening_model(data: bytes) -> ScreeningModel | None:
             return None
         return ScreeningModel(
             state_dict=fitting_weights(contents["state_dict"]),
-            mean=contents["mean"],
-            std=contents["std"],
             run_id=str(int(contents["run_id"])),
             stored_at=datetime.fromisoformat(contents["stored_at"]),
             public_auroc=float(contents["public_auroc"]),
@@ -282,7 +276,7 @@ def store_fetched(
     public_auroc: float,
     stored_at: datetime,
 ) -> Path:
-    """Store a fetched screening model with the standardization and this
+    """Store a fetched screening model with this
     hospital's local validation on the training cohort. `public_auroc` is the
     AUROC on public data the startup sent; no other hospital's metrics are stored. A model
     fetched again keeps its stored file; other weights under a stored run ID
@@ -301,13 +295,10 @@ def store_fetched(
         if not same:
             raise FileExistsError(f"{path} holds other weights.")
         return path
-    mean, std = standardization()
     write_contents(
         path,
         {
             "state_dict": state_dict,
-            "mean": standardization_tensor(mean),
-            "std": standardization_tensor(std),
             "run_id": run_id,
             "stored_at": stored_at.isoformat(),
             "public_auroc": public_auroc,

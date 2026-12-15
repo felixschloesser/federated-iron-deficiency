@@ -9,17 +9,16 @@ import torch
 
 from ml.cohort import FEATURES
 from ml.final_model import Net
+from ml.validation import standardization
 
 
 def probability(
     state_dict: dict[str, torch.Tensor],
-    mean: torch.Tensor,
-    std: torch.Tensor,
     cbc: Mapping[str, float],
     age: int,
 ) -> float:
     """The probability of iron deficiency the weights give one CBC and age. Takes
-    raw values and standardizes them with `mean` and `std`. Deciding who is
+    raw values and standardizes them with the fixed reference. Deciding who is
     screened is up to the caller."""
     values = pd.DataFrame([{**cbc, "RIDAGEYR": age}], columns=FEATURES)
     if values.isna().any(axis=None):
@@ -28,5 +27,9 @@ def probability(
     net.load_state_dict(state_dict)
     net.eval()
     features = torch.tensor(values.values, dtype=torch.float32)
+    mean, std = (
+        torch.tensor(part[FEATURES].values, dtype=torch.float32)
+        for part in standardization()
+    )
     with torch.no_grad():
         return float(torch.sigmoid(net((features - mean) / std))[0])

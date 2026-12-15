@@ -38,7 +38,7 @@ from torch import nn
 from analysis.simulation import Round, rounds
 from ml.cohort import FEATURES
 from ml.dataset import CYCLES, cohorts
-from ml.final_model import Net, standardization_tensor
+from ml.final_model import Net
 from ml.validation import Loader, TabularDataset, load_data, standardization
 
 SEEDS = range(20)
@@ -98,7 +98,10 @@ def caught_at_1_percent(member: npt.NDArray[np.bool_], scores: Scores) -> float:
 
 def main() -> None:
     all_cohorts = cohorts()
-    mean, std = (standardization_tensor(part) for part in standardization())
+    mean, std = (
+        torch.tensor(part[FEATURES].values, dtype=torch.float32)
+        for part in standardization()
+    )
     results: dict[tuple[str, str, str, str, str], list[float]] = {}
     for training, noisy, epochs in TRAININGS:
         for seed in SEEDS:

@@ -11,7 +11,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
 from web.hospital.analyser.models import Participant
-from web.hospital.lab.models import LabOrderDetails, Practice, Sample, TestRequest
+from web.hospital.lab.models import Practice, Sample, TestRequest
 from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
@@ -39,14 +39,12 @@ def receive(
         screened = True
     return TestRequest.objects.receive(
         practice=Practice.objects.get(name=practice),
-        details=LabOrderDetails(
-            sample_id=sample_id,
-            test=test,
-            screened=screened,
-            registered_sex=RegisteredSex.FEMALE,
-            age=32,
-            sample_age_hours=1,
-        ),
+        sample_id=sample_id,
+        test=test,
+        screened=screened,
+        registered_sex=RegisteredSex.FEMALE,
+        age=32,
+        sample_age_hours=1,
         now=NOW,
     )
 
@@ -73,14 +71,12 @@ def sends_cbc_without_screened(world: World, practice: str, sample_id: str) -> N
     try:
         TestRequest.objects.receive(
             practice=Practice.objects.get(name=practice),
-            details=LabOrderDetails(
-                sample_id=sample_id,
-                test=OrderedTest.CBC,
-                screened=None,
-                registered_sex=RegisteredSex.FEMALE,
-                age=32,
-                sample_age_hours=1,
-            ),
+            sample_id=sample_id,
+            test=OrderedTest.CBC,
+            screened=None,
+            registered_sex=RegisteredSex.FEMALE,
+            age=32,
+            sample_age_hours=1,
             now=NOW,
         )
     except ValidationError as error:

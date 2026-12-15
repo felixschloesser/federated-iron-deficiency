@@ -83,7 +83,7 @@ class ReleaseQuerySet(models.QuerySet["Release"]):
         (no_final_model) when the startup kept no readable final model of that
         run, so a release always names one a hospital can fetch."""
         if final_model_run_id not in {
-            model.run_id for model in final_models(directory)
+            str(model.run_id) for model in final_models(directory)
         }:
             raise ValidationError(
                 {

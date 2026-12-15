@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import TypedDict
@@ -124,22 +123,6 @@ class Sample(models.Model):
         return self.sample_id
 
 
-@dataclass(frozen=True)
-class LabOrderDetails:
-    """What a lab order says, as it arrived: no patient name, no values, no
-    clinical indication, no collection time. It becomes a test request only
-    through TestRequest.objects.receive, which checks each part against the
-    model fields."""
-
-    sample_id: str
-    test: str | None
-    # None for ferritin, which is never screened.
-    screened: bool | None
-    registered_sex: str | None
-    age: int | None
-    sample_age_hours: int | None
-
-
 class StoredSample(TypedDict):
     stored_sample: bool
 
@@ -185,24 +168,35 @@ class TestRequestManager(models.Manager["TestRequest"]):
 
     @transaction.atomic
     def receive(
-        self, *, practice: Practice, details: LabOrderDetails, now: datetime
+        self,
+        *,
+        practice: Practice,
+        sample_id: str,
+        test: str | None,
+        screened: bool | None,
+        registered_sex: str | None,
+        age: int | None,
+        sample_age_hours: int | None,
+        now: datetime,
     ) -> TestRequest:
         """Receive a lab order from `practice` as a test request, recorded once
-        however often it arrives. Raises ValidationError with one error for each
+        however often it arrives. The parts are as the order arrived: no patient
+        name, no values, no clinical indication, no collection time; a part left
+        out is None. Each is checked against the model fields. Raises ValidationError with one error for each
         part the Sample or TestRequest fields refuse (web/shared/parsing.py), and
         on `screened` when a CBC order does not say whether it is screened or a
         ferritin order does: the hospital screens what the practice says to, so
         a CBC without the yes or no would quietly go unscreened."""
         values = parsed(
-            (Sample, {"sample_id": details.sample_id}),
+            (Sample, {"sample_id": sample_id}),
             (
                 TestRequest,
                 {
-                    "test": details.test,
-                    "screened": details.screened,
-                    "registered_sex": details.registered_sex,
-                    "age": details.age,
-                    "sample_age_hours": details.sample_age_hours,
+                    "test": test,
+                    "screened": screened,
+                    "registered_sex": registered_sex,
+                    "age": age,
+                    "sample_age_hours": sample_age_hours,
                 },
             ),
         )

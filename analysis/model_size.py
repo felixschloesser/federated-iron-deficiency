@@ -50,7 +50,7 @@ from torch import nn
 
 from analysis.alone import SEEDS, alone, held_out_auroc
 from analysis.noise import batches_of
-from analysis.simulation import CONFIG, averaged
+from analysis.simulation import CONFIG, averaged, train_plain
 from ml import training as product
 from ml.cohort import FEATURES
 from ml.dataset import CYCLES, cohorts
@@ -125,18 +125,13 @@ def federated(
                     weight_decay=CONFIG["weight-decay"],
                 )
             else:
-                local.train()
-                criterion = nn.BCEWithLogitsLoss()
-                optimiser = torch.optim.Adam(
-                    local.parameters(),
+                train_plain(
+                    local,
+                    batches,
+                    epochs=CONFIG["local-epochs"],
                     lr=learning_rate,
                     weight_decay=CONFIG["weight-decay"],
                 )
-                for _ in range(CONFIG["local-epochs"]):
-                    for features, labels in batches:
-                        optimiser.zero_grad()
-                        criterion(local(features), labels).backward()
-                        optimiser.step()
             updates.append(local.state_dict())
         model.load_state_dict(averaged(updates, examples))
     return model

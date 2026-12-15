@@ -65,18 +65,16 @@ def receive_lab_order(
 ) -> "TestRequest":
     """A lab order as the hospital's lab-order endpoint records it, from the
     practice make_practice() adds; a CBC the practice screened."""
-    from web.hospital.lab.models import LabOrderDetails, TestRequest
+    from web.hospital.lab.models import TestRequest
 
     return TestRequest.objects.receive(
         practice=make_practice(),
-        details=LabOrderDetails(
-            sample_id=sample_id,
-            test=test,
-            screened=screened if test.takes_indication() else None,
-            registered_sex=sex,
-            age=age,
-            sample_age_hours=2,
-        ),
+        sample_id=sample_id,
+        test=test,
+        screened=screened if test.takes_indication() else None,
+        registered_sex=sex,
+        age=age,
+        sample_age_hours=2,
         now=now,
     )
 
@@ -98,8 +96,6 @@ def write_screening_model(
 
     contents = {
         "state_dict": Net(n_features=n_features).state_dict(),
-        "mean": torch.zeros(len(FEATURES)),
-        "std": torch.ones(len(FEATURES)),
         "run_id": run_id,
         "stored_at": stored_at.isoformat(),
         "public_auroc": 0.87,
