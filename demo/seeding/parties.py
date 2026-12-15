@@ -153,7 +153,7 @@ def seed_past_samples(rows: Rows, by_seqn: dict[int, "Patient"]) -> None:
             registered_sex=patient.registered_sex,
             age=patient.age,
             ordered_at=COLLECTED,
-            sent_at=COLLECTED,
+            confirmed_at=COLLECTED,
         )
         LabReport.objects.create(
             order=order,

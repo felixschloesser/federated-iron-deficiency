@@ -155,7 +155,7 @@ def test_seeds_some_patients_with_a_past_sample_at_the_primary_laboratory(
     for sample in past:
         assert sample.laboratory == laboratory
         order = sample.orders.get()
-        assert (order.test, order.sent_at) == (OrderedTest.CBC, COLLECTED)
+        assert (order.test, order.confirmed_at) == (OrderedTest.CBC, COLLECTED)
         # Reported back then, without values: those stay at the hospital.
         assert order.lab_report.results == {}
     assert Patient.objects.filter(samples__in=past).distinct().count() == PAST_SAMPLES

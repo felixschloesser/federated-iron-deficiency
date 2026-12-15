@@ -158,7 +158,7 @@ def test_patient_page_says_for_how_many_samples_the_opt_out_is_confirmed(
     patient.collect_sample(laboratory=a_laboratory(), now=now)
     patient.opt_out_of_training(now=now)
     patient.samples.filter(pk=patient.samples.earliest("pk").pk).update(
-        opt_out_sent_at=now
+        opt_out_confirmed_at=now
     )
     response = logged_in(client, general_practitioner).get(patient_url(patient))
     assertContains(response, "A laboratory confirmed it for 1 of 2 samples.")
@@ -640,7 +640,7 @@ def test_an_order_says_whether_its_lab_order_is_sent(
     response = client.get(patient_url(patient))
     assertContains(response, "<mark>Lab order not sent yet</mark>")
     assertNotContains(response, "Awaiting lab report")
-    Order.objects.update(sent_at="2026-10-30T12:00:00+00:00")
+    Order.objects.update(confirmed_at="2026-10-30T12:00:00+00:00")
     response = client.get(patient_url(patient))
     assertContains(response, "<mark>Awaiting lab report</mark>")
     assertNotContains(response, "not sent yet")

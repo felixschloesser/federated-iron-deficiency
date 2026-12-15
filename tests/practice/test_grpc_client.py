@@ -113,7 +113,7 @@ def test_a_rejected_lab_order_keeps_its_reason_and_is_sent_no_more(
     grpc_client.send_pending_lab_orders(practice, now=NOW)
     grpc_client.send_pending_lab_orders(practice, now=NOW)
     order = Order.objects.get(pk=placed.pk)
-    assert (order.rejected_at, order.sent_at) == (NOW, None)
+    assert (order.rejected_at, order.confirmed_at) == (NOW, None)
     assert order.reason_for_rejection == "age: This field is required."
     assert fake_laboratory.laboratory.lab_orders == []
     assert len(fake_laboratory.laboratory.callers) == 1
@@ -374,7 +374,7 @@ def test_placing_an_order_sends_its_lab_order(
     assert sent.sample_id == latest_sample_id(record)
     # A ferritin order carries no screened: it is never screened.
     assert not sent.HasField("screened")
-    assert Order.objects.get(test=OrderedTest.FERRITIN).sent_at is not None
+    assert Order.objects.get(test=OrderedTest.FERRITIN).confirmed_at is not None
 
 
 def test_an_unreachable_hospital_gets_the_order_with_the_next_check(
@@ -389,7 +389,7 @@ def test_an_unreachable_hospital_gets_the_order_with_the_next_check(
         response, "AZ Diest could not be reached, so the lab order is not sent yet."
     )
     assertNotContains(response, "next check")
-    assert Order.objects.get(test=OrderedTest.FERRITIN).sent_at is None
+    assert Order.objects.get(test=OrderedTest.FERRITIN).confirmed_at is None
 
 
 def test_a_hospital_refusing_a_lab_order_is_not_called_unreachable(
@@ -431,7 +431,7 @@ def test_check_for_reports_fetches_them(
     assert response["Location"] == reverse("practice:orders")
     assertContains(client.get(response["Location"]), "1 new lab report.")
     assert LabReport.objects.filter(order__test=OrderedTest.FERRITIN).exists()
-    assert record.samples.get().orders.get(test=OrderedTest.FERRITIN).sent_at
+    assert record.samples.get().orders.get(test=OrderedTest.FERRITIN).confirmed_at
 
 
 def test_check_for_reports_on_a_patients_page_returns_to_it(
@@ -503,7 +503,7 @@ def test_lab_orders_go_only_to_their_samples_laboratory(
         latest_sample_id(first)
     ]
     unsent = Order.objects.get(sample__patient=second, test=OrderedTest.FERRITIN)
-    assert unsent.sent_at is None
+    assert unsent.confirmed_at is None
 
 
 def test_a_laboratory_reports_only_on_the_samples_sent_to_it(
@@ -549,7 +549,7 @@ def test_an_opted_out_patients_samples_are_opted_out_once_each(
     sent = [order.sample_id for order in fake_laboratory.laboratory.lab_orders]
     assert len(sent) == 2
     assert sorted(fake_laboratory.laboratory.opted_out) == sorted(sent)
-    assert record.samples.filter(opt_out_sent_at__isnull=False).count() == 2
+    assert record.samples.filter(opt_out_confirmed_at__isnull=False).count() == 2
 
 
 def test_a_sample_the_laboratory_does_not_know_is_not_opted_out(
@@ -584,7 +584,7 @@ def test_a_later_samples_opt_out_follows_its_lab_order(
     ]
     assert fake_laboratory.laboratory.opted_out == [sample_id]
     placed.sample.refresh_from_db()
-    assert placed.sample.opt_out_sent_at == NOW
+    assert placed.sample.opt_out_confirmed_at == NOW
 
 
 def test_check_for_reports_names_an_unreachable_laboratory_and_asks_the_others(
@@ -644,11 +644,11 @@ def test_an_unreachable_laboratory_hears_the_opt_out_with_the_next_check(
         response, "AZ Diest could not be reached, so the opt-out is not sent yet."
     )
     assert Patient.objects.get(pk=record.pk).opted_out_at is not None
-    assert record.samples.get().opt_out_sent_at is None
+    assert record.samples.get().opt_out_confirmed_at is None
     Laboratory.objects.update(address=fake_laboratory.address)
     client.post(reverse("practice:check_for_reports"))
     assert fake_laboratory.laboratory.opted_out == [latest_sample_id(record)]
-    assert record.samples.get().opt_out_sent_at is not None
+    assert record.samples.get().opt_out_confirmed_at is not None
 
 
 def test_add_laboratory_primary_makes_it_the_primary_one() -> None:

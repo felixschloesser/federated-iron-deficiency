@@ -162,7 +162,7 @@ class Patient(models.Model):
         )
         counts = self.samples.exclude(rejected_only).aggregate(
             confirmed=models.Count(
-                "pk", filter=models.Q(opt_out_sent_at__isnull=False)
+                "pk", filter=models.Q(opt_out_confirmed_at__isnull=False)
             ),
             samples=models.Count("pk"),
         )
@@ -220,8 +220,8 @@ class SampleQuerySet(models.QuerySet["Sample"]):
         it does not know, and the opt-out follows the order."""
         return self.filter(
             patient__opted_out_at__isnull=False,
-            opt_out_sent_at__isnull=True,
-            orders__sent_at__isnull=False,
+            opt_out_confirmed_at__isnull=True,
+            orders__confirmed_at__isnull=False,
         ).distinct()
 
 
@@ -242,7 +242,7 @@ class Sample(models.Model):
     )
     # When the laboratory confirmed the sample's opt-out of training; None
     # while it has not.
-    opt_out_sent_at = models.DateTimeField(null=True, blank=True)
+    opt_out_confirmed_at = models.DateTimeField(null=True, blank=True)
 
     objects = SampleQuerySet.as_manager()
 
@@ -253,8 +253,8 @@ class Sample(models.Model):
     def confirm_opt_out(self, *, now: datetime) -> None:
         """Record that the laboratory confirmed the sample's opt-out of
         training, so it is not sent again."""
-        self.opt_out_sent_at = now
-        self.save(update_fields=["opt_out_sent_at"])
+        self.opt_out_confirmed_at = now
+        self.save(update_fields=["opt_out_confirmed_at"])
 
     # The methods below loop over .all() instead of calling .filter(), so they
     # reuse the orders the page prefetched instead of querying again.
@@ -335,7 +335,7 @@ class OrderQuerySet(models.QuerySet["Order"]):
     def not_sent(self) -> "OrderQuerySet":
         """Orders whose lab order has not been sent yet: the laboratory has
         neither confirmed nor rejected it."""
-        return self.filter(sent_at__isnull=True, rejected_at__isnull=True)
+        return self.filter(confirmed_at__isnull=True, rejected_at__isnull=True)
 
 
 class Order(models.Model):
@@ -352,7 +352,7 @@ class Order(models.Model):
     ordered_at = models.DateTimeField()
     # None until the hospital confirms it received the lab order; after that it
     # is not sent again.
-    sent_at = models.DateTimeField(null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
     # Set only if the laboratory rejected the lab order, together with its
     # reason; a rejected lab order is not sent again either.
     rejected_at = models.DateTimeField(null=True, blank=True)
@@ -402,8 +402,8 @@ class Order(models.Model):
     def confirm(self, *, now: datetime) -> None:
         """Record that the laboratory confirmed it received this order's lab
         order, so it is not sent again."""
-        self.sent_at = now
-        self.save(update_fields=["sent_at"])
+        self.confirmed_at = now
+        self.save(update_fields=["confirmed_at"])
 
     @transaction.atomic
     def reject(self, *, reason: str, now: datetime) -> None:

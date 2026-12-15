@@ -95,7 +95,7 @@ def suggest_ferritin_on(sample: "Sample", now: "datetime") -> None:
         cbc = sample.place_order(
             test=Test.CBC, indication=ClinicalIndication.OTHER, now=now
         )
-    if cbc.sent_at is None:
+    if cbc.confirmed_at is None:
         cbc.confirm(now=now)
     LabReport.objects.update_or_create(
         order=cbc,
