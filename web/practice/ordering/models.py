@@ -136,7 +136,7 @@ class Patient(models.Model):
     def opt_out_of_training(self, *, now: datetime) -> None:
         """Record the patient's standing choice that her records train no
         model. Every laboratory she has samples at hears it, one request per
-        sample, sent with the lab orders (web/practice/grpc_client.py), so no
+        sample, sent with the lab orders (web/practice/ordering/grpc_client.py), so no
         message says which samples are one patient's. Opting out again keeps
         the first time."""
         if self.opted_out_at is None:

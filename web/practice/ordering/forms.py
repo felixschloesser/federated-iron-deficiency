@@ -3,7 +3,11 @@ from typing import Any
 from django import forms
 from django.core.exceptions import ValidationError
 
-from web.practice.models import INDICATION_REQUIRED, ClinicalIndication, Laboratory
+from web.practice.ordering.models import (
+    INDICATION_REQUIRED,
+    ClinicalIndication,
+    Laboratory,
+)
 from web.shared.forms import NamedLabels
 from web.shared.vocabulary import Test
 

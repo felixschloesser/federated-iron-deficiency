@@ -13,7 +13,7 @@ from demo.seeding import participants as seeding
 from demo.seeding.participants import PAST_SAMPLES
 from demo.seeding.parties import COLLECTED
 from tests.conftest import PEOPLE, nhanes_rows, write_extracts
-from web.practice.models import Laboratory, Patient, Sample, SampleId
+from web.practice.ordering.models import Laboratory, Patient, Sample, SampleId
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role, role_of
 from web.shared.vocabulary import RegisteredSex

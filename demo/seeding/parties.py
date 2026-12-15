@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from web.practice.models import Patient
+    from web.practice.ordering.models import Patient
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -85,7 +85,7 @@ def seed_practice(
     from their NHANES number. `past_samples` (nhanes-download's past-samples.csv)
     names patients with a sample they sent their primary laboratory in the past,
     so the demo can show an opt-out of training reaching a training cohort."""
-    from web.practice.models import Patient, SampleId
+    from web.practice.ordering.models import Patient, SampleId
 
     user(GENERAL_PRACTITIONER, Role.GENERAL_PRACTITIONER)
     for row in sample_ids:
@@ -113,11 +113,11 @@ def seed_past_samples(rows: Rows, by_seqn: dict[int, "Patient"]) -> None:
     """Give the named patients their past sample at the primary laboratory, its
     CBC ordered and reported back then. The laboratory confirmed the order, so
     the sample's opt-out of training can follow it
-    (web/practice/models.py's Sample.objects.awaiting_opt_out); the report
+    (web/practice/ordering/models.py's Sample.objects.awaiting_opt_out); the report
     holds no values, which stay at the hospital."""
     if not rows:
         return
-    from web.practice.models import (
+    from web.practice.ordering.models import (
         ClinicalIndication,
         Laboratory,
         LabReport,

@@ -3,7 +3,7 @@ from typing import ClassVar
 from django.db import migrations, models
 from django.db.migrations.operations.base import Operation
 
-import web.practice.models
+import web.practice.ordering.models
 
 
 class Migration(migrations.Migration):
@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
             model_name="labreport",
             name="results",
             field=models.JSONField(
-                blank=True, validators=[web.practice.models.results_named]
+                blank=True, validators=[web.practice.ordering.models.results_named]
             ),
         ),
     ]

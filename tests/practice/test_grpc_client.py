@@ -22,8 +22,8 @@ from tests.practice.conftest import (
     suggest_ferritin_on,
 )
 from tests.practice.fake_laboratory import FakeLaboratory, Key, key_of
-from web.practice import grpc_client
-from web.practice.models import (
+from web.practice.ordering import grpc_client
+from web.practice.ordering.models import (
     ClinicalIndication,
     Laboratory,
     LabReport,

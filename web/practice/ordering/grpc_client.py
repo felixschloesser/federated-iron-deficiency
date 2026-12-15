@@ -10,7 +10,13 @@ import grpc
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from web.practice.models import ClinicalIndication, Laboratory, LabReport, Order, Sample
+from web.practice.ordering.models import (
+    ClinicalIndication,
+    Laboratory,
+    LabReport,
+    Order,
+    Sample,
+)
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, moment, to_proto
 from web.shared.grpc.identity import calling_as

@@ -11,9 +11,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import DetailView, FormView, ListView, View
 
-from web.practice import grpc_client
-from web.practice.forms import CollectSampleForm, OrderForm
-from web.practice.models import (
+from web.practice.ordering import grpc_client
+from web.practice.ordering.forms import CollectSampleForm, OrderForm
+from web.practice.ordering.models import (
     Laboratory,
     Order,
     Patient,

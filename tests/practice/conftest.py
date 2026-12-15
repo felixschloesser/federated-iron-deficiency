@@ -18,7 +18,7 @@ from web.shared.grpc import messages_pb2_grpc
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from web.practice.models import (
+    from web.practice.ordering.models import (
         ClinicalIndication,
         Laboratory,
         Order,
@@ -41,7 +41,7 @@ def make_general_practitioner(name: str) -> "User":
 def make_patient(name: str, sex: "RegisteredSex", age: int) -> "Patient":
     """A patient of the practice, and three more sample IDs in its stock, as the
     demo seeds three for each patient."""
-    from web.practice.models import Patient
+    from web.practice.ordering.models import Patient
 
     stock_sample_ids(3)
     return Patient.objects.create(name=name, registered_sex=sex, age=age)
@@ -49,7 +49,7 @@ def make_patient(name: str, sex: "RegisteredSex", age: int) -> "Patient":
 
 def stock_sample_ids(count: int) -> list[str]:
     """Add `count` new sample IDs to the stock."""
-    from web.practice.models import SampleId
+    from web.practice.ordering.models import SampleId
 
     first = 100001 + SampleId.objects.count()
     return [
@@ -87,7 +87,7 @@ def suggest_ferritin_on(sample: "Sample", now: "datetime") -> None:
     """The sample's CBC, placed if missing, with a fetched lab report suggesting
     ferritin: what any ferritin order needs (features/practice/ordering.feature). The CBC counts as sent, so no
     test sends it to a laboratory by accident."""
-    from web.practice.models import ClinicalIndication, LabReport
+    from web.practice.ordering.models import ClinicalIndication, LabReport
     from web.shared.vocabulary import Test
 
     cbc = sample.orders.filter(test=Test.CBC).first()
@@ -110,7 +110,7 @@ def suggest_ferritin_on(sample: "Sample", now: "datetime") -> None:
 
 def a_laboratory() -> "Laboratory":
     """The practice's first laboratory; one that answers nothing if it works with none yet."""
-    from web.practice.models import Laboratory
+    from web.practice.ordering.models import Laboratory
 
     laboratory = Laboratory.objects.order_by("pk").first()
     if laboratory is None:

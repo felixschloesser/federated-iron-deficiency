@@ -7,7 +7,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory, make_patient
-from web.practice.models import ClinicalIndication, Laboratory, Patient, Sample
+from web.practice.ordering.models import ClinicalIndication, Laboratory, Patient, Sample
 from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
