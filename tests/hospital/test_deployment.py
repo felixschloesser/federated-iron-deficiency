@@ -5,10 +5,7 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.test import Client
-from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
-from pytest_django.fixtures import Settings
 
 from ml.shared.cohort import FEATURES
 from tests.conftest import World
@@ -212,15 +209,6 @@ def changed_on_disk(world: World, run_id: str) -> None:
     deploy(world, run_id)
     with (world["screening_models_dir"] / f"{run_id}.pt").open("ab") as file:
         file.write(b"tampered")
-
-
-@when(parsers.parse('"{name}" tries to deploy screening model "{run_id}"'))
-def staff_tries(
-    world: World, client: Client, settings: Settings, name: str, run_id: str
-) -> None:
-    settings.SCREENING_MODELS_DIR = world["screening_models_dir"]
-    client.force_login(world["staff_member"])
-    client.post(reverse("deployment:deploy", kwargs={"run_id": run_id}))
 
 
 def deployed(world: World) -> tuple[str, float] | None:

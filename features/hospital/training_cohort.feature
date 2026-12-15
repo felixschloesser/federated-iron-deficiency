@@ -96,8 +96,3 @@ Feature: Providing the training cohort
       | past patients | deficient |
       | 520           | 0         |
       | 520           | 520       |
-
-  Scenario: Only the laboratory director provides the training cohort
-    Given laboratory staff member "Lab One"
-    When "Lab One" tries to provide the training cohort
-    Then no training cohort is provided

@@ -48,12 +48,12 @@ Feature: A hospital fetches screening models when its laboratory director asks
   Scenario: A startup that cannot be reached
     Given the startup cannot be reached
     When the laboratory director fetches new screening models
-    Then the page says the startup could not be reached
+    Then fetching fails because the startup could not be reached
     And the hospital holds no screening model
 
   Scenario: A hospital without a training cohort fetches nothing
     Given the laboratory director has not provided a training cohort
     When the laboratory director fetches new screening models
-    Then the page says to provide the training cohort first
+    Then fetching fails because no training cohort is provided
     And the hospital holds no screening model
     And the startup is not asked

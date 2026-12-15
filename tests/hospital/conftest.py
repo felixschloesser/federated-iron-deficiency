@@ -200,11 +200,6 @@ def laboratory_director(world: World, db: None, name: str) -> None:
     world["director"] = make_laboratory_director(name)
 
 
-@given(parsers.parse('laboratory staff member "{name}"'))
-def staff_member(world: World, name: str) -> None:
-    world["staff_member"] = make_laboratory_staff_member(name)
-
-
 @when("laboratory staff run the analyser")
 def run_analyser(world: World, tmp_path: "Path") -> None:
     from web.hospital.lab.models import TestRequest

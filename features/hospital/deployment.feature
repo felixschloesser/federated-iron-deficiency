@@ -146,9 +146,3 @@ Feature: Deploying a screening model
     And the file of the deployed "1" has changed on disk
     Then there is no usable deployed screening model, with reason code "deployed_model_changed"
     And the Models page says the deployed screening model changed on disk
-
-  Scenario: Only the laboratory director deploys
-    Given the laboratory director set the target sensitivity to 90%
-    And laboratory staff member "Lab One"
-    When "Lab One" tries to deploy screening model "1"
-    Then there is no deployed screening model

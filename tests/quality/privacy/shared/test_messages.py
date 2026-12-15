@@ -1,4 +1,4 @@
-"""What crosses between practice and hospital (the report's R6: DD6, DD1, DD2
+"""What crosses between the parties (the report's R6: DD6, DD1, DD2
 and I2): data minimisation read from the gRPC contract itself, no database and no process. The cheapest
 tier: a privacy property the contract decides is tested on the contract."""
 
@@ -52,13 +52,30 @@ def test_a_lab_order_carries_only_screened_and_the_sample_age() -> None:
         ),
         # A lab report received, named as both parties know it.
         ("Acknowledgement", {"sample_id", "test"}),
+        ("Result", {"name", "value"}),
+        # The requests and responses only wrap the messages above, or name a sample.
+        ("SendLabOrderRequest", {"lab_order"}),
+        ("SendLabOrderResponse", set()),
+        ("FetchNewLabReportsRequest", set()),
+        ("FetchNewLabReportsResponse", {"lab_reports"}),
+        ("AcknowledgeLabReportsRequest", {"acknowledgements"}),
+        ("AcknowledgeLabReportsResponse", set()),
+        ("OptOutOfTrainingRequest", {"sample_id"}),
+        ("OptOutOfTrainingResponse", set()),
+        # A screening model from the startup to a hospital: weights and the AUROC
+        # on public data, and no run configuration, no other hospital's metrics.
+        ("ScreeningModel", {"run_id", "weights", "public_auroc"}),
+        # What a hospital tells the startup: only which screening models it holds.
+        ("FetchNewScreeningModelsRequest", {"held_run_ids"}),
+        ("FetchNewScreeningModelsResponse", {"screening_models"}),
     ],
 )
-def test_a_message_between_practice_and_hospital_carries_only_these_fields(
+def test_a_message_between_parties_carries_only_these_fields(
     message: str, fields: set[str]
 ) -> None:
-    """Threats DD1 and I2 (R6). Pass: each message between practice and hospital
-    carries exactly these fields; a new field fails this until it is added here
+    """Threats DD1 and I2 (R6). Pass: each message of messages.proto, between
+    practice and hospital and between hospital and startup, carries exactly
+    these fields; a new field fails this until it is added here
     on purpose."""
     from web.shared.grpc import messages_pb2
 

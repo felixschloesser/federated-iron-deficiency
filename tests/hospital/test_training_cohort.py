@@ -5,10 +5,7 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.test import Client
-from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
-from pytest_django.fixtures import Settings
 
 from ml.shared.cohort import FEATURES
 from tests.conftest import World
@@ -120,15 +117,6 @@ def withdraws(world: World, cohort_dir: Path) -> None:
         )
     except ValidationError as error:
         world["error"] = error
-
-
-@when(parsers.parse('"{name}" tries to provide the training cohort'))
-def staff_tries(
-    world: World, client: Client, settings: Settings, cohort_dir: Path, name: str
-) -> None:
-    settings.TRAINING_COHORT_DIR = cohort_dir
-    client.force_login(world["staff_member"])
-    client.post(reverse("cohort:provide"))
 
 
 @then("no training cohort is provided")

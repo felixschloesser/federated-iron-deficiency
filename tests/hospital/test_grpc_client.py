@@ -3,26 +3,27 @@ hospital's web app validates locally, stores and acknowledges
 (features/hospital/fetch.feature). The startup is a stand-in."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
+import grpc
 import numpy as np
 import pandas as pd
 import pytest
 import torch
-from django.test import Client
-from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
-from pytest_django.asserts import assertContains
 from pytest_django.fixtures import Settings
 
+from ml.hospital.training_cohort import TrainingCohortUnavailable
 from ml.shared.cohort import FEATURES
 from ml.shared.final_model import Net, weights_to_bytes
 from tests.conftest import World
-from tests.hospital.conftest import make_laboratory_director
 from tests.hospital.fake_startup import FakeStartup, running
+from web.hospital.deployment import grpc_client
 from web.shared.grpc import messages_pb2
 
 PUBLIC_AUROC = 0.85
+NOW = datetime(2026, 10, 30, 9, 0, tzinfo=UTC)
 # The stand-in serves from its own threads.
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -127,13 +128,11 @@ def unreachable(settings: Settings) -> None:
 
 @given("the laboratory director fetched new screening models")
 @when("the laboratory director fetches new screening models")
-def director_fetches(world: World, client: Client) -> None:
-    if "director" not in world:
-        world["director"] = make_laboratory_director("Director One")
-    client.force_login(world["director"])
-    world["page"] = client.post(
-        reverse("deployment:fetch_screening_models"), follow=True
-    )
+def director_fetches(world: World) -> None:
+    try:
+        world["stored"] = grpc_client.fetch_screening_models(now=NOW)
+    except (TrainingCohortUnavailable, grpc.RpcError) as error:
+        world["error"] = error
 
 
 @then(
@@ -159,9 +158,10 @@ def told_held(world: World, run_id: str) -> None:
     assert world["startup"].callers == ["uz-leuven", "uz-leuven"]
 
 
-@then("the page says the startup could not be reached")
-def says_unreachable(world: World) -> None:
-    assertContains(world["page"], "The startup could not be reached")
+@then("fetching fails because the startup could not be reached")
+def fails_unreachable(world: World) -> None:
+    assert isinstance(world["error"], grpc.RpcError)
+    assert grpc_client.unreachable(world["error"])
 
 
 @given("the laboratory director has not provided a training cohort")
@@ -171,12 +171,9 @@ def no_training_cohort(settings: Settings) -> None:
     remove_training_cohort(settings.TRAINING_COHORT_DIR)
 
 
-@then("the page says to provide the training cohort first")
-def says_provide_first(world: World) -> None:
-    assertContains(
-        world["page"],
-        "Provide the training cohort first: screening models are validated on it.",
-    )
+@then("fetching fails because no training cohort is provided")
+def fails_no_cohort(world: World) -> None:
+    assert isinstance(world["error"], TrainingCohortUnavailable)
 
 
 @then("the startup is not asked")
