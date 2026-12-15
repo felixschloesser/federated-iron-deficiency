@@ -7,10 +7,14 @@ import pytest
 
 TESTS = Path(__file__).parent
 # Each party's modules that bind scenarios of features/.
-MODULES = sorted(
-    path.relative_to(TESTS).as_posix()
+PARTY_MODULES = [
+    path
     for party in ("hospital", "practice", "startup")
     for path in (TESTS / party).glob("test_*.py")
+]
+MODULES = sorted(
+    path.relative_to(TESTS).as_posix()
+    for path in PARTY_MODULES
     if "scenarios(" in path.read_text()
 )
 
@@ -37,3 +41,12 @@ def test_a_scenario_module_declares_its_database_access(module: str) -> None:
     assert any(
         mark.startswith("pytest.mark.django_db") for mark in marks(TESTS / module)
     ), module
+
+
+def test_a_feature_is_bound_whole_never_scenario_by_scenario() -> None:
+    # A feature bound by single @scenario calls silently skips every scenario
+    # added to it later, and escapes the check above.
+    piecemeal = [
+        path.name for path in PARTY_MODULES if "@scenario(" in path.read_text()
+    ]
+    assert piecemeal == []

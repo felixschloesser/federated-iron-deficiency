@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import grpc
 import pytest
-from pytest_bdd import given, parsers
+from pytest_bdd import given, parsers, then
 
 from tests.conftest import World, make_user
 from tests.django_settings import use_test_settings
@@ -155,3 +155,8 @@ def fake_laboratory() -> Iterator[Running]:
     server.start()
     yield Running(laboratory, f"127.0.0.1:{port}")
     server.stop(grace=None)
+
+
+@then("the database refuses it")
+def database_refuses(world: World) -> None:
+    assert "integrity_error" in world

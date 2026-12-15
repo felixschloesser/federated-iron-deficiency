@@ -1,5 +1,4 @@
-"""Scenarios: ordering a test (features/practice/ordering.feature), and the practice's one
-general practitioner (features/practice/access.feature)."""
+"""Scenarios: ordering a test (features/practice/ordering.feature)."""
 
 import re
 from datetime import UTC, datetime
@@ -7,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
-from pytest_bdd import given, parsers, scenario, scenarios, then, when
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory
@@ -21,36 +20,6 @@ TESTS = {"a CBC": OrderedTest.CBC, "ferritin": OrderedTest.FERRITIN}
 pytestmark = pytest.mark.django_db
 
 scenarios("practice/ordering.feature")
-
-
-@scenario("practice/access.feature", "A practice has one general practitioner")
-def test_a_practice_has_one_general_practitioner() -> None:
-    pass
-
-
-@when(parsers.parse('general practitioner "{name}" is added to the practice'))
-def add_general_practitioner(world: World, name: str) -> None:
-    from web.shared.accounts.models import User
-    from web.shared.accounts.roles import Role
-
-    added = User(username=name, role=Role.GENERAL_PRACTITIONER)
-    added.set_unusable_password()
-    try:
-        added.full_clean()
-    except ValidationError as error:
-        world["error"] = error
-    try:
-        with transaction.atomic():
-            added.save()
-    except IntegrityError as error:
-        world["integrity_error"] = error
-
-
-@then(parsers.parse('adding them is refused with code "{code}"'))
-def adding_refused(world: World, code: str) -> None:
-    assert [error.code for error in world["error"].error_dict[NON_FIELD_ERRORS]] == [
-        code
-    ]
 
 
 def indication_named(text: str) -> ClinicalIndication:
@@ -210,11 +179,6 @@ def write_straight(world: World) -> None:
             )
     except IntegrityError as error:
         world["integrity_error"] = error
-
-
-@then("the database refuses it")
-def database_refuses(world: World) -> None:
-    assert "integrity_error" in world
 
 
 @given(
