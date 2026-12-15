@@ -45,7 +45,7 @@ def test_no_record_changes_how_another_is_read() -> None:
 def test_a_hospitals_randomness_comes_whole_from_the_operating_system(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Threat DD2 (R1): PyTorch keeps 32 bits of a seed, few enough to try them
+    """Threats L4 and D1 (R1): PyTorch keeps 32 bits of a seed, few enough to try them
     all. Pass: the generator's state is filled from the operating system, every
     one of its 624 words, so that changing the last word alone changes what it
     draws."""
@@ -65,7 +65,7 @@ def test_a_hospitals_randomness_comes_whole_from_the_operating_system(
 
 
 def test_two_hospitals_do_not_draw_the_same_noise() -> None:
-    """Threat DD2 (R1). Pass: two generators a hospital makes one after the
+    """Threats L4 and D1 (R1). Pass: two generators a hospital makes one after the
     other draw different noise."""
     first, second = hospital_randomness(), hospital_randomness()
     assert not torch.equal(

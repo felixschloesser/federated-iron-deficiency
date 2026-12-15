@@ -12,7 +12,7 @@ from django.db import connection
 pytestmark = pytest.mark.django_db(transaction=True)
 
 # Long enough for the service to reach its write while the other process holds the lock.
-OTHER_COMMITS_AFTER_SECONDS = 0.3
+OTHER_COMMITS_AFTER_SECONDS = 1.0
 NOW = datetime(2026, 1, 5, 9, 0, tzinfo=UTC)
 
 
