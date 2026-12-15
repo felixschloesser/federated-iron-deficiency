@@ -16,7 +16,6 @@ INSTALLED_APPS: list[str] = [
     *SHARED_APPS,
     "web.startup.training",
 ]
-ROLES = [Role.DATA_SCIENTIST]
 NAVIGATION = {
     Role.DATA_SCIENTIST: [
         ("training:runs", "Training runs"),

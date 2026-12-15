@@ -51,10 +51,10 @@ def role_of(user: "AbstractBaseUser | AnonymousUser | None") -> Role | None:
     """Return the user's role in this party's web app.
 
     Returns None for an account without a role, or with a role that belongs to
-    another party (one not in settings.ROLES), since that role's pages are not
+    another party (one not in settings.NAVIGATION), since that role's pages are not
     served here."""
     value = getattr(user, "role", None)
     if value is None:
         return None
     role = Role(value)
-    return role if role in settings.ROLES else None
+    return role if role in settings.NAVIGATION else None

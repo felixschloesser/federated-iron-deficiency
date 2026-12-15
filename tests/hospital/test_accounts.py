@@ -23,7 +23,7 @@ def test_role_of_a_laboratory_director() -> None:
     assert role_of(director) is Role.LABORATORY_DIRECTOR
 
 
-@pytest.mark.parametrize("role", settings.ROLES)
+@pytest.mark.parametrize("role", settings.NAVIGATION)
 def test_each_role_of_this_party_has_its_pages_here(role: Role) -> None:
     """The role's start page and header links are this party's own: none points
     at another party's pages, which its URLconf does not serve."""

@@ -22,7 +22,6 @@ INSTALLED_APPS: list[str] = [
     "web.hospital.deployment",
     "web.hospital.cohort",
 ]
-ROLES = [Role.LABORATORY_STAFF, Role.LABORATORY_DIRECTOR]
 NAVIGATION = {
     Role.LABORATORY_STAFF: [
         ("lab:test_requests", "To analyse"),
