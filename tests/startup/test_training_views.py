@@ -17,6 +17,7 @@ from ml.shared.final_model import Net
 from ml.startup.final_models import no_model_marker_path, write_final_model
 from tests.startup.conftest import make_data_scientist
 from web.startup.training.forms import SubmitRunForm
+from web.startup.training.models import Recipient, Release
 
 pytestmark = pytest.mark.django_db
 
@@ -54,6 +55,25 @@ def test_final_models_page(
     for term, value in (("Run", "7"), ("AUROC on public data", "0.86")):
         assertContains(response, f"<dt>{term}</dt><dd>{value}</dd>", html=True)
     assertContains(response, "<p>Not released</p>", html=True)
+
+
+def test_the_final_models_page_names_the_hospitals_that_fetched_it(
+    client: Client, final_models_dir: Path
+) -> None:
+    scientist = make_data_scientist("Data One")
+    now = datetime(2026, 10, 30, 12, 0, tzinfo=UTC)
+    Release.objects.release(
+        final_model_run_id="7",
+        released_by=scientist,
+        directory=final_models_dir,
+        now=now,
+    )
+    Release.objects.record_fetched(
+        recipient=Recipient.objects.add(name="UZ Leuven"), run_ids=["7"], now=now
+    )
+    client.force_login(scientist)
+    response = client.get(reverse("training:models"))
+    assertContains(response, "<p>Fetched by UZ Leuven</p>", html=True)
 
 
 def test_a_final_models_run_configuration_is_listed(

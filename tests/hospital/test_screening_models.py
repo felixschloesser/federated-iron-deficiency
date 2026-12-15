@@ -51,9 +51,9 @@ def store(directory: Path, cohort: pd.DataFrame, run_id: int) -> Path:
     )
 
 
-@given("a hospital's training cohort", target_fixture="hospital")
-def hospital(tmp_path: Path, cohort: pd.DataFrame) -> World:
-    return {"folder": tmp_path, "cohort": cohort, "error": None}
+@given("a training cohort of 200 past patients with both labels")
+def hospital(world: World, tmp_path: Path, cohort: pd.DataFrame) -> None:
+    world.update(folder=tmp_path, cohort=cohort, error=None)
 
 
 @given(
@@ -70,25 +70,25 @@ def disk_full(monkeypatch: pytest.MonkeyPatch, run_id: int) -> None:
 
 
 @when(parsers.re(r"the hospital stores the screening model of run (?P<run_id>\d+)"))
-def stores(hospital: World, run_id: str) -> None:
+def stores(world: World, run_id: str) -> None:
     try:
-        hospital["path"] = store(hospital["folder"], hospital["cohort"], int(run_id))
+        world["path"] = store(world["folder"], world["cohort"], int(run_id))
     except (FileExistsError, OSError) as error:
-        hospital["error"] = error
+        world["error"] = error
 
 
 @then(parsers.re(r'the hospital holds "(?P<name>[^"]+)"$'))
-def holds(hospital: World, name: str) -> None:
-    assert hospital["path"] == hospital["folder"] / name
-    assert [path.name for path in hospital["folder"].iterdir()] == [name]
+def holds(world: World, name: str) -> None:
+    assert world["path"] == world["folder"] / name
+    assert [path.name for path in world["folder"].iterdir()] == [name]
 
 
 @then(
     "it holds the weights, run ID, when it was stored, "
     "the AUROC on public data and the local validation"
 )
-def holds_metadata(hospital: World) -> None:
-    screening_model = torch.load(hospital["path"])
+def holds_metadata(world: World) -> None:
+    screening_model = torch.load(world["path"])
     assert set(screening_model) == {
         "state_dict",
         "run_id",
@@ -102,34 +102,24 @@ def holds_metadata(hospital: World) -> None:
 
 
 @then("it holds no threshold")
-def holds_no_threshold(hospital: World) -> None:
-    screening_model = torch.load(hospital["path"])
+def holds_no_threshold(world: World) -> None:
+    screening_model = torch.load(world["path"])
     assert not any("threshold" in key for key in screening_model)
 
 
 @then("storing it fails")
-def fails(hospital: World) -> None:
-    assert isinstance(hospital["error"], OSError)
-    assert str(hospital["error"]) == "disk full"
-
-
-@then(parsers.parse('"{name}" is unchanged'))
-def unchanged(hospital: World, name: str) -> None:
-    assert (hospital["folder"] / name).read_bytes() == hospital["before"]
-
-
-@then("the hospital holds no screening model")
-def holds_none(hospital: World) -> None:
-    assert list(hospital["folder"].iterdir()) == []
+def fails(world: World) -> None:
+    assert isinstance(world["error"], OSError)
+    assert str(world["error"]) == "disk full"
 
 
 @then(
     "its local validation holds the four counts of its test split at each"
     " distinct score of that split"
 )
-def local_validation(hospital: World) -> None:
-    matrices = torch.load(hospital["path"])["confusion_matrices"]
-    test_rows = dataset_size(load_data(hospital["cohort"]).test)
+def local_validation(world: World) -> None:
+    matrices = torch.load(world["path"])["confusion_matrices"]
+    test_rows = dataset_size(load_data(world["cohort"]).test)
     for matrix in matrices.values():
         assert set(matrix) == {
             "true_positives",
@@ -151,13 +141,13 @@ def local_validation(hospital: World) -> None:
 
 
 @then("an AUROC")
-def an_auroc(hospital: World) -> None:
-    assert 0.0 <= torch.load(hospital["path"])["local_auroc"] <= 1.0
+def an_auroc(world: World) -> None:
+    assert 0.0 <= torch.load(world["path"])["local_auroc"] <= 1.0
 
 
 @then("its AUROC on public data is exactly the one the startup sent")
-def only_the_startups(hospital: World) -> None:
-    assert torch.load(hospital["path"])["public_auroc"] == PUBLIC_AUROC
+def only_the_startups(world: World) -> None:
+    assert torch.load(world["path"])["public_auroc"] == PUBLIC_AUROC
 
 
 # Reading a stored screening model back, as the hospital's web app does.
@@ -193,23 +183,23 @@ def test_a_file_that_is_no_model_reads_as_none(tmp_path: Path) -> None:
     assert read_screening_model(b"not a model") is None
 
 
-def receive(hospital: World, run_id: int, as_run: int | None = None) -> Path:
+def receive(world: World, run_id: int, as_run: int | None = None) -> Path:
     """The weights seeded by run_id, fetched as the screening model of as_run."""
     torch.manual_seed(run_id)
     return store_fetched(
-        hospital["folder"],
+        world["folder"],
         run_id=run_id if as_run is None else as_run,
         state_dict=Net().state_dict(),
-        cohort=hospital["cohort"],
+        cohort=world["cohort"],
         public_auroc=PUBLIC_AUROC,
         stored_at=STORED_AT,
     )
 
 
 @given(parsers.parse("the hospital received the screening model of run {run_id:d}"))
-def received(hospital: World, run_id: int) -> None:
-    receive(hospital, run_id)
-    hospital["before"] = (hospital["folder"] / f"{run_id}.pt").read_bytes()
+def received(world: World, run_id: int) -> None:
+    receive(world, run_id)
+    world["before"] = (world["folder"] / f"{run_id}.pt").read_bytes()
 
 
 @when(
@@ -217,16 +207,16 @@ def received(hospital: World, run_id: int) -> None:
         r"the hospital receives the screening model of run (?P<run_id>\d+)( again)?"
     )
 )
-def receives(hospital: World, run_id: str) -> None:
+def receives(world: World, run_id: str) -> None:
     try:
-        hospital["path"] = receive(hospital, int(run_id))
+        world["path"] = receive(world, int(run_id))
     except OSError as error:
-        hospital["error"] = error
+        world["error"] = error
 
 
 @then("receiving it succeeds")
-def receiving_succeeds(hospital: World) -> None:
-    assert hospital["error"] is None
+def receiving_succeeds(world: World) -> None:
+    assert world["error"] is None
 
 
 @when(
@@ -234,13 +224,13 @@ def receiving_succeeds(hospital: World) -> None:
         "the hospital receives other weights as the screening model of run {run_id:d}"
     )
 )
-def receives_other(hospital: World, run_id: int) -> None:
+def receives_other(world: World, run_id: int) -> None:
     try:
-        hospital["path"] = receive(hospital, run_id + 1000, as_run=run_id)
+        world["path"] = receive(world, run_id + 1000, as_run=run_id)
     except FileExistsError as error:
-        hospital["error"] = error
+        world["error"] = error
 
 
 @then("receiving it is refused")
-def receiving_refused(hospital: World) -> None:
-    assert isinstance(hospital["error"], FileExistsError)
+def receiving_refused(world: World) -> None:
+    assert isinstance(world["error"], FileExistsError)

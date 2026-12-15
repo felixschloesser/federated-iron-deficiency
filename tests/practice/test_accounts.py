@@ -1,13 +1,16 @@
-"""Logging in, as every party's web app does (web.shared.accounts, shared; checked
+"""Logging in (features/practice/access.feature), as every party's web app does (web.shared.accounts, shared; checked
 here, in the practice's run), and the practice's role and its pages."""
 
 import pytest
 from django.conf import settings
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import resolve, reverse
-from pytest_bdd import given, parsers, scenario, then, when
+from pytest_bdd import given, parsers, scenarios, then, when
 from pytest_django.asserts import assertContains, assertNotContains
 
+from tests.conftest import World
 from tests.practice.conftest import make_general_practitioner
 from web.shared.accounts.forms import RoleAuthenticationForm
 from web.shared.accounts.models import User
@@ -15,6 +18,8 @@ from web.shared.accounts.roles import Role, role_of
 
 pytestmark = pytest.mark.django_db
 PASSWORD = "check-pass-2026"
+
+scenarios("practice/access.feature")
 
 
 def test_role_of_a_general_practitioner() -> None:
@@ -89,14 +94,6 @@ def test_each_role_of_this_party_has_its_pages_here(role: Role) -> None:
         assert resolve(link["url"])
 
 
-@scenario(
-    "practice/access.feature",
-    "An account whose role is another party's cannot log in here",
-)
-def test_an_account_whose_role_is_another_partys_cannot_log_in_here() -> None:
-    pass
-
-
 @given(parsers.parse('an account "{username}" of {role}'))
 def account(username: str, role: str) -> None:
     by_label = {choice.label: choice for choice in Role}
@@ -127,3 +124,28 @@ def test_a_logged_in_account_of_another_partys_role_gets_403_not_a_crash(
     client.force_login(staff)
     assert client.get(reverse("home")).status_code == 403
     assert client.get(reverse("practice:patients")).status_code == 403
+
+
+@when(parsers.parse('general practitioner "{name}" is added to the practice'))
+def add_general_practitioner(world: World, name: str) -> None:
+    from web.shared.accounts.models import User
+    from web.shared.accounts.roles import Role
+
+    added = User(username=name, role=Role.GENERAL_PRACTITIONER)
+    added.set_unusable_password()
+    try:
+        added.full_clean()
+    except ValidationError as error:
+        world["error"] = error
+    try:
+        with transaction.atomic():
+            added.save()
+    except IntegrityError as error:
+        world["integrity_error"] = error
+
+
+@then(parsers.parse('adding them is refused with code "{code}"'))
+def adding_refused(world: World, code: str) -> None:
+    assert [error.code for error in world["error"].error_dict[NON_FIELD_ERRORS]] == [
+        code
+    ]

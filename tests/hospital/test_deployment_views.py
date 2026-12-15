@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+import grpc
 import pytest
 from django.test import Client
 from django.urls import reverse
@@ -15,6 +16,7 @@ from tests.hospital.conftest import (
     make_laboratory_staff_member,
     write_screening_model,
 )
+from web.hospital.deployment import views
 from web.hospital.deployment.models import Deployment, TargetSensitivity
 from web.shared.accounts.models import User
 
@@ -271,6 +273,19 @@ def test_laboratory_staff_are_sent_to_their_start_page(
     assertContains(response, "That page is for laboratory directors.")
 
 
+def test_only_the_laboratory_director_deploys(
+    client: Client, director: User, screening_models_dir: Path
+) -> None:
+    set_target(client, "90")
+    client.force_login(make_laboratory_staff_member("Lab One"))
+    response = client.post(
+        reverse("deployment:deploy", kwargs={"run_id": "1"}), follow=True
+    )
+    assert response.redirect_chain == [(reverse("lab:test_requests"), 302)]
+    assertContains(response, "That page is for laboratory directors.")
+    assert not Deployment.objects.exists()
+
+
 def test_a_file_not_named_after_a_run_is_no_screening_model(
     screening_models_dir: Path,
 ) -> None:
@@ -289,3 +304,44 @@ def test_without_a_screening_models_folder(
         client.get(reverse("deployment:screening_models")),
         "No screening model fetched yet.",
     )
+
+
+class Unavailable(grpc.RpcError):
+    """What a call to an address nothing listens on raises."""
+
+    def code(self) -> grpc.StatusCode:
+        return grpc.StatusCode.UNAVAILABLE
+
+
+def test_fetching_from_an_unreachable_startup_says_so(
+    client: Client,
+    director: User,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    screening_models_dir: Path,
+) -> None:
+    def unreachable_startup(*, now: datetime) -> list[int]:
+        raise Unavailable
+
+    settings.STARTUP_ADDRESS = "127.0.0.1:1"
+    monkeypatch.setattr(views, "fetch_screening_models", unreachable_startup)
+    response = client.post(reverse("deployment:fetch_screening_models"), follow=True)
+    assert response.redirect_chain == [(reverse("deployment:screening_models"), 302)]
+    assertContains(response, "The startup could not be reached. Try again later.")
+
+
+def test_fetching_without_a_training_cohort_says_to_provide_it_first(
+    client: Client,
+    director: User,
+    settings: Settings,
+    screening_models_dir: Path,
+    tmp_path: Path,
+) -> None:
+    settings.STARTUP_ADDRESS = "127.0.0.1:1"
+    settings.TRAINING_COHORT_DIR = tmp_path / "no-cohort"
+    response = client.post(reverse("deployment:fetch_screening_models"), follow=True)
+    assertContains(
+        response,
+        "Provide the training cohort first: screening models are validated on it.",
+    )
+    assertNotContains(response, "could not be reached")

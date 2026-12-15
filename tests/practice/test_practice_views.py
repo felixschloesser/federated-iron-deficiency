@@ -2,28 +2,31 @@
 query counts."""
 
 import re
+from datetime import UTC, datetime
 
 import pytest
 from django.http import HttpResponseServerError
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
-from django.utils import timezone
 from pytest_django import DjangoAssertNumQueries
 from pytest_django.asserts import assertContains, assertNotContains
 from pytest_django.fixtures import Settings
 
 from tests.practice.conftest import (
     a_laboratory,
+    collect_and_order,
     make_general_practitioner,
     make_patient,
     suggest_ferritin_on,
 )
-from web.practice.ordering.models import Order, Patient
+from web.practice.ordering.models import ClinicalIndication, Order, Patient
 from web.shared.accounts.models import User
 from web.shared.views import ServerErrorView
 from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
+
+NOW = datetime(2026, 10, 29, 9, 0, tzinfo=UTC)
 
 pytestmark = pytest.mark.django_db
 
@@ -70,7 +73,7 @@ def order_url(client: Client, patient: Patient, test: OrderedTest) -> str:
 
 def suggest_ferritin(patient: Patient) -> None:
     """The patient's latest sample with a CBC lab report suggesting ferritin."""
-    suggest_ferritin_on(patient.samples.latest("pk"), timezone.now())
+    suggest_ferritin_on(patient.samples.latest("pk"), NOW)
 
 
 def test_anonymous_is_sent_to_login(client: Client) -> None:
@@ -144,7 +147,7 @@ def test_patient_page_says_gender_and_age_under_the_name(
 def test_patient_page_shows_the_standing_opt_out(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    patient.opt_out_of_training(now=timezone.now())
+    patient.opt_out_of_training(now=NOW)
     response = logged_in(client, general_practitioner).get(patient_url(patient))
     assertContains(response, "Opted out of training since")
     assertNotContains(response, "<button>Opt out of training</button>")
@@ -153,7 +156,7 @@ def test_patient_page_shows_the_standing_opt_out(
 def test_patient_page_says_for_how_many_samples_the_opt_out_is_confirmed(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    now = timezone.now()
+    now = NOW
     patient.collect_sample(laboratory=a_laboratory(), now=now)
     patient.collect_sample(laboratory=a_laboratory(), now=now)
     patient.opt_out_of_training(now=now)
@@ -767,3 +770,117 @@ def test_the_error_summary_links_to_the_laboratory_choice_on_the_page(
     page = response.content.decode()
     (target,) = re.findall(r'<li><a href="#([^"]+)">Laboratory:', page)
     assert f'id="{target}"' in page
+
+
+def rejected_cbc() -> Order:
+    """A CBC order for a new patient, its lab order rejected by the laboratory."""
+    placed = collect_and_order(
+        patient=make_patient("Test Patient 1", Gender.FEMALE, 32),
+        test=OrderedTest.CBC,
+        indication=ClinicalIndication.UNEXPLAINED_FATIGUE,
+        now=NOW,
+    )
+    placed.reject(reason="age: This field is required.", now=NOW)
+    return placed
+
+
+def test_the_patient_page_shows_a_rejected_lab_order_and_its_reason(
+    client: Client, general_practitioner: User
+) -> None:
+    placed = rejected_cbc()
+    client.force_login(general_practitioner)
+    response = client.get(
+        reverse("practice:patient", kwargs={"pk": placed.sample.patient.pk})
+    )
+    assertContains(response, "Lab order rejected: age: This field is required.")
+    assertContains(response, "Collect a new sample to order again.")
+    assertNotContains(response, "Lab order not sent yet")
+
+
+def test_the_hint_to_order_again_follows_the_order_date(
+    client: Client, general_practitioner: User
+) -> None:
+    """The status, then when it was ordered, then what to do, as for a lab
+    order awaiting its lab report."""
+    placed = rejected_cbc()
+    client.force_login(general_practitioner)
+    response = client.get(
+        reverse("practice:patient", kwargs={"pk": placed.sample.patient.pk})
+    )
+    html = response.content.decode()
+    assert html.index("Lab order rejected") < html.index("Ordered ")
+    assert html.index("Ordered ") < html.index("Collect a new sample to order again.")
+
+
+def test_a_closed_sample_says_its_lab_order_was_rejected(
+    client: Client, general_practitioner: User
+) -> None:
+    """Older samples start closed; a rejection shows on their summary all the same."""
+    rejected = rejected_cbc()
+    record = rejected.sample.patient
+    collect_and_order(
+        patient=record,
+        test=OrderedTest.CBC,
+        indication=ClinicalIndication.UNEXPLAINED_FATIGUE,
+        now=NOW,
+    )
+    client.force_login(general_practitioner)
+    response = client.get(reverse("practice:patient", kwargs={"pk": record.pk}))
+    assertContains(response, "<small>CBC · Lab order rejected</small>", html=False)
+
+
+def test_the_orders_page_says_a_lab_order_was_rejected(
+    client: Client, general_practitioner: User
+) -> None:
+    rejected_cbc()
+    client.force_login(general_practitioner)
+    response = client.get(reverse("practice:orders"))
+    assertContains(response, '<td data-label="Lab report">Lab order rejected</td>')
+
+
+def test_without_a_laboratory_check_for_reports_asks_no_one(
+    client: Client, general_practitioner: User
+) -> None:
+    """A practice with no laboratory has not been set up: its pages are the same,
+    and checking asks no one and says nothing (add_laboratory sets it up)."""
+    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
+    page = reverse("practice:patient", kwargs={"pk": record.pk})
+    check = reverse("practice:patient_check_for_reports", kwargs={"patient": record.pk})
+    client.force_login(general_practitioner)
+    assertContains(client.get(reverse("practice:orders")), "Check for reports")
+    assertContains(client.get(page), "Check for reports")
+    for url, back in (
+        (reverse("practice:check_for_reports"), reverse("practice:orders")),
+        (check, page),
+    ):
+        response = client.post(url)
+        assert response.status_code == 302
+        assert response["Location"] == back
+        assert not list(client.get(back).context["messages"])
+
+
+def test_opting_out_an_unknown_patient_is_not_found(
+    client: Client, general_practitioner: User
+) -> None:
+    client.force_login(general_practitioner)
+    unknown = reverse("practice:opt_out_of_training", kwargs={"patient": 0})
+    assert client.post(unknown).status_code == 404
+
+
+def test_opting_out_shows_the_standing_choice(
+    client: Client, general_practitioner: User, patient: Patient
+) -> None:
+    collect_and_order(
+        patient=patient,
+        test=OrderedTest.CBC,
+        indication=ClinicalIndication.OTHER,
+        now=NOW,
+    )
+    opt_out = reverse("practice:opt_out_of_training", kwargs={"patient": patient.pk})
+    client.force_login(general_practitioner)
+    assertContains(
+        client.get(patient_url(patient)), "<button>Opt out of training</button>"
+    )
+    response = client.post(opt_out, follow=True)
+    assertContains(response, "Test Patient 1 is opted out of training.")
+    assert Patient.objects.get(pk=patient.pk).opted_out_at is not None

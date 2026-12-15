@@ -72,5 +72,4 @@ Feature: The startup releases final models; recipient hospitals fetch them as sc
   Scenario: The startup shows which hospitals fetched a final model
     Given data scientist "Data One" released final model "7"
     And "UZ Leuven" fetched new screening models
-    When the data scientist opens the final models
-    Then final model "7" shows "Fetched by UZ Leuven"
+    Then final model "7" was fetched by "UZ Leuven"

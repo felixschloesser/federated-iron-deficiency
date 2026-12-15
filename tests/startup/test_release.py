@@ -9,11 +9,8 @@ from typing import Any
 
 import grpc
 import pytest
-from django.test import Client
-from django.urls import reverse
 from django.utils.text import slugify
 from pytest_bdd import given, parsers, scenarios, then, when
-from pytest_django.asserts import assertContains
 from pytest_django.fixtures import Settings
 
 from tests.conftest import World
@@ -217,6 +214,14 @@ def fetched_by_none(world: World, run_id: str) -> None:
     assert Release.objects.get(final_model_run_id=run_id).fetched_by() == []
 
 
+@then(parsers.parse('final model "{run_id}" was fetched by "{name}"'))
+def fetched_by(world: World, run_id: str, name: str) -> None:
+    from web.startup.training.models import Release
+
+    release = Release.objects.get(final_model_run_id=run_id)
+    assert [recipient.name for recipient in release.fetched_by()] == [name]
+
+
 @when("a hospital fetches new screening models without naming itself")
 def fetches_unnamed(world: World) -> None:
     world["fetched"] = call(
@@ -261,8 +266,7 @@ def no_run_configuration(world: World) -> None:
     # The weights are a plain state dict: nothing but the network's parameters.
     weights = torch.load(io.BytesIO(model.weights), weights_only=True)
     assert weights.keys() == Net().state_dict().keys()
-    fields = {field.name for field in messages_pb2.ScreeningModel.DESCRIPTOR.fields}
-    assert fields == {"run_id", "weights", "public_auroc"}
+    # The message's own fields: tests/quality/privacy/shared/test_messages.py.
 
 
 @then("fetching is refused as unknown hospital")
@@ -277,14 +281,3 @@ def refused_unnamed(world: World) -> None:
     error = world["refused"]
     assert error.code() == grpc.StatusCode.UNAUTHENTICATED
     assert error.details() == "hospital_required"
-
-
-@when("the data scientist opens the final models")
-def opens_final_models(world: World, client: Client) -> None:
-    client.force_login(world["data_scientist"])
-    world["page"] = client.get(reverse("training:models"))
-
-
-@then(parsers.parse('final model "{run_id}" shows "{shown}"'))
-def final_model_shows(world: World, run_id: str, shown: str) -> None:
-    assertContains(world["page"], shown)

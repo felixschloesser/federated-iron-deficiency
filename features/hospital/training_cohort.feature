@@ -26,8 +26,7 @@ Feature: Providing the training cohort
 
   Scenario: A sample its practice opted out of training stays out of the training cohort
     Given the practice opted the samples of 3 eligible past patients out of training
-    Then providing would hold 517 past patients, 20 of them iron deficient
-    And providing would leave out 3 past patients opted out of training
+    Then providing would leave out 3 past patients opted out of training
 
   Scenario: The director sees opt-outs that came after the training cohort was provided
     A provided training cohort is a file the startup's code reads in every
@@ -97,8 +96,3 @@ Feature: Providing the training cohort
       | past patients | deficient |
       | 520           | 0         |
       | 520           | 520       |
-
-  Scenario: Only the laboratory director provides the training cohort
-    Given laboratory staff member "Lab One"
-    When "Lab One" tries to provide the training cohort
-    Then no training cohort is provided

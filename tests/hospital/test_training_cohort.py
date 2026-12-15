@@ -5,18 +5,13 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.test import Client
-from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
-from pytest_django.fixtures import Settings
 
 from ml.shared.cohort import FEATURES
 from tests.conftest import World
 from tests.hospital.conftest import (
     found_cohort,
     make_lab_records,
-    make_laboratory_director,
-    make_laboratory_staff_member,
 )
 from web.shared.vocabulary import Gender
 
@@ -26,14 +21,10 @@ pytestmark = pytest.mark.django_db
 scenarios("hospital/training_cohort.feature")
 
 
-@pytest.fixture
-def cohort_dir(tmp_path: Path) -> Path:
-    return tmp_path / "cohort"
-
-
-@given(parsers.parse('laboratory director "{name}"'))
-def laboratory_director(world: World, db: None, name: str) -> None:
-    world["director"] = make_laboratory_director(name)
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/hospital/conftest.py) record."""
+    world["now"] = NOW
 
 
 @given(
@@ -116,31 +107,6 @@ def only_records(count: int, deficient: int) -> None:
     make_lab_records(count, iron_deficient=deficient)
 
 
-def provide(world: World, cohort_dir: Path) -> None:
-    from web.hospital.cohort.models import TrainingCohort
-
-    try:
-        TrainingCohort.objects.provide(
-            directory=cohort_dir, by=world["director"], now=NOW
-        )
-    except ValidationError as error:
-        world["error"] = error
-
-
-@given("the laboratory director provided the training cohort")
-def provided(world: World, cohort_dir: Path) -> None:
-    from web.hospital.cohort.models import TrainingCohort
-
-    world["earlier"] = TrainingCohort.objects.provide(
-        directory=cohort_dir, by=world["director"], now=NOW
-    )
-
-
-@when("the laboratory director provides the training cohort")
-def provides(world: World, cohort_dir: Path) -> None:
-    provide(world, cohort_dir)
-
-
 @when("the laboratory director withdraws the training cohort")
 def withdraws(world: World, cohort_dir: Path) -> None:
     from web.hospital.cohort.models import TrainingCohort
@@ -151,20 +117,6 @@ def withdraws(world: World, cohort_dir: Path) -> None:
         )
     except ValidationError as error:
         world["error"] = error
-
-
-@given(parsers.parse('laboratory staff member "{name}"'))
-def staff_member(world: World, name: str) -> None:
-    world["staff_member"] = make_laboratory_staff_member(name)
-
-
-@when(parsers.parse('"{name}" tries to provide the training cohort'))
-def staff_tries(
-    world: World, client: Client, settings: Settings, cohort_dir: Path, name: str
-) -> None:
-    settings.TRAINING_COHORT_DIR = cohort_dir
-    client.force_login(world["staff_member"])
-    client.post(reverse("cohort:provide"))
 
 
 @then("no training cohort is provided")
@@ -197,20 +149,6 @@ def left_out_opted_out(count: int) -> None:
     from web.hospital.cohort.models import LabRecord
 
     assert LabRecord.objects.summary(set()).opted_out == count
-
-
-@then(
-    parsers.parse(
-        "the provided training cohort holds {count:d} past patients opted out of"
-        " training since"
-    )
-)
-def opted_out_since(count: int) -> None:
-    from web.hospital.cohort.models import TrainingCohort
-
-    provided = TrainingCohort.objects.provided()
-    assert provided is not None
-    assert provided.opted_out_since() == count
 
 
 @then(
@@ -311,9 +249,3 @@ def earlier_withdrawn(world: World, name: str) -> None:
     assert_withdrawn_by(world["earlier"].pk, name)
     current = TrainingCohort.objects.provided()
     assert current is not None and current.pk != world["earlier"].pk
-
-
-@then(parsers.parse('withdrawing is refused with code "{code}"'))
-@then(parsers.parse('providing is refused with code "{code}"'))
-def refused(world: World, code: str) -> None:
-    assert [error.code for error in world["error"].error_list] == [code]

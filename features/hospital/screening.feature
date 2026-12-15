@@ -85,7 +85,7 @@ Feature: Screening a CBC
     Examples:
       | state                                            |
       | no screening model has been deployed             |
-      | the file of the deployed "1" has changed on disk |
+      | the file of the deployed "1" is a different model than it was |
 
   Scenario: A ferritin sample is never screened
     Given a ferritin sample of a woman aged 30

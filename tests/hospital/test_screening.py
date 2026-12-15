@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 import torch
 from django.db.models import DecimalField, FloatField
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import given, parsers, scenarios, then
 
 from ml.shared.cohort import CBC_VARS, FEATURES, REFERENCE, eligible
 from ml.shared.final_model import (
@@ -43,6 +43,12 @@ SIDES = {
 pytestmark = pytest.mark.django_db
 
 scenarios("hospital/screening.feature")
+
+
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/hospital/conftest.py) record."""
+    world["now"] = NOW
 
 
 def deciding_model() -> dict[str, torch.Tensor]:
@@ -122,7 +128,11 @@ def nothing_deployed() -> None:
     pass
 
 
-@given(parsers.parse('the file of the deployed "{run_id}" has changed on disk'))
+@given(
+    parsers.parse(
+        'the file of the deployed "{run_id}" is a different model than it was'
+    )
+)
 def changed_on_disk(world: World, run_id: str) -> None:
     deployed(world, run_id, threshold=0.5)
     write_model(world["screening_models_dir"], run_id, local_auroc=0.6)
@@ -184,16 +194,6 @@ def ferritin_sample(world: World, age: int) -> None:
 def scores(world: World, side: str) -> None:
     Participant.objects.filter(seqn=int(world["test_request"].sample.sample_id)).update(
         cbc={var: SIDES[side] if var == DECIDING else 0.0 for var in CBC_VARS}
-    )
-
-
-@when("laboratory staff run the analyser")
-def run_analyser(world: World) -> None:
-    world["test_request"] = TestRequest.objects.get(
-        pk=world["test_request"].pk
-    ).run_analyser(
-        directory=world["screening_models_dir"],
-        now=NOW,
     )
 
 

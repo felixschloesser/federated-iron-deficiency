@@ -148,64 +148,6 @@ def test_placing_an_order_the_laboratory_rejects_says_why(
     assertNotContains(response, "refused")
 
 
-def test_the_patient_page_shows_a_rejected_lab_order_and_its_reason(
-    client: Client, practice: Laboratory, owner: User
-) -> None:
-    placed = place_cbc("Test Patient 1")
-    placed.reject(reason="age: This field is required.", now=NOW)
-    client.force_login(owner)
-    response = client.get(
-        reverse("practice:patient", kwargs={"pk": placed.sample.patient.pk})
-    )
-    assertContains(response, "Lab order rejected: age: This field is required.")
-    assertContains(response, "Collect a new sample to order again.")
-    assertNotContains(response, "Lab order not sent yet")
-
-
-def test_the_hint_to_order_again_follows_the_order_date(
-    client: Client, practice: Laboratory, owner: User
-) -> None:
-    """The status, then when it was ordered, then what to do, as for a lab
-    order awaiting its lab report."""
-    placed = place_cbc("Test Patient 1")
-    placed.reject(reason="age: This field is required.", now=NOW)
-    client.force_login(owner)
-    response = client.get(
-        reverse("practice:patient", kwargs={"pk": placed.sample.patient.pk})
-    )
-    html = response.content.decode()
-    assert html.index("Lab order rejected") < html.index("Ordered ")
-    assert html.index("Ordered ") < html.index("Collect a new sample to order again.")
-
-
-def test_a_closed_sample_says_its_lab_order_was_rejected(
-    client: Client, practice: Laboratory, owner: User
-) -> None:
-    """Older samples start closed; a rejection shows on their summary all the same."""
-    rejected = place_cbc("Test Patient 1")
-    rejected.reject(reason="age: This field is required.", now=NOW)
-    record = rejected.sample.patient
-    collect_and_order(
-        patient=record,
-        test=OrderedTest.CBC,
-        indication=ClinicalIndication.UNEXPLAINED_FATIGUE,
-        now=NOW,
-    )
-    client.force_login(owner)
-    response = client.get(reverse("practice:patient", kwargs={"pk": record.pk}))
-    assertContains(response, "<small>CBC · Lab order rejected</small>", html=False)
-
-
-def test_the_orders_page_says_a_lab_order_was_rejected(
-    client: Client, practice: Laboratory, owner: User
-) -> None:
-    placed = place_cbc("Test Patient 1")
-    placed.reject(reason="age: This field is required.", now=NOW)
-    client.force_login(owner)
-    response = client.get(reverse("practice:orders"))
-    assertContains(response, '<td data-label="Lab report">Lab order rejected</td>')
-
-
 # The shared rule (ClinicalIndication.is_screened): a CBC is screened where
 # the guidelines order one without ferritin first. Every indication is
 # answered; a new one fails here until it is placed on purpose.
@@ -220,16 +162,15 @@ SCREENED = {
 
 
 @pytest.mark.parametrize("indication", list(ClinicalIndication))
-def test_the_lab_order_carries_the_shared_rules_yes_no_never_the_indication(
+def test_the_lab_order_carries_the_shared_rules_yes_no(
     practice: Laboratory, fake_laboratory: Running, indication: ClinicalIndication
 ) -> None:
     """The practice decides whether a CBC is screened and the hospital hears
-    only that yes/no (features/hospital/screening.feature): which of the six
-    indications, pregnancy included, never crosses."""
+    only that yes/no (features/hospital/screening.feature). That no indication
+    field exists is tests/quality/privacy/shared/test_messages.py."""
     send_cbc(practice, indication)
     (sent,) = fake_laboratory.laboratory.lab_orders
     assert sent.screened is SCREENED[indication]
-    assert "indication" not in {field.name for field in sent.DESCRIPTOR.fields}
 
 
 def released_ferritin(
@@ -450,27 +391,6 @@ def test_check_for_reports_on_a_patients_page_returns_to_it(
     assert client.post(other).status_code == 404
 
 
-def test_without_a_laboratory_check_for_reports_asks_no_one(
-    client: Client, owner: User
-) -> None:
-    """A practice with no laboratory has not been set up: its pages are the same,
-    and checking asks no one and says nothing (add_laboratory sets it up)."""
-    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
-    page = reverse("practice:patient", kwargs={"pk": record.pk})
-    check = reverse("practice:patient_check_for_reports", kwargs={"patient": record.pk})
-    client.force_login(owner)
-    assertContains(client.get(reverse("practice:orders")), "Check for reports")
-    assertContains(client.get(page), "Check for reports")
-    for url, back in (
-        (reverse("practice:check_for_reports"), reverse("practice:orders")),
-        (check, page),
-    ):
-        response = client.post(url)
-        assert response.status_code == 302
-        assert response["Location"] == back
-        assert not list(client.get(back).context["messages"])
-
-
 def test_an_awaited_lab_report_says_how_to_fetch_it(
     client: Client, practice: Laboratory, owner: User
 ) -> None:
@@ -597,34 +517,6 @@ def test_check_for_reports_names_an_unreachable_laboratory_and_asks_the_others(
     assertContains(response, "UZ Leuven could not be reached. Try again later.")
     assertContains(response, "1 new lab report.")
     assert LabReport.objects.filter(order__test=OrderedTest.FERRITIN).exists()
-
-
-def test_opting_out_shows_the_standing_choice(
-    client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
-) -> None:
-    record = make_patient("Test Patient 1", Gender.FEMALE, 32)
-    collect_and_order(
-        patient=record,
-        test=OrderedTest.CBC,
-        indication=ClinicalIndication.OTHER,
-        now=NOW,
-    )
-    client.force_login(owner)
-    page = reverse("practice:patient", kwargs={"pk": record.pk})
-    assertContains(client.get(page), "<button>Opt out of training</button>")
-    response = client.post(opt_out_url(record), follow=True)
-    assertContains(response, "Test Patient 1 is opted out of training.")
-    assertContains(response, "Opted out of training since")
-    assertNotContains(response, "<button>Opt out of training</button>")
-    assert Patient.objects.get(pk=record.pk).opted_out_at is not None
-
-
-def test_opting_out_an_unknown_patient_is_not_found(
-    client: Client, owner: User
-) -> None:
-    client.force_login(owner)
-    unknown = reverse("practice:opt_out_of_training", kwargs={"patient": 0})
-    assert client.post(unknown).status_code == 404
 
 
 def test_an_unreachable_laboratory_hears_the_opt_out_with_the_next_check(

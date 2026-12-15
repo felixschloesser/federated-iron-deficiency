@@ -3,19 +3,16 @@
 lab-order endpoint records them."""
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.test import Client
-from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from ml.shared.cohort import CBC_VARS
 from tests.conftest import World
 from tests.hospital.conftest import make_practice, make_tube, receive_lab_order
 from web.hospital.analyser.models import Participant
-from web.hospital.lab.models import Sample, ScreeningResult, TestRequest
+from web.hospital.lab.models import Sample, TestRequest
 from web.shared.vocabulary import Gender, ResultName
 from web.shared.vocabulary import Test as OrderedTest
 
@@ -24,6 +21,12 @@ TESTS = {"CBC": OrderedTest.CBC, "ferritin": OrderedTest.FERRITIN}
 pytestmark = pytest.mark.django_db
 
 scenarios("hospital/lab.feature")
+
+
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/hospital/conftest.py) record."""
+    world["now"] = NOW
 
 
 def tube(world: World, patient: str) -> Participant:
@@ -106,15 +109,6 @@ def an_analysed_sample(world: World, test: str, patient: str) -> None:
 )
 def no_tube(world: World, patient: str) -> None:
     tube(world, patient).delete()
-
-
-@when("laboratory staff run the analyser")
-def run_analyser(world: World, tmp_path: Path) -> None:
-    test_request = TestRequest.objects.get(pk=world["test_request"].pk)
-    try:
-        world["test_request"] = test_request.run_analyser(directory=tmp_path, now=NOW)
-    except ValidationError as error:
-        world["error"] = error
 
 
 PAGES = {"first": 0, "second": 1}
@@ -219,46 +213,3 @@ def lab_relates_to_the_hospital_only(world: World) -> None:
         }
         # The hospital's own apps; a sample's lab record is in cohort.
         assert related <= {"lab", "deployment", "cohort"}, (model, related)
-
-
-@given("no screening model is deployed")
-def no_model_deployed(world: World) -> None:
-    from web.hospital.deployment.models import Deployment
-
-    assert not Deployment.objects.exists()
-
-
-@when("laboratory staff run the analyser on the To analyse page")
-def run_on_page(world: World, client: Client) -> None:
-    from tests.hospital.conftest import make_laboratory_staff_member
-
-    client.force_login(make_laboratory_staff_member("Lab One"))
-    world["client"] = client
-    world["response"] = client.post(
-        reverse("lab:analyse", kwargs={"pk": world["test_request"].pk}),
-        follow=True,
-    )
-
-
-@then(
-    "they are told the lab report was released without screening, and to tell the"
-    " laboratory director"
-)
-def told_to_tell_director(world: World) -> None:
-    sample_id = world["test_request"].sample.sample_id
-    messages = [str(message) for message in world["response"].context["messages"]]
-    expected = (
-        f"Sample {sample_id}: CBC analysed, lab report released without screening."
-        " Tell the laboratory director."
-    )
-    assert messages == [expected]
-
-
-@then("the Analysed page shows the CBC and no screening result")
-def analysed_shows_no_screening(world: World) -> None:
-    response = world["client"].get(reverse("lab:analysed"))
-    page = response.content.decode()
-    assert world["test_request"].sample.sample_id in page
-    assert "Screening result" not in page
-    for label in ScreeningResult.labels:
-        assert label not in page, label

@@ -5,14 +5,11 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.test import Client
-from django.urls import reverse
 from pytest_bdd import given, parsers, scenarios, then, when
-from pytest_django.fixtures import Settings
 
 from ml.shared.cohort import FEATURES
 from tests.conftest import World
-from tests.hospital.conftest import make_laboratory_staff_member, write_screening_model
+from tests.hospital.conftest import write_screening_model
 
 NOW = datetime(2026, 10, 30, 9, 0, tzinfo=UTC)
 pytestmark = pytest.mark.django_db
@@ -20,18 +17,20 @@ pytestmark = pytest.mark.django_db
 scenarios("hospital/deployment.feature")
 
 
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/hospital/conftest.py) record."""
+    world["now"] = NOW
+
+
 @pytest.fixture
 def screening_models_dir(tmp_path: Path) -> Path:
     return tmp_path / "screening-models"
 
 
-@given(parsers.parse('laboratory director "{name}"'))
-def laboratory_director(
-    world: World, db: None, name: str, screening_models_dir: Path
-) -> None:
-    from tests.hospital.conftest import make_laboratory_director
-
-    world["director"] = make_laboratory_director(name)
+@pytest.fixture(autouse=True)
+def deployment_world(world: World, screening_models_dir: Path) -> None:
+    """The folder the director deploys screening models from."""
     world["screening_models_dir"] = screening_models_dir
     screening_models_dir.mkdir(parents=True)
 
@@ -210,20 +209,6 @@ def changed_on_disk(world: World, run_id: str) -> None:
     deploy(world, run_id)
     with (world["screening_models_dir"] / f"{run_id}.pt").open("ab") as file:
         file.write(b"tampered")
-
-
-@given(parsers.parse('laboratory staff member "{name}"'))
-def staff_member(world: World, name: str) -> None:
-    world["staff_member"] = make_laboratory_staff_member(name)
-
-
-@when(parsers.parse('"{name}" tries to deploy screening model "{run_id}"'))
-def staff_tries(
-    world: World, client: Client, settings: Settings, name: str, run_id: str
-) -> None:
-    settings.SCREENING_MODELS_DIR = world["screening_models_dir"]
-    client.force_login(world["staff_member"])
-    client.post(reverse("deployment:deploy", kwargs={"run_id": run_id}))
 
 
 def deployed(world: World) -> tuple[str, float] | None:

@@ -29,12 +29,10 @@ CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"
 scenarios("training_cohort_in_runs.feature")
 
 
-@pytest.fixture
-def cohort_dir(tmp_path: Path) -> Path:
-    # As the hospital's volume holds them: the training cohort and, beside it,
-    # the privacy budget's ledger the ClientApp may write to.
-    (tmp_path / "budget").mkdir()
-    return tmp_path / "cohort"
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/hospital/conftest.py) record."""
+    world["now"] = NOW
 
 
 @given("a hospital whose laboratory director provided the training cohort")
@@ -234,14 +232,6 @@ def more_records(count: int, deficient: int) -> None:
     make_lab_records(count, iron_deficient=deficient)
 
 
-@when("the laboratory director provides the training cohort")
-@given("the laboratory director provided the training cohort")
-def provides(world: World, cohort_dir: Path) -> None:
-    from web.hospital.cohort.models import TrainingCohort
-
-    TrainingCohort.objects.provide(directory=cohort_dir, by=world["director"], now=NOW)
-
-
 @when("the laboratory director tries to provide the training cohort")
 def tries_to_provide(world: World, cohort_dir: Path) -> None:
     from web.hospital.cohort.models import TrainingCohort
@@ -252,11 +242,6 @@ def tries_to_provide(world: World, cohort_dir: Path) -> None:
         )
     except ValidationError as error:
         world["error"] = error
-
-
-@then(parsers.parse('providing is refused with code "{code}"'))
-def provide_refused(world: World, code: str) -> None:
-    assert [error.code for error in world["error"].error_list] == [code]
 
 
 @then(parsers.parse('the refusal says "{words}"'))
@@ -337,17 +322,3 @@ def opts_out_spent() -> None:
     Sample.objects.opt_out(
         practice=record.sample.practice, sample_id=record.sample.sample_id
     )
-
-
-@then(
-    parsers.parse(
-        "the provided training cohort holds {count:d} past patients opted out of"
-        " training since"
-    )
-)
-def opted_out_since(count: int) -> None:
-    from web.hospital.cohort.models import TrainingCohort
-
-    provided = TrainingCohort.objects.provided()
-    assert provided is not None
-    assert provided.opted_out_since() == count

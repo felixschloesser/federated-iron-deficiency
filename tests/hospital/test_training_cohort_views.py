@@ -154,6 +154,18 @@ def test_laboratory_staff_are_sent_to_their_start_page(
     assert response.redirect_chain == [(reverse("lab:test_requests"), 302)]
 
 
+def test_only_the_laboratory_director_provides_the_training_cohort(
+    client: Client, cohort_dir: Path
+) -> None:
+    make_lab_records(520, iron_deficient=20)
+    client.force_login(make_laboratory_staff_member("Lab One"))
+    response = client.post(reverse("cohort:provide"), follow=True)
+    assert response.redirect_chain == [(reverse("lab:test_requests"), 302)]
+    assertContains(response, "That page is for laboratory directors.")
+    assert TrainingCohort.objects.provided() is None
+    assert not cohort_dir.exists()
+
+
 def test_the_laboratory_director_finds_the_page() -> None:
     assert {
         "url": reverse("cohort:training_cohort"),
