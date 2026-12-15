@@ -13,7 +13,7 @@ def measure(sample_id: str, test: Test) -> dict[str, float] | None:
     participant whose number is its sample ID."""
     participant = (
         Participant.objects.filter(seqn=int(sample_id)).first()
-        if sample_id.isdigit()
+        if sample_id.isascii() and sample_id.isdecimal()
         else None
     )
     return None if participant is None else participant.measure(test)
