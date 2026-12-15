@@ -1,17 +1,19 @@
 """Two processes write one party's SQLite file: the web app, and the gRPC
-endpoint or the check for lab reports."""
+endpoint or the check for lab reports. The second process is a thread holding
+a transaction on its own connection, which is what the lock sees of it."""
 
 import sqlite3
 import threading
+from datetime import UTC, datetime
 
 import pytest
 from django.db import connection
-from django.utils import timezone
 
-pytestmark = [pytest.mark.subprocess, pytest.mark.django_db(transaction=True)]
+pytestmark = pytest.mark.django_db(transaction=True)
 
 # Long enough for the service to reach its write while the other process holds the lock.
-OTHER_COMMITS_AFTER_SECONDS = 1.0
+OTHER_COMMITS_AFTER_SECONDS = 0.3
+NOW = datetime(2026, 1, 5, 9, 0, tzinfo=UTC)
 
 
 def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
@@ -37,7 +39,7 @@ def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
             gender=Gender.FEMALE,
             age=30,
             sample_age_hours=1,
-            now=timezone.now(),
+            now=NOW,
         )
     finally:
         commit.join()

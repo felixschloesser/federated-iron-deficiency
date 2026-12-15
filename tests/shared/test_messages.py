@@ -12,17 +12,26 @@ from web.shared.grpc import GENERATE
 
 ROOT = Path(__file__).resolve().parents[2]
 GRPC = Path("web", "shared", "grpc")
+GENERATED_FILES = {
+    "messages_pb2.py",
+    "messages_pb2.pyi",
+    "messages_pb2_grpc.py",
+    "messages_pb2_grpc.pyi",
+}
 
 
 @pytest.mark.subprocess
 def test_the_committed_generated_code_matches_the_proto(tmp_path: Path) -> None:
-    """Regenerated with the documented command, every generated file is the
-    committed one."""
+    """Regenerated with the documented command, the files are the committed ones
+    (the four protoc writes) and each has the committed contents."""
     command = [arg.replace("=.", f"={tmp_path}") for arg in GENERATE]
     subprocess.run([sys.executable, "-m", *command], cwd=ROOT, check=True)
-    for generated in sorted((ROOT / GRPC).glob("*_pb2*")):
-        regenerated = tmp_path / GRPC / generated.name
-        assert regenerated.read_text() == generated.read_text(), generated.name
+    committed = sorted((ROOT / GRPC).glob("*_pb2*"))
+    assert [path.name for path in committed] == sorted(GENERATED_FILES)
+    regenerated = sorted((tmp_path / GRPC).glob("*_pb2*"))
+    assert [path.name for path in regenerated] == sorted(GENERATED_FILES)
+    for generated, fresh in zip(committed, regenerated, strict=True):
+        assert fresh.read_text() == generated.read_text(), generated.name
 
 
 @pytest.mark.parametrize(
