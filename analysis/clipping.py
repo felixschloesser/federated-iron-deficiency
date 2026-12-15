@@ -46,7 +46,7 @@ from analysis.noise import noise_and_budget
 from analysis.simulation import CONFIG, trained
 from ml import training as product
 from ml.cohort import FEATURES, iron_deficient
-from ml.dataset import NEW_CYCLE_YEAR, _load_cycles, in_cohort
+from ml.dataset import NEW_CYCLE_YEAR, in_cohort, load_cycles
 from ml.final_model import Net
 from ml.training_cohort import RUN_BUDGET
 from ml.validation import evaluate, load_data
@@ -62,7 +62,7 @@ DECAYS = (CONFIG["weight-decay"], 0.0)
 def public_cohort() -> pd.DataFrame:
     """The eligible women of the cycle no hospital trains on, labelled as a
     training cohort is (ml.dataset.build_cohort)."""
-    women = _load_cycles(NEW_CYCLE_YEAR)
+    women = load_cycles(NEW_CYCLE_YEAR)
     women = women[in_cohort(women)]
     return women.assign(
         iron_deficient=iron_deficient(women["LBXFER"], women["CRP"]).astype(int)

@@ -31,7 +31,7 @@ from ml.cohort import (
     iron_deficient,
 )
 from ml.dataset import CYCLES, cohorts, participants
-from ml.validation import _split_frames, evaluate, load_data
+from ml.validation import evaluate, load_data, split_frames
 
 SEEDS = range(20)
 SENSITIVITY = 0.8
@@ -99,7 +99,7 @@ def main() -> None:
             randomness = torch.Generator().manual_seed(seed) if noisy else None
             *_, last = rounds(all_cohorts, seed, randomness, split=seed)
             for cycle, cohort, rows in zip(CYCLES, all_cohorts, detailed, strict=True):
-                held_out = _split_frames(rows, seed).validation
+                held_out = split_frames(rows, seed).validation
                 result = evaluate(last.average, load_data(cohort, seed=seed).validation)
                 deficient = result.labels == 1
                 cutoff = np.quantile(result.probabilities[deficient], 1 - SENSITIVITY)

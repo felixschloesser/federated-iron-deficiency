@@ -66,8 +66,9 @@ def _draw(row: npt.NDArray[np.float64], seed: int) -> float:
     return int.from_bytes(digest[:8], "big") / 2**64
 
 
-def _split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
-    """Each record goes to a split by its own values, 64/16/20 on average: the
+def split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
+    """Split a cohort into training, validation and test rows, keeping the
+    index. Each record goes to a split by its own values, 64/16/20 on average: the
     privacy budget counts what adding or removing one record changes, so no
     record may decide where another goes, as a split drawn over the whole cohort
     would (tests/quality/privacy/shared/test_split.py)."""
@@ -80,19 +81,12 @@ def _split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
     )
 
 
-def trained_on(values: pd.Series, iron_deficient: int, seed: int = SEED) -> bool:
-    """Whether a record with these FEATURES values and label falls in the
-    training split."""
-    row = np.array([*values[FEATURES].to_numpy(dtype=np.float64), iron_deficient])
-    return _draw(row, seed) < 0.64
-
-
 def splits_hold_both_classes(cohort: pd.DataFrame, seed: int = SEED) -> bool:
     """Whether every split of the cohort holds iron-deficient past patients and
     others: training needs both to learn from, and validation both for its
     AUROC."""
     return all(
-        frame["iron_deficient"].nunique() == 2 for frame in _split_frames(cohort, seed)
+        frame["iron_deficient"].nunique() == 2 for frame in split_frames(cohort, seed)
     )
 
 
@@ -106,8 +100,9 @@ def standardization() -> tuple[pd.Series, pd.Series]:
     )
 
 
-def _dataset(frame: pd.DataFrame) -> TabularDataset:
-    """A labelled frame's rows, standardized as every cohort is."""
+def standardized_dataset(frame: pd.DataFrame) -> TabularDataset:
+    """A labelled frame's rows as a dataset, standardized with the fixed
+    reference values as every cohort is."""
     mean, std = standardization()
     # copy=True: pandas 3 may return a read-only view, which torch.from_numpy warns about.
     features = ((frame[FEATURES] - mean) / std).to_numpy(dtype=np.float32, copy=True)
@@ -116,7 +111,9 @@ def _dataset(frame: pd.DataFrame) -> TabularDataset:
 
 
 def _split_cohort(dataframe: pd.DataFrame, seed: int) -> Splits[TabularDataset]:
-    return Splits(*(_dataset(frame) for frame in _split_frames(dataframe, seed)))
+    return Splits(
+        *(standardized_dataset(frame) for frame in split_frames(dataframe, seed))
+    )
 
 
 def load_data(
@@ -167,7 +164,7 @@ def evaluate(net: nn.Module, dataloader: Loader) -> Evaluation:
 def evaluate_on(net: nn.Module, rows: pd.DataFrame) -> Evaluation:
     """Evaluate the model on every row of a labelled frame, such as the public
     data the startup evaluates each round on (ml.dataset.public_evaluation_rows)."""
-    return evaluate(net, DataLoader(_dataset(rows), batch_size=256))
+    return evaluate(net, DataLoader(standardized_dataset(rows), batch_size=256))
 
 
 def _held_out(state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame) -> Evaluation:
