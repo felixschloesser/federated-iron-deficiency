@@ -23,6 +23,16 @@ INSTALLED_APPS: list[str] = [
     "web.hospital.cohort",
 ]
 ROLES = [Role.LABORATORY_STAFF, Role.LABORATORY_DIRECTOR]
+NAVIGATION = {
+    Role.LABORATORY_STAFF: [
+        ("lab:test_requests", "To analyse"),
+        ("lab:analysed", "Analysed"),
+    ],
+    Role.LABORATORY_DIRECTOR: [
+        ("deployment:screening_models", "Screening models"),
+        ("cohort:training_cohort", "Training cohort"),
+    ],
+}
 ROOT_URLCONF = "web.hospital.urls"
 # The web app owns it, so it creates it (in the demo, the hospital's image
 # already has); writing a screening model never creates it.

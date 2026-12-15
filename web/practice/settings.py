@@ -17,4 +17,10 @@ INSTALLED_APPS: list[str] = [
     "web.practice",
 ]
 ROLES = [Role.GENERAL_PRACTITIONER]
+NAVIGATION = {
+    Role.GENERAL_PRACTITIONER: [
+        ("practice:patients", "Patients"),
+        ("practice:orders", "Orders"),
+    ],
+}
 ROOT_URLCONF = "web.practice.urls"

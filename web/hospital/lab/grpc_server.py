@@ -9,22 +9,14 @@ from web.hospital.lab.models import Practice, Sample, TestRequest
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, timestamp, to_proto
 from web.shared.grpc.endpoint import start, with_database
-from web.shared.grpc.identity import caller
+from web.shared.grpc.identity import registered_caller
 from web.shared.grpc.rejection import rejected
 from web.shared.vocabulary import RegisteredSex, ResultName, Test
 
 
 def practice_of(context: grpc.ServicerContext) -> Practice:
-    """The calling practice, found by the slug the call names. A call that names
-    no practice, or one the hospital does not know, is refused before anything is
-    read or recorded."""
-    slug = caller(context)
-    if slug is None:
-        context.abort(grpc.StatusCode.UNAUTHENTICATED, "practice_required")
-    practice = Practice.objects.filter(slug=slug).first()
-    if practice is None:
-        context.abort(grpc.StatusCode.PERMISSION_DENIED, "unknown_practice")
-    return practice
+    """The calling practice."""
+    return registered_caller(context, Practice, "practice")
 
 
 class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):

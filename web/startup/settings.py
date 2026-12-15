@@ -17,6 +17,12 @@ INSTALLED_APPS: list[str] = [
     "web.startup.training",
 ]
 ROLES = [Role.DATA_SCIENTIST]
+NAVIGATION = {
+    Role.DATA_SCIENTIST: [
+        ("training:runs", "Training runs"),
+        ("training:models", "Final models"),
+    ],
+}
 ROOT_URLCONF = "web.startup.urls"
 # The web app owns it, so it creates it (in the demo, the startup's image
 # already has); the ServerApp writes to it and never creates it.

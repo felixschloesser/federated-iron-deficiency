@@ -10,12 +10,7 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from web.hospital.lab.models import ScreeningResult, TestRequest
-from web.shared.accounts.mixins import RoleRequiredMixin
-from web.shared.accounts.roles import Role
-
-
-class LaboratoryStaffRequiredMixin(RoleRequiredMixin):
-    role = Role.LABORATORY_STAFF
+from web.shared.accounts.mixins import LaboratoryStaffRequiredMixin
 
 
 class ToAnalyseView(LaboratoryStaffRequiredMixin, TemplateView):

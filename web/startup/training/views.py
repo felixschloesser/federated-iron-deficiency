@@ -2,7 +2,7 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
@@ -10,17 +10,11 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
-from web.shared.accounts.mixins import RoleRequiredMixin
-from web.shared.accounts.models import User
-from web.shared.accounts.roles import Role
+from web.shared.accounts.mixins import DataScientistRequiredMixin, signed_in_user
 from web.startup.training.final_models import final_models
 from web.startup.training.forms import SubmitRunForm
 from web.startup.training.models import Release
 from web.startup.training.runs import TrainingRun, stop_run, submit_run, training_runs
-
-
-class DataScientistRequiredMixin(RoleRequiredMixin):
-    role = Role.DATA_SCIENTIST
 
 
 def listed_runs() -> tuple[list[TrainingRun] | None, str | None]:
@@ -111,15 +105,10 @@ class ReleaseView(DataScientistRequiredMixin, View):
     the final models."""
 
     def post(self, request: HttpRequest, run_id: str) -> HttpResponse:
-        user = request.user
-        if not isinstance(
-            user, User
-        ):  # Narrows the type: the mixin let in only a data scientist.
-            raise PermissionDenied
         try:
             Release.objects.release(
                 final_model_run_id=run_id,
-                released_by=user,
+                released_by=signed_in_user(request),
                 directory=settings.FINAL_MODELS_DIR,
                 now=timezone.now(),
             )

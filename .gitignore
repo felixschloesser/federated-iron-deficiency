@@ -3,7 +3,6 @@ __pycache__/
 demo_data/
 .secret_key
 *.sqlite3
-staticfiles/
 .claude/worktrees/
 # Per-user compose settings, such as DEMO_USER
 .env
@@ -17,9 +16,6 @@ staticfiles/
 /.demo/nhanes/*
 !/.demo/huggingface/.gitkeep
 !/.demo/nhanes/.gitkeep
-# Demo output from before demo/ held source: mv demo/browser-ca demo/huggingface .demo/
-/demo/browser-ca/
-/demo/huggingface/
 .ui-audit/
 # Never commit: the repository is public
 report/
