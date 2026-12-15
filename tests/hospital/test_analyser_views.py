@@ -15,6 +15,7 @@ from tests.hospital.conftest import (
     make_tube,
     receive_lab_order,
 )
+from web.hospital.analyser import port
 from web.hospital.lab.models import ScreeningResult, TestRequest
 from web.shared.vocabulary import Test as OrderedTest
 
@@ -47,3 +48,36 @@ def test_staff_are_told_to_tell_the_director_and_see_no_screening_result(
     assert "Screening result" not in page
     for label in ScreeningResult.labels:
         assert label not in page, label
+
+
+@pytest.mark.parametrize("sample_id", ["²", "٣", "12a", "", "999"])
+def test_the_analyser_has_no_tube_for_a_sample_id_that_is_not_a_plain_number(
+    sample_id: str,
+) -> None:
+    """Only ASCII digits are an NHANES sequence number: a superscript or another
+    script's digit passes str.isdigit but not int(), which would be a 500."""
+    for _ in range(3):  # a tube numbered 3 exists: "٣" is not its sample ID
+        make_tube()
+    assert port.measure(sample_id, OrderedTest.CBC) is None
+
+
+def test_the_analyser_measures_the_tube_of_a_numeric_sample_id() -> None:
+    tube = make_tube()
+    assert port.measure(str(tube.seqn), OrderedTest.CBC) == tube.measure(
+        OrderedTest.CBC
+    )
+
+
+@pytest.mark.parametrize("sample_id", ["²", "٣"])
+def test_analysing_a_sample_id_with_no_tube_says_so_instead_of_failing(
+    client: Client, sample_id: str
+) -> None:
+    receive_lab_order(sample_id, OrderedTest.FERRITIN, NOW)
+    test_request = TestRequest.objects.get()
+    client.force_login(make_laboratory_staff_member("Lab One"))
+    response = client.post(
+        reverse("lab:analyse", kwargs={"pk": test_request.pk}), follow=True
+    )
+    assert "The analyser has no tube for this sample ID." in [
+        str(message) for message in response.context["messages"]
+    ]

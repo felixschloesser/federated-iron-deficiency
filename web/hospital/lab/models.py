@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from pathlib import Path
 from typing import TypedDict
@@ -12,7 +13,7 @@ from django.db import models, transaction
 from django.db.models import Exists, OuterRef
 from django_stubs_ext import WithAnnotations
 
-from ml.shared.cohort import ELIGIBLE_AGES
+from ml.shared.cohort import CBC_VARS, ELIGIBLE_AGES
 from web.hospital.analyser import port as analyser
 from web.hospital.deployment.models import (
     DeployedScreeningModel,
@@ -27,7 +28,7 @@ from web.shared.vocabulary import Gender, Test
 class ScreeningResult(models.TextChoices):
     """What screening records of a CBC: the model's decision; not screened, for a
     CBC the screening does not cover (without saying why); or screening failed,
-    when no deployed screening model was usable."""
+    when no deployed screening model was usable or the CBC lacked a value."""
 
     FERRITIN_SUGGESTED = "ferritin_suggested", "Ferritin suggested"
     FERRITIN_NOT_SUGGESTED = "ferritin_not_suggested", "Ferritin not suggested"
@@ -345,8 +346,9 @@ class TestRequest(models.Model):
     def _screen(self, directory: Path) -> None:
         """Set an analysed CBC's screening result: not screened when the screening
         does not cover it, screening failed without a usable deployed screening
-        model, otherwise the model's decision. Nothing else about the screening is
-        kept."""
+        model or when the analyser did not report every CBC value (the model
+        cannot read it, and the lab report is released all the same), otherwise
+        the model's decision. Nothing else about the screening is kept."""
         if not self.is_eligible():
             self.screening_result = ScreeningResult.NOT_SCREENED
             return
@@ -354,7 +356,13 @@ class TestRequest(models.Model):
         if isinstance(deployed, NoUsableModel):
             self.screening_result = ScreeningResult.SCREENING_FAILED
             return
-        suggested = deployed.suggests_ferritin(self.results or {}, self.age)
+        results = self.results or {}
+        if any(
+            results.get(var) is None or math.isnan(results[var]) for var in CBC_VARS
+        ):
+            self.screening_result = ScreeningResult.SCREENING_FAILED
+            return
+        suggested = deployed.suggests_ferritin(results, self.age)
         self.screening_result = (
             ScreeningResult.FERRITIN_SUGGESTED
             if suggested
