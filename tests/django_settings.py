@@ -15,7 +15,7 @@ class MissingVariable(str):
 
 
 @pytest.fixture(autouse=True)
-def _test_settings(settings: Settings) -> None:
+def use_test_settings(settings: Settings) -> None:
     settings.SECURE_SSL_REDIRECT = False
     # Assign a copy, so Django rebuilds its template engines and restores them after.
     templates = copy.deepcopy(settings.TEMPLATES)

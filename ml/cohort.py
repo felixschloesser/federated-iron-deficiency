@@ -1,8 +1,7 @@
 """Who belongs in the training cohort, and which values the model reads.
 
 Both the training code and the hospital's web app import this, so a change here
-changes both. It imports nothing outside the standard library at run time, so a
-web app can use it without the training libraries installed."""
+changes both."""
 
 from typing import TYPE_CHECKING
 

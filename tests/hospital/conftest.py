@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from ml.cohort import FEATURES
 from tests.conftest import make_user
-from tests.django_settings import _test_settings
+from tests.django_settings import use_test_settings
 from web.shared.vocabulary import RegisteredSex
 
 if TYPE_CHECKING:
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from web.shared.vocabulary import Test
 
 # The settings every test of this party runs with (tests/django_settings.py).
-__all__ = ["_test_settings"]
+__all__ = ["use_test_settings"]
 
 
 def make_laboratory_staff_member(name: str) -> "User":

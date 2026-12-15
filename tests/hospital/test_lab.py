@@ -14,9 +14,9 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from ml.cohort import CBC_VARS
 from tests.conftest import World
 from tests.hospital.conftest import make_practice, make_tube, receive_lab_order
-from web.hospital.analyser.models import FERRITIN, Participant
+from web.hospital.analyser.models import Participant
 from web.hospital.lab.models import Sample, ScreeningResult, TestRequest
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import RegisteredSex, ResultName
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 29, 10, 0, tzinfo=UTC)
@@ -185,7 +185,7 @@ def stored_sample(world: World, negated: str | None) -> None:
 
 @then(parsers.parse("the sample has ferritin {ferritin:g} ng/mL"))
 def sample_has_ferritin(world: World, ferritin: float) -> None:
-    assert world["test_request"].results == {FERRITIN: ferritin}
+    assert world["test_request"].results == {ResultName.FERRITIN: ferritin}
 
 
 @then(
