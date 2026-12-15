@@ -36,6 +36,13 @@ from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
 from web.shared.vocabulary import RegisteredSex
 
+# The cutoffs cohort/iron_deficient.html shows, as the training label uses them.
+IRON_DEFICIENCY = {
+    "ferritin": FERRITIN_CUTOFF,
+    "inflamed_ferritin": INFLAMED_FERRITIN_CUTOFF,
+    "crp": INFLAMMATION_CRP,
+}
+
 
 @dataclass(frozen=True)
 class Summary:

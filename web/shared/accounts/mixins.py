@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponseBase
 from django.shortcuts import redirect
 
+from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role, role_of
 
 
@@ -30,3 +31,27 @@ class RoleRequiredMixin(LoginRequiredMixin):
             messages.error(request, f"That page is for {self.role.people()}.")
             return redirect(role.start_url())
         return super().dispatch(request, *args, **kwargs)
+
+
+class GeneralPractitionerRequiredMixin(RoleRequiredMixin):
+    role = Role.GENERAL_PRACTITIONER
+
+
+class LaboratoryStaffRequiredMixin(RoleRequiredMixin):
+    role = Role.LABORATORY_STAFF
+
+
+class LaboratoryDirectorRequiredMixin(RoleRequiredMixin):
+    role = Role.LABORATORY_DIRECTOR
+
+
+class DataScientistRequiredMixin(RoleRequiredMixin):
+    role = Role.DATA_SCIENTIST
+
+
+def signed_in_user(request: HttpRequest) -> User:
+    """The logged-in user, typed as a User, for a view whose role mixin has already
+    let them in; the type check lets the view pass the user on to a model method."""
+    if not isinstance(request.user, User):
+        raise PermissionDenied
+    return request.user

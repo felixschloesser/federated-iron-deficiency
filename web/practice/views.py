@@ -19,13 +19,8 @@ from web.practice.models import (
     Patient,
     Sample,
 )
-from web.shared.accounts.mixins import RoleRequiredMixin
-from web.shared.accounts.roles import Role
+from web.shared.accounts.mixins import GeneralPractitionerRequiredMixin
 from web.shared.vocabulary import Test
-
-
-class GeneralPractitionerRequiredMixin(RoleRequiredMixin):
-    role = Role.GENERAL_PRACTITIONER
 
 
 class PatientIndexView(GeneralPractitionerRequiredMixin, ListView[Patient]):

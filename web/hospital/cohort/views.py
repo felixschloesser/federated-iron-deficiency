@@ -12,12 +12,8 @@ from django.views.generic import TemplateView
 
 from ml.cohort import CBC_VARS
 from ml.training_cohort import RUNS_PER_PATIENT
-from web.hospital.cohort.models import LabRecord, TrainingCohort
-from web.hospital.deployment.views import (
-    IRON_DEFICIENCY,
-    LaboratoryDirectorRequiredMixin,
-    director,
-)
+from web.hospital.cohort.models import IRON_DEFICIENCY, LabRecord, TrainingCohort
+from web.shared.accounts.mixins import LaboratoryDirectorRequiredMixin, signed_in_user
 
 
 class TrainingCohortView(LaboratoryDirectorRequiredMixin, TemplateView):
@@ -49,7 +45,7 @@ class ProvideView(LaboratoryDirectorRequiredMixin, View):
         try:
             cohort = TrainingCohort.objects.provide(
                 directory=settings.TRAINING_COHORT_DIR,
-                by=director(request),
+                by=signed_in_user(request),
                 now=timezone.now(),
             )
         except ValidationError as error:
@@ -67,7 +63,7 @@ class WithdrawView(LaboratoryDirectorRequiredMixin, View):
         try:
             TrainingCohort.objects.withdraw(
                 directory=settings.TRAINING_COHORT_DIR,
-                by=director(request),
+                by=signed_in_user(request),
                 now=timezone.now(),
             )
         except ValidationError as error:

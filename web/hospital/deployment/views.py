@@ -3,7 +3,7 @@ from typing import Any
 import grpc
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -11,8 +11,8 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import TemplateView
 
-from ml.cohort import FERRITIN_CUTOFF, INFLAMED_FERRITIN_CUTOFF, INFLAMMATION_CRP
 from ml.training_cohort import TrainingCohortUnavailable
+from web.hospital.cohort.models import IRON_DEFICIENCY
 from web.hospital.deployment.forms import TargetSensitivityForm
 from web.hospital.deployment.grpc_client import fetch_screening_models, unreachable
 from web.hospital.deployment.model_files import screening_models
@@ -21,29 +21,7 @@ from web.hospital.deployment.models import (
     NoUsableModel,
     TargetSensitivity,
 )
-from web.shared.accounts.mixins import RoleRequiredMixin
-from web.shared.accounts.models import User
-from web.shared.accounts.roles import Role
-
-
-class LaboratoryDirectorRequiredMixin(RoleRequiredMixin):
-    role = Role.LABORATORY_DIRECTOR
-
-
-# The cutoffs cohort/iron_deficient.html shows, as the training label uses them.
-IRON_DEFICIENCY = {
-    "ferritin": FERRITIN_CUTOFF,
-    "inflamed_ferritin": INFLAMED_FERRITIN_CUTOFF,
-    "crp": INFLAMMATION_CRP,
-}
-
-
-def director(request: HttpRequest) -> User:
-    """The logged-in user, whom LaboratoryDirectorRequiredMixin has already checked
-    is a laboratory director."""
-    if not isinstance(request.user, User):
-        raise PermissionDenied
-    return request.user
+from web.shared.accounts.mixins import LaboratoryDirectorRequiredMixin, signed_in_user
 
 
 class ScreeningModelsView(LaboratoryDirectorRequiredMixin, TemplateView):
@@ -71,7 +49,7 @@ class ScreeningModelsView(LaboratoryDirectorRequiredMixin, TemplateView):
             return self.render_to_response(self.get_context_data(target_form=form))
         target = TargetSensitivity.objects.set(
             percent=form.cleaned_data["percent"],
-            by=director(request),
+            by=signed_in_user(request),
             directory=settings.SCREENING_MODELS_DIR,
             now=timezone.now(),
         )
@@ -156,7 +134,7 @@ class DeployView(LaboratoryDirectorRequiredMixin, View):
         try:
             deployment = Deployment.objects.deploy(
                 run_id=run_id,
-                by=director(request),
+                by=signed_in_user(request),
                 directory=settings.SCREENING_MODELS_DIR,
                 now=timezone.now(),
             )
