@@ -3,11 +3,15 @@ hospitals the startup registered, and which of them fetched which final model
 (features/startup/release.feature)."""
 
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils.text import slugify
+
+from web.startup.training.final_models import final_models
 
 if TYPE_CHECKING:
     from web.shared.accounts.models import User
@@ -67,9 +71,28 @@ class ReleaseQuerySet(models.QuerySet["Release"]):
 
     @transaction.atomic
     def release(
-        self, *, final_model_run_id: str, released_by: "User", now: datetime
+        self,
+        *,
+        final_model_run_id: str,
+        released_by: "User",
+        directory: Path,
+        now: datetime,
     ) -> "Release":
-        """Release a final model; releasing it again changes nothing."""
+        """Release a final model the startup kept in `directory`; releasing it
+        again changes nothing. Raises ValidationError on `final_model_run_id`
+        (no_final_model) when the startup kept no readable final model of that
+        run, so a release always names one a hospital can fetch."""
+        if final_model_run_id not in {
+            model.run_id for model in final_models(directory)
+        }:
+            raise ValidationError(
+                {
+                    "final_model_run_id": ValidationError(
+                        f"No final model of run {final_model_run_id}.",
+                        code="no_final_model",
+                    )
+                }
+            )
         release, _ = self.get_or_create(
             final_model_run_id=final_model_run_id,
             defaults={"released_by": released_by, "released_at": now},

@@ -23,10 +23,16 @@ from tests.practice.conftest import (
 )
 from tests.practice.fake_laboratory import FakeLaboratory, Key, key_of
 from web.practice import grpc_client
-from web.practice.models import Laboratory, LabReport, Order, Patient
+from web.practice.models import (
+    ClinicalIndication,
+    Laboratory,
+    LabReport,
+    Order,
+    Patient,
+)
 from web.shared.accounts.models import User
 from web.shared.grpc import messages_pb2
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 10, 0, tzinfo=UTC)
@@ -401,6 +407,19 @@ def test_a_hospital_refusing_a_lab_order_is_not_called_unreachable(
     assertNotContains(response, "could not be reached")
     assertContains(response, "AZ Diest refused a message. Tell the administrator.")
     assertNotContains(response, "INVALID_ARGUMENT")
+
+
+def test_a_hospital_refusing_a_placed_order_says_so_as_check_does(
+    client: Client, practice: Laboratory, owner: User, fake_laboratory: Running
+) -> None:
+    """Every page that sends names a refusal in the same words."""
+    fake_laboratory.laboratory.refusal = grpc.StatusCode.INVALID_ARGUMENT
+    record = make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    client.force_login(owner)
+    response = client.post(new_order_url(client, record), follow=True)
+    assertContains(response, "Ferritin ordered on sample")
+    assertContains(response, "AZ Diest refused a message. Tell the administrator.")
+    assertNotContains(response, "could not be reached")
 
 
 def test_check_for_reports_fetches_them(

@@ -2,18 +2,37 @@
 screening models it holds and fetches the released final models it does not
 hold yet (web/shared/grpc/messages.proto, features/startup/release.feature)."""
 
+from pathlib import Path
+
 import grpc
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from ml.final_model import model_file_path, read_final_model, weights_to_bytes
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.endpoint import start, with_database
 from web.shared.grpc.identity import caller
 from web.shared.grpc.rejection import rejected
 from web.shared.parsing import once_each
-from web.startup.training.final_models import released_final_model
 from web.startup.training.models import Recipient, Release
+
+
+def released_final_model(
+    directory: Path, run_id: str
+) -> messages_pb2.ScreeningModel | None:
+    """A released final model as a recipient hospital fetches it: its weights,
+    the AUROC on public data and its run ID, but never its run configuration.
+    None if the startup has no readable model for that run."""
+    path = model_file_path(directory, run_id)
+    model = read_final_model(path) if path.is_file() else None
+    if model is None:
+        return None
+    return messages_pb2.ScreeningModel(
+        run_id=model.run_id,
+        weights=weights_to_bytes(model.state_dict),
+        public_auroc=model.public_auroc,
+    )
 
 
 def recipient_of(context: grpc.ServicerContext) -> Recipient:

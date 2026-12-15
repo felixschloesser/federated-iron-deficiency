@@ -11,8 +11,8 @@ from pytest_bdd import given, parsers, scenario, scenarios, then, when
 
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory
-from web.practice.models import Order, Sample, SampleId
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex
+from web.practice.models import ClinicalIndication, Order, Sample, SampleId
+from web.shared.vocabulary import RegisteredSex
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 29, 9, 0, tzinfo=UTC)

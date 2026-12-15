@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -187,6 +188,33 @@ class DeploymentManager(models.Manager["Deployment"]):
             deployed_at=now,
             deployed_by=by,
             target_sensitivity=target_sensitivity,
+        )
+
+    def history(self) -> list[dict[str, Any]]:
+        """Every target sensitivity set and every deployment, newest first: the
+        laboratory director's decisions, each with who made it."""
+        targets = [
+            {
+                "at": target.set_at,
+                "by": target.set_by.username,
+                "decision": f"Target sensitivity set to {target}",
+            }
+            for target in TargetSensitivity.objects.select_related("set_by")
+        ]
+        deployments = [
+            {
+                "at": deployment.deployed_at,
+                "by": deployment.deployed_by.username,
+                "decision": f"{deployment.deployed_screening_model.name} deployed at"
+                f" threshold {deployment.deployed_screening_model.threshold:.2f}"
+                f" (target {deployment.target_sensitivity}%)",
+            }
+            for deployment in self.select_related(
+                "deployed_screening_model", "deployed_by"
+            )
+        ]
+        return sorted(
+            targets + deployments, key=lambda entry: entry["at"], reverse=True
         )
 
     def screener(self, directory: Path) -> Screener | NoUsableModel:

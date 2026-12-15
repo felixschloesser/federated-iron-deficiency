@@ -10,7 +10,32 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django_stubs_ext import WithAnnotations
 
-from web.shared.vocabulary import ClinicalIndication, RegisteredSex, ResultName, Test
+from web.shared.parsing import once_each, parsed
+from web.shared.vocabulary import RegisteredSex, ResultName, Test
+
+
+class ClinicalIndication(models.TextChoices):
+    """Why a general practitioner orders a CBC, in the guidelines' words. The
+    practice decides from it, by the shared rule (is_screened), whether the CBC
+    is screened; the hospital hears only that yes/no, never the indication."""
+
+    SUSPECTED_ANAEMIA = "suspected_anaemia", "Suspected anaemia"
+    SUSPECTED_IBS = "suspected_ibs", "Suspected irritable bowel syndrome"
+    UNEXPLAINED_FATIGUE = "unexplained_fatigue", "Unexplained fatigue"
+    START_OF_PREGNANCY = "start_of_pregnancy", "Start of pregnancy"
+    CKD_FOLLOW_UP = "ckd_follow_up", "Chronic kidney disease follow-up"
+    OTHER = "other", "Other"
+
+    def is_screened(self) -> bool:
+        """Whether a CBC ordered for this indication is screened: for these the
+        guidelines order a CBC without ferritin first, so a ferritin suggestion
+        can add something."""
+        return self in (
+            ClinicalIndication.SUSPECTED_ANAEMIA,
+            ClinicalIndication.SUSPECTED_IBS,
+            ClinicalIndication.UNEXPLAINED_FATIGUE,
+        )
+
 
 INDICATION_REQUIRED = "A CBC needs a clinical indication."
 NOT_SUGGESTED = "Ferritin is ordered only beside a lab report suggesting it."
@@ -118,6 +143,11 @@ class Patient(models.Model):
             self.opted_out_at = now
             self.save(update_fields=["opted_out_at"])
 
+    def laboratories(self) -> models.QuerySet[Laboratory]:
+        """The laboratories she has samples at: those her opt-out of training
+        goes to."""
+        return Laboratory.objects.filter(samples__patient=self).distinct()
+
     def opt_out_confirmations(self) -> OptOutConfirmations:
         """For how many of her samples a laboratory confirmed her opt-out, so
         the practice can tell her whether it went through. A sample whose lab
@@ -211,6 +241,13 @@ class Sample(models.Model):
 
     def __str__(self) -> str:
         return self.sample_id.value
+
+    @transaction.atomic
+    def confirm_opt_out(self, *, now: datetime) -> None:
+        """Record that the laboratory confirmed the sample's opt-out of
+        training, so it is not sent again."""
+        self.opt_out_sent_at = now
+        self.save(update_fields=["opt_out_sent_at"])
 
     # The methods below loop over .all() instead of calling .filter(), so they
     # reuse the orders the page prefetched instead of querying again.
@@ -355,6 +392,13 @@ class Order(models.Model):
         )
 
     @transaction.atomic
+    def confirm(self, *, now: datetime) -> None:
+        """Record that the laboratory confirmed it received this order's lab
+        order, so it is not sent again."""
+        self.sent_at = now
+        self.save(update_fields=["sent_at"])
+
+    @transaction.atomic
     def reject(self, *, reason: str, now: datetime) -> None:
         """Record that the laboratory rejected this order's lab order, and why.
         The order is kept and not sent again; to order the test again, the
@@ -402,6 +446,62 @@ def results_named(results: object) -> None:
             raise ValidationError("A result has no value.", code="no_value")
 
 
+class LabReportManager(models.Manager["LabReport"]):
+    @transaction.atomic
+    def receive(
+        self,
+        *,
+        laboratory: Laboratory,
+        sample_id: str,
+        test: str | None,
+        results: list[tuple[str | None, float | None]],
+        ferritin_suggested: bool | None,
+        released_at: datetime | None,
+        now: datetime,
+    ) -> "LabReport":
+        """Store a lab report a laboratory sent, once however often it arrives.
+
+        The hospital is another party, so its reports are not trusted; the
+        practice never fills in a part the hospital left out. Raises
+        ValidationError on `order` (unknown_order) when the report matches no
+        order of this practice on a sample sent to `laboratory`, so a
+        laboratory reports only on samples sent to it; on `results`
+        (duplicate_result_name) when it names a result twice, since the
+        practice would not know which value is meant; and one error for each
+        part the LabReport fields refuse (web/shared/parsing.py)."""
+        order = Order.objects.filter(
+            sample__sample_id__value=sample_id,
+            sample__laboratory=laboratory,
+            test=test,
+        ).first()
+        if order is None:
+            raise ValidationError(
+                {
+                    "order": ValidationError(
+                        "The lab report matches no order sent to this laboratory.",
+                        code="unknown_order",
+                    )
+                }
+            )
+        once_each(
+            "results", (name for name, _ in results), code="duplicate_result_name"
+        )
+        values = parsed(
+            (
+                LabReport,
+                {
+                    "results": dict(results),
+                    "ferritin_suggested": ferritin_suggested,
+                    "released_at": released_at,
+                },
+            )
+        )
+        report, _ = self.get_or_create(
+            order=order, defaults=values | {"fetched_at": now}
+        )
+        return report
+
+
 class LabReport(models.Model):
     """A lab report fetched from the hospital: the results and whether ferritin
     is suggested. The practice learns nothing else about the screening."""
@@ -414,6 +514,8 @@ class LabReport(models.Model):
     ferritin_suggested = models.BooleanField(default=False)
     released_at = models.DateTimeField()
     fetched_at = models.DateTimeField()
+
+    objects = LabReportManager()
 
     def ferritin_order_offered(self) -> bool:
         """Whether to offer a ferritin order: the lab report suggests ferritin and its
