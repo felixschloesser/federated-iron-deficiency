@@ -100,6 +100,21 @@ def test_the_laboratory_reaches_the_analyser_only_through_its_port() -> None:
     assert found == []
 
 
+def assigned_dict_keys(tree: ast.Module, name: str) -> list[ast.expr]:
+    """The keys of the dict literal a module assigns to `name`."""
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Dict)
+            and any(
+                isinstance(target, ast.Name) and target.id == name
+                for target in node.targets
+            )
+        ):
+            return [key for key in node.value.keys if key is not None]
+    return []
+
+
 def assigned_list(tree: ast.Module, name: str) -> list[ast.expr]:
     """The elements of the list literal a module assigns to `name`."""
     for node in tree.body:
@@ -142,14 +157,15 @@ def test_a_party_installs_its_own_apps_and_no_other_partys(party: str) -> None:
 
 
 def test_every_role_logs_in_to_exactly_one_party() -> None:
-    """Pass: each member of Role is in the ROLES of one party's settings."""
+    """Pass: each member of Role has header links in one party's settings, which
+    is what makes it a role that logs in there."""
     from web.shared.accounts.roles import Role
 
     holders: dict[str, list[str]] = {role.name: [] for role in Role}
     for party in PARTIES:
-        for element in assigned_list(settings_of(party), "ROLES"):
-            if isinstance(element, ast.Attribute):
-                holders[element.attr].append(party)
+        for key in assigned_dict_keys(settings_of(party), "NAVIGATION"):
+            if isinstance(key, ast.Attribute):
+                holders[key.attr].append(party)
     assert {role: held for role, held in holders.items() if len(held) != 1} == {}
 
 

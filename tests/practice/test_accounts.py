@@ -79,7 +79,7 @@ def test_a_refused_login_focuses_only_its_error(client: Client) -> None:
     assertContains(response, "autofocus", count=1)
 
 
-@pytest.mark.parametrize("role", settings.ROLES)
+@pytest.mark.parametrize("role", settings.NAVIGATION)
 def test_each_role_of_this_party_has_its_pages_here(role: Role) -> None:
     """The role's start page and header links are this party's own: none points
     at another party's pages, which its URLconf does not serve."""

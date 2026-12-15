@@ -16,7 +16,6 @@ INSTALLED_APPS: list[str] = [
     *SHARED_APPS,
     "web.practice",
 ]
-ROLES = [Role.GENERAL_PRACTITIONER]
 NAVIGATION = {
     Role.GENERAL_PRACTITIONER: [
         ("practice:patients", "Patients"),
