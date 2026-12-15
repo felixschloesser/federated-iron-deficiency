@@ -6,7 +6,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.conftest import World
-from tests.practice.conftest import a_laboratory, make_patient
+from tests.practice.conftest import make_patient
 from web.practice.ordering.models import ClinicalIndication, Laboratory, Patient, Sample
 from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
@@ -18,15 +18,14 @@ pytestmark = pytest.mark.django_db
 scenarios("practice/opt_out.feature")
 
 
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/practice/conftest.py) record."""
+    world["now"] = NOW
+
+
 def indication_named(text: str) -> ClinicalIndication:
     return {choice.label.lower(): choice for choice in ClinicalIndication}[text]
-
-
-@given(parsers.parse('"{general_practitioner}" collected a sample from "{patient}"'))
-def collect(world: World, general_practitioner: str, patient: str) -> None:
-    world["sample"] = world["patients"][patient].collect_sample(
-        laboratory=a_laboratory(), now=NOW
-    )
 
 
 @given(

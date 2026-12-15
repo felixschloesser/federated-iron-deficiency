@@ -10,7 +10,7 @@ Feature: Screening models at each hospital
   one that lacks a part reads as no screening model.
 
   Background:
-    Given a hospital's training cohort
+    Given a training cohort of 200 past patients with both labels
 
   Scenario: Each run's screening model is a file of its own
     When the hospital stores the screening model of run 11

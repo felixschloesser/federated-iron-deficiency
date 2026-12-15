@@ -3,8 +3,12 @@ its endpoint records, its analyser stand-in, and screening models as they arrive
 
 from typing import TYPE_CHECKING
 
+import pytest
+from django.core.exceptions import ValidationError
+from pytest_bdd import given, parsers, then, when
+
 from ml.shared.cohort import FEATURES
-from tests.conftest import make_user
+from tests.conftest import World, make_user
 from tests.django_settings import use_test_settings
 from web.shared.vocabulary import Gender
 
@@ -171,3 +175,93 @@ def found_cohort(directory: "Path") -> "pd.DataFrame | None":
         return None
     (training_cohort,) = training_cohorts
     return pd.read_parquet(training_cohort / COHORT_FILE)
+
+
+# Steps of features/hospital/fetch.feature and screening_models.feature, which
+# both leave screening models in the world's folder.
+
+
+@then("the hospital holds no screening model")
+def holds_none(world: World) -> None:
+    assert list(world["folder"].iterdir()) == []
+
+
+@then(parsers.parse('"{name}" is unchanged'))
+def unchanged(world: World, name: str) -> None:
+    assert (world["folder"] / name).read_bytes() == world["before"]
+
+
+# Steps that more than one module of this party binds. Each scenario module
+# sets world["now"] (an autouse fixture), the time the steps record.
+
+
+@given(parsers.parse('laboratory director "{name}"'))
+def laboratory_director(world: World, db: None, name: str) -> None:
+    world["director"] = make_laboratory_director(name)
+
+
+@given(parsers.parse('laboratory staff member "{name}"'))
+def staff_member(world: World, name: str) -> None:
+    world["staff_member"] = make_laboratory_staff_member(name)
+
+
+@when("laboratory staff run the analyser")
+def run_analyser(world: World, tmp_path: "Path") -> None:
+    from web.hospital.lab.models import TestRequest
+
+    test_request = TestRequest.objects.get(pk=world["test_request"].pk)
+    try:
+        world["test_request"] = test_request.run_analyser(
+            directory=world.get("screening_models_dir", tmp_path), now=world["now"]
+        )
+    except ValidationError as error:
+        world["error"] = error
+
+
+@pytest.fixture
+def cohort_dir(tmp_path: "Path") -> "Path":
+    """As the hospital's volume holds them: the training cohort and, beside it,
+    the privacy budget's ledger the ClientApp may write to."""
+    (tmp_path / "budget").mkdir()
+    return tmp_path / "cohort"
+
+
+@given("the laboratory director provided the training cohort")
+def provided(world: World, cohort_dir: "Path") -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    world["earlier"] = TrainingCohort.objects.provide(
+        directory=cohort_dir, by=world["director"], now=world["now"]
+    )
+
+
+@when("the laboratory director provides the training cohort")
+def provides(world: World, cohort_dir: "Path") -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    try:
+        TrainingCohort.objects.provide(
+            directory=cohort_dir, by=world["director"], now=world["now"]
+        )
+    except ValidationError as error:
+        world["error"] = error
+
+
+@then(parsers.parse('withdrawing is refused with code "{code}"'))
+@then(parsers.parse('providing is refused with code "{code}"'))
+def refused(world: World, code: str) -> None:
+    assert [error.code for error in world["error"].error_list] == [code]
+
+
+@then(
+    parsers.parse(
+        "the provided training cohort holds {count:d} past patients opted out of"
+        " training since"
+    )
+)
+def opted_out_since(count: int) -> None:
+    from web.hospital.cohort.models import TrainingCohort
+
+    provided = TrainingCohort.objects.provided()
+    assert provided is not None
+    assert provided.opted_out_since() == count

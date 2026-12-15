@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import grpc
 import pytest
-from pytest_bdd import given, parsers, then
+from pytest_bdd import given, parsers, then, when
 
 from tests.conftest import World, make_user
 from tests.django_settings import use_test_settings
@@ -160,3 +160,17 @@ def fake_laboratory() -> Iterator[Running]:
 @then("the database refuses it")
 def database_refuses(world: World) -> None:
     assert "integrity_error" in world
+
+
+@given(parsers.parse('"{general_practitioner}" collected a sample from "{patient}"'))
+@when(parsers.parse('"{general_practitioner}" collects a sample from "{patient}"'))
+def collect(world: World, general_practitioner: str, patient: str) -> None:
+    """Shared by the ordering and opt-out modules, each of which sets world["now"]."""
+    from django.core.exceptions import ValidationError
+
+    try:
+        world["sample"] = world["patients"][patient].collect_sample(
+            laboratory=a_laboratory(), now=world["now"]
+        )
+    except ValidationError as error:
+        world["error"] = error

@@ -3,7 +3,6 @@
 lab-order endpoint records them."""
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -24,6 +23,12 @@ TESTS = {"CBC": OrderedTest.CBC, "ferritin": OrderedTest.FERRITIN}
 pytestmark = pytest.mark.django_db
 
 scenarios("hospital/lab.feature")
+
+
+@pytest.fixture(autouse=True)
+def clock(world: World) -> None:
+    """The time this module's shared steps (tests/hospital/conftest.py) record."""
+    world["now"] = NOW
 
 
 def tube(world: World, patient: str) -> Participant:
@@ -106,15 +111,6 @@ def an_analysed_sample(world: World, test: str, patient: str) -> None:
 )
 def no_tube(world: World, patient: str) -> None:
     tube(world, patient).delete()
-
-
-@when("laboratory staff run the analyser")
-def run_analyser(world: World, tmp_path: Path) -> None:
-    test_request = TestRequest.objects.get(pk=world["test_request"].pk)
-    try:
-        world["test_request"] = test_request.run_analyser(directory=tmp_path, now=NOW)
-    except ValidationError as error:
-        world["error"] = error
 
 
 PAGES = {"first": 0, "second": 1}

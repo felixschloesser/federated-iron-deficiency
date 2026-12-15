@@ -136,11 +136,6 @@ def director_fetches(world: World, client: Client) -> None:
     )
 
 
-@then("the hospital holds no screening model")
-def holds_none(world: World) -> None:
-    assert list(world["folder"].iterdir()) == []
-
-
 @then(
     parsers.parse(
         'the hospital holds "{name}" with its local validation and the AUROC on public'
@@ -162,11 +157,6 @@ def holds_validated(world: World, name: str) -> None:
 def told_held(world: World, run_id: str) -> None:
     assert world["startup"].held == [[], [int(run_id)]]
     assert world["startup"].callers == ["uz-leuven", "uz-leuven"]
-
-
-@then(parsers.parse('"{name}" is unchanged'))
-def unchanged(world: World, name: str) -> None:
-    assert (world["folder"] / name).read_bytes() == world["before"]
 
 
 @then("the page says the startup could not be reached")
