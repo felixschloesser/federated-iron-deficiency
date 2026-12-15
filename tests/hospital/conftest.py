@@ -98,8 +98,6 @@ def write_screening_model(
 
     contents = {
         "state_dict": Net(n_features=n_features).state_dict(),
-        "mean": torch.zeros(len(FEATURES)),
-        "std": torch.ones(len(FEATURES)),
         "run_id": run_id,
         "stored_at": stored_at.isoformat(),
         "public_auroc": 0.87,

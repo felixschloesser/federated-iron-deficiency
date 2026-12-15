@@ -264,5 +264,5 @@ class Screener:
         """Whether the model scores the CBC at or above the threshold the
         laboratory director deployed it at."""
         file = self.file
-        score = probability(file.state_dict, file.mean, file.std, cbc, age)
+        score = probability(file.state_dict, cbc, age)
         return score >= self.deployed_screening_model.threshold

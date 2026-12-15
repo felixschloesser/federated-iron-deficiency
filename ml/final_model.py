@@ -15,7 +15,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
 import torch
 from torch import nn
 
@@ -75,12 +74,6 @@ class FinalModel:
     public_auroc: float
     # The training parameters the run was configured with.
     run_configuration: dict[str, int | float]
-
-
-def standardization_tensor(values: pd.Series) -> torch.Tensor:
-    """A standardization's mean or std as a tensor in FEATURES order, as the
-    screening model file stores it."""
-    return torch.tensor(values[FEATURES].values, dtype=torch.float32)
 
 
 def model_file_path(directory: Path, run_id: int | str) -> Path:
