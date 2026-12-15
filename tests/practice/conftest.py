@@ -11,7 +11,7 @@ import pytest
 from pytest_bdd import given, parsers
 
 from tests.conftest import World, make_user
-from tests.django_settings import _test_settings
+from tests.django_settings import use_test_settings
 from tests.practice.fake_laboratory import FakeLaboratory
 from web.shared.grpc import messages_pb2_grpc
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from web.shared.vocabulary import RegisteredSex, Test
 
 # The settings every test of this party runs with (tests/django_settings.py).
-__all__ = ["_test_settings"]
+__all__ = ["use_test_settings"]
 
 
 def make_general_practitioner(name: str) -> "User":

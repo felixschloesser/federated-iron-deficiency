@@ -12,7 +12,7 @@ from django.utils import timezone
 from ml.final_model import model_file_path, read_final_model, weights_to_bytes
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.endpoint import start, with_database
-from web.shared.grpc.identity import caller
+from web.shared.grpc.identity import registered_caller
 from web.shared.grpc.rejection import rejected
 from web.shared.parsing import once_each
 from web.startup.training.models import Recipient, Release
@@ -36,16 +36,8 @@ def released_final_model(
 
 
 def recipient_of(context: grpc.ServicerContext) -> Recipient:
-    """Return the calling hospital, found by the slug the call names. A call
-    that names no hospital, or one the startup does not know, is aborted before
-    anything is read."""
-    slug = caller(context)
-    if slug is None:
-        context.abort(grpc.StatusCode.UNAUTHENTICATED, "hospital_required")
-    recipient = Recipient.objects.filter(slug=slug).first()
-    if recipient is None:
-        context.abort(grpc.StatusCode.PERMISSION_DENIED, "unknown_hospital")
-    return recipient
+    """The calling recipient hospital."""
+    return registered_caller(context, Recipient, "hospital")
 
 
 class ScreeningModelsService(messages_pb2_grpc.ScreeningModelsServicer):

@@ -1,21 +1,11 @@
 """Run the hospital's lab-order endpoint (web/shared/grpc/messages.proto) until stopped."""
 
-from typing import Any
-
-from django.core.management.base import BaseCommand, CommandParser
-
 from web.hospital.lab.grpc_server import serve
+from web.shared.grpc.command import GrpcRunServer
 
 
-class Command(BaseCommand):
+class Command(GrpcRunServer):
     help = __doc__
-
-    def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("address", help="host:port, for example 127.0.0.1:8443")
-
-    def handle(self, *args: Any, **options: Any) -> None:
-        server, _ = serve(options["address"])
-        self.stdout.write(f"Lab-order endpoint on {options['address']}")
-        # The demo sends stdout to a file, which would buffer the line until exit.
-        self.stdout.flush()
-        server.wait_for_termination()
+    serve = staticmethod(serve)
+    endpoint_name = "Lab-order endpoint"
+    example_address = "127.0.0.1:8443"

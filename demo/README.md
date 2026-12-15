@@ -162,21 +162,6 @@ screening comes back to the practice.
 - To look into a party's database while the demo runs:
   `docker compose exec uz-leuven-web python -m sqlite3 /demo/hospitals/uz-leuven/web.sqlite3`.
 
-The demo's output folder was `demo/` until 2026-11-05; `demo/` now holds the
-demo's source. Move what you have once:
-
-```shell
-mkdir -p .demo && mv demo/browser-ca demo/huggingface .demo/
-```
-
-A `demo/` from before the volumes (2026-11-03) also still holds `startup/`,
-`hospitals/` and `practices/`; nothing reads them any more, so delete those
-three once. The first `up` downloads the NHANES data again.
-A demo from before 2026-11-05 left a browser CA in `demo/browser-ca/`; if
-you trusted it, run `CAROOT=$PWD/.demo/browser-ca mkcert -uninstall` after the
-move, then delete the folder. Your browser may also remember HSTS for the `*.localhost`
-names and insist on HTTPS: clear it for those sites.
-
 ## Without Docker
 
 Each party installs only its own apps: a hospital's database has no table

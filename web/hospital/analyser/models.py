@@ -6,9 +6,7 @@ from typing import assert_never
 
 from django.db import models
 
-from web.shared.vocabulary import Test
-
-FERRITIN = "LBXFER"  # NHANES variable name, like the CBC keys (CBC_VARS)
+from web.shared.vocabulary import ResultName, Test
 
 
 class Participant(models.Model):
@@ -26,6 +24,6 @@ class Participant(models.Model):
             case Test.CBC:
                 return dict(self.cbc)
             case Test.FERRITIN:
-                return {FERRITIN: self.ferritin}
+                return {ResultName.FERRITIN: self.ferritin}
             case _:
                 assert_never(test)
