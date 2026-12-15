@@ -26,7 +26,7 @@ from web.hospital.lab.models import (
     ScreeningResult,
     TestRequest,
 )
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 # Scenarios: screening a CBC when the analyser runs (features/hospital/screening.feature).
@@ -132,7 +132,7 @@ def lab_sample(
     world: World,
     test: OrderedTest,
     screened: bool | None,
-    sex: RegisteredSex,
+    gender: Gender,
     age: int,
 ) -> None:
     seqn = 100001
@@ -144,7 +144,7 @@ def lab_sample(
         sample_id=str(seqn),
         test=test,
         screened=screened,
-        registered_sex=sex,
+        gender=gender,
         age=age,
         sample_age_hours=1,
         now=NOW,
@@ -153,29 +153,29 @@ def lab_sample(
 
 @given(parsers.parse("a CBC sample of a woman aged {age:d} the practice screened"))
 def eligible_cbc(world: World, age: int) -> None:
-    lab_sample(world, OrderedTest.CBC, True, RegisteredSex.FEMALE, age)
+    lab_sample(world, OrderedTest.CBC, True, Gender.FEMALE, age)
 
 
 @given(
     parsers.re(
         r"a CBC sample (?P<screened>the practice screened"
         r"|the practice did not screen),"
-        r" registered sex (?P<sex>\w+), aged (?P<age>\d+)"
+        r" gender (?P<gender>\w+), aged (?P<age>\d+)"
     )
 )
-def cbc(world: World, screened: str, sex: str, age: str) -> None:
+def cbc(world: World, screened: str, gender: str, age: str) -> None:
     lab_sample(
         world,
         OrderedTest.CBC,
         screened == "the practice screened",
-        RegisteredSex(sex),
+        Gender(gender),
         int(age),
     )
 
 
 @given(parsers.parse("a ferritin sample of a woman aged {age:d}"))
 def ferritin_sample(world: World, age: int) -> None:
-    lab_sample(world, OrderedTest.FERRITIN, None, RegisteredSex.FEMALE, age)
+    lab_sample(world, OrderedTest.FERRITIN, None, Gender.FEMALE, age)
 
 
 @given(
@@ -264,11 +264,11 @@ def released(world: World, suggested: str) -> None:
     assert test_request.ferritin_suggested is (suggested == "with")
 
 
-@pytest.mark.parametrize("sex", RegisteredSex)
+@pytest.mark.parametrize("gender", Gender)
 @pytest.mark.parametrize("age", [17, 18, 49, 50])
 def test_the_lab_screens_exactly_whom_the_model_was_trained_on(
-    sex: RegisteredSex, age: int
+    gender: Gender, age: int
 ) -> None:
-    test_request = TestRequest(screened=True, registered_sex=sex, age=age)
-    trained_on = eligible(pd.Series([sex.label]), pd.Series([age])).iloc[0]
+    test_request = TestRequest(screened=True, gender=gender, age=age)
+    trained_on = eligible(pd.Series([gender.label]), pd.Series([age])).iloc[0]
     assert test_request.is_eligible() is bool(trained_on)

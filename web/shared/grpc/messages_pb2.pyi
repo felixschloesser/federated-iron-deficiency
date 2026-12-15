@@ -53,22 +53,22 @@ TEST_CBC: Test.ValueType  # 1
 TEST_FERRITIN: Test.ValueType  # 2
 Global___Test: _TypeAlias = Test  # noqa: Y015
 
-class _RegisteredSex:
+class _Gender:
     ValueType = _typing.NewType("ValueType", _builtins.int)
     V: _TypeAlias = ValueType  # noqa: Y015
 
-class _RegisteredSexEnumTypeWrapper(_enum_type_wrapper._EnumTypeWrapper[_RegisteredSex.ValueType], _builtins.type):
+class _GenderEnumTypeWrapper(_enum_type_wrapper._EnumTypeWrapper[_Gender.ValueType], _builtins.type):
     DESCRIPTOR: _descriptor.EnumDescriptor
-    REGISTERED_SEX_UNSPECIFIED: _RegisteredSex.ValueType  # 0
-    REGISTERED_SEX_FEMALE: _RegisteredSex.ValueType  # 1
-    REGISTERED_SEX_MALE: _RegisteredSex.ValueType  # 2
+    GENDER_UNSPECIFIED: _Gender.ValueType  # 0
+    GENDER_FEMALE: _Gender.ValueType  # 1
+    GENDER_MALE: _Gender.ValueType  # 2
 
-class RegisteredSex(_RegisteredSex, metaclass=_RegisteredSexEnumTypeWrapper): ...
+class Gender(_Gender, metaclass=_GenderEnumTypeWrapper): ...
 
-REGISTERED_SEX_UNSPECIFIED: RegisteredSex.ValueType  # 0
-REGISTERED_SEX_FEMALE: RegisteredSex.ValueType  # 1
-REGISTERED_SEX_MALE: RegisteredSex.ValueType  # 2
-Global___RegisteredSex: _TypeAlias = RegisteredSex  # noqa: Y015
+GENDER_UNSPECIFIED: Gender.ValueType  # 0
+GENDER_FEMALE: Gender.ValueType  # 1
+GENDER_MALE: Gender.ValueType  # 2
+Global___Gender: _TypeAlias = Gender  # noqa: Y015
 
 class _ResultName:
     ValueType = _typing.NewType("ValueType", _builtins.int)
@@ -125,7 +125,7 @@ class LabOrder(_message.Message):
     SAMPLE_ID_FIELD_NUMBER: _builtins.int
     TEST_FIELD_NUMBER: _builtins.int
     SCREENED_FIELD_NUMBER: _builtins.int
-    REGISTERED_SEX_FIELD_NUMBER: _builtins.int
+    GENDER_FIELD_NUMBER: _builtins.int
     AGE_FIELD_NUMBER: _builtins.int
     SAMPLE_AGE_HOURS_FIELD_NUMBER: _builtins.int
     sample_id: _builtins.str
@@ -135,7 +135,7 @@ class LabOrder(_message.Message):
     be left out: a ferritin order has none, and a CBC without one is not
     screened.
     """
-    registered_sex: Global___RegisteredSex.ValueType
+    gender: Global___Gender.ValueType
     age: _builtins.int
     sample_age_hours: _builtins.int
     """How old the sample is, in whole hours: what the laboratory needs to judge
@@ -147,13 +147,13 @@ class LabOrder(_message.Message):
         sample_id: _builtins.str = ...,
         test: Global___Test.ValueType = ...,
         screened: _builtins.bool | None = ...,
-        registered_sex: Global___RegisteredSex.ValueType = ...,
+        gender: Global___Gender.ValueType = ...,
         age: _builtins.int | None = ...,
         sample_age_hours: _builtins.int | None = ...,
     ) -> None: ...
     _HasFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "sample_age_hours", b"sample_age_hours", "screened", b"screened"]  # noqa: Y015
     def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
-    _ClearFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "registered_sex", b"registered_sex", "sample_age_hours", b"sample_age_hours", "sample_id", b"sample_id", "screened", b"screened", "test", b"test"]  # noqa: Y015
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["age", b"age", "gender", b"gender", "sample_age_hours", b"sample_age_hours", "sample_id", b"sample_id", "screened", b"screened", "test", b"test"]  # noqa: Y015
     def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
     def WhichOneof(self, oneof_group: _Never) -> None: ...
 

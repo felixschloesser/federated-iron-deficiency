@@ -11,7 +11,7 @@ from web.shared.grpc.convert import from_proto, timestamp, to_proto
 from web.shared.grpc.endpoint import start, with_database
 from web.shared.grpc.identity import registered_caller
 from web.shared.grpc.rejection import rejected
-from web.shared.vocabulary import RegisteredSex, ResultName, Test
+from web.shared.vocabulary import Gender, ResultName, Test
 
 
 def practice_of(context: grpc.ServicerContext) -> Practice:
@@ -36,9 +36,7 @@ class LaboratoryService(messages_pb2_grpc.LaboratoryServicer):
                 sample_id=order.sample_id,
                 test=from_proto(order.test, messages_pb2.Test, Test),
                 screened=order.screened if order.HasField("screened") else None,
-                registered_sex=from_proto(
-                    order.registered_sex, messages_pb2.RegisteredSex, RegisteredSex
-                ),
+                gender=from_proto(order.gender, messages_pb2.Gender, Gender),
                 age=order.age if order.HasField("age") else None,
                 sample_age_hours=(
                     order.sample_age_hours

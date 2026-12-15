@@ -21,7 +21,7 @@ from web.shared.grpc import messages_pb2, messages_pb2_grpc
 from web.shared.grpc.convert import from_proto, moment, to_proto
 from web.shared.grpc.identity import calling_as
 from web.shared.grpc.rejection import reason_for_rejection
-from web.shared.vocabulary import RegisteredSex, ResultName, Test
+from web.shared.vocabulary import Gender, ResultName, Test
 
 TIMEOUT_SECONDS = 10
 # Shorter timeout for sending during the order's own web request, because the
@@ -54,9 +54,7 @@ def _send(
     lab_order = messages_pb2.LabOrder(
         sample_id=order.sample.sample_id.value,
         test=to_proto(Test(order.test), messages_pb2.Test),
-        registered_sex=to_proto(
-            RegisteredSex(order.registered_sex), messages_pb2.RegisteredSex
-        ),
+        gender=to_proto(Gender(order.gender), messages_pb2.Gender),
         age=order.age,
         sample_age_hours=int((now - order.sample.collected_at).total_seconds() // 3600),
     )

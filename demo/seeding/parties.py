@@ -28,7 +28,7 @@ from demo.seeding.names import patient_name
 from ml.shared.cohort import CBC_VARS
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 
 Rows = list[dict[Hashable, Any]]
 
@@ -93,10 +93,10 @@ def seed_practice(
     if not Patient.objects.exists():
         by_seqn = {}
         for row in patients:
-            sex = RegisteredSex.of_nhanes(str(row["sex"]))
+            gender = Gender.of_nhanes(str(row["gender"]))
             by_seqn[int(row["seqn"])] = Patient.objects.create(
-                name=patient_name(int(row["seqn"]), sex),
-                registered_sex=sex,
+                name=patient_name(int(row["seqn"]), gender),
+                gender=gender,
                 age=int(float(row["age"])),
             )
         seed_past_samples(past_samples or [], by_seqn)
@@ -150,7 +150,7 @@ def seed_past_samples(rows: Rows, by_seqn: dict[int, "Patient"]) -> None:
             sample=sample,
             test=Test.CBC,
             indication=ClinicalIndication.SUSPECTED_ANAEMIA,
-            registered_sex=patient.registered_sex,
+            gender=patient.gender,
             age=patient.age,
             ordered_at=COLLECTED,
             confirmed_at=COLLECTED,
@@ -201,7 +201,7 @@ def seed_lab_records(csv_path: Path, provide: bool) -> str:
             LabRecord.objects.bulk_create(
                 LabRecord(
                     sample=sample,
-                    registered_sex=RegisteredSex.of_nhanes(str(row["sex"])),
+                    gender=Gender.of_nhanes(str(row["gender"])),
                     age=int(float(row["age"])),
                     cbc={
                         var: value

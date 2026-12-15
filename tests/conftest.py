@@ -51,7 +51,7 @@ def make_user(name: str, role: "Role") -> "User":
     return User.objects.create_user(username=name.lower().replace(" ", "-"), role=role)
 
 
-# (sex, age, ferritin) per group, in the order seeding.Group lists them; CRP 1.
+# (gender, age, ferritin) per group, in the order seeding.Group lists them; CRP 1.
 PEOPLE = [
     ("Female", 30, 8.0),  # eligible, iron deficient
     ("Female", 25, 40.0),  # eligible, not iron deficient
@@ -71,7 +71,7 @@ def nhanes_rows() -> "pd.DataFrame":
     rows = [
         {
             "sample_id": 1000 + 100 * group + copy,
-            "sex": sex,
+            "gender": gender,
             "age": age,
             **dict.fromkeys(CBC_VARS, float(group)),
             # Each copy a record of its own: a record's split follows its values
@@ -80,7 +80,7 @@ def nhanes_rows() -> "pd.DataFrame":
             "LBXFER": ferritin,
             "CRP": None if ferritin is None else 1.0,
         }
-        for group, (sex, age, ferritin) in enumerate([*PEOPLE, UNMEASURED])
+        for group, (gender, age, ferritin) in enumerate([*PEOPLE, UNMEASURED])
         for copy in range(20)
     ]
     return pd.DataFrame(rows)

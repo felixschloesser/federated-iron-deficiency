@@ -17,7 +17,7 @@ OTHER_COMMITS_AFTER_SECONDS = 1.0
 def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
     from tests.hospital.conftest import make_practice
     from web.hospital.lab.models import TestRequest
-    from web.shared.vocabulary import RegisteredSex, Test
+    from web.shared.vocabulary import Gender, Test
 
     practice = make_practice()
     other = sqlite3.connect(
@@ -34,7 +34,7 @@ def test_a_write_waits_for_the_other_process_instead_of_failing() -> None:
             sample_id="135318",
             test=Test.CBC,
             screened=True,
-            registered_sex=RegisteredSex.FEMALE,
+            gender=Gender.FEMALE,
             age=30,
             sample_age_hours=1,
             now=timezone.now(),

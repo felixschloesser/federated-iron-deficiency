@@ -85,7 +85,7 @@ class Migration(migrations.Migration):
                 ),
                 ("screened", models.BooleanField(blank=True, null=True)),
                 (
-                    "registered_sex",
+                    "gender",
                     models.CharField(
                         choices=[("female", "Female"), ("male", "Male")], max_length=6
                     ),

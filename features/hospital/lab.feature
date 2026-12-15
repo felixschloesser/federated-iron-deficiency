@@ -3,7 +3,7 @@ Feature: Analysing samples
   which returns the patient's NHANES 2021–2023 values.
 
   Background:
-    Given practice "De Ceder" sends samples of patient "Test Patient 1", registered sex female, aged 32
+    Given practice "De Ceder" sends samples of patient "Test Patient 1", gender female, aged 32
     And "Test Patient 1" has NHANES CBC values and ferritin 11.0 ng/mL
 
   Scenario: A test request is ready to analyse as soon as its lab order arrives
@@ -62,7 +62,7 @@ Feature: Analysing samples
 
   Scenario: The lab never sees a patient's name
     Given a CBC order for "Test Patient 1"
-    Then the lab's samples hold sample ID, test, whether to screen, registered sex, age, the sample's age and results, and no general practitioner or clinical indication
+    Then the lab's samples hold sample ID, test, whether to screen, gender, age, the sample's age and results, and no general practitioner or clinical indication
     And the lab's records relate to nothing outside the hospital
 
   Scenario: Laboratory staff see nothing of a patient's screening

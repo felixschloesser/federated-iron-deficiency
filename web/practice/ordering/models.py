@@ -11,7 +11,7 @@ from django.db import models, transaction
 from django_stubs_ext import WithAnnotations
 
 from web.shared.parsing import once_each, parsed
-from web.shared.vocabulary import RegisteredSex, ResultName, Test
+from web.shared.vocabulary import Gender, ResultName, Test
 
 
 class ClinicalIndication(models.TextChoices):
@@ -121,7 +121,7 @@ class OptOutConfirmations(NamedTuple):
 
 class Patient(models.Model):
     name = models.CharField(max_length=100)
-    registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
+    gender = models.CharField(max_length=6, choices=Gender.choices)
     age = models.PositiveSmallIntegerField()
     # When the patient opted out of training; None while she has not. A
     # standing choice, one-way for now.
@@ -293,7 +293,7 @@ class Sample(models.Model):
         indication: ClinicalIndication | None,
         now: datetime,
     ) -> "Order":
-        """Order one test on this sample, copying the patient's registered sex
+        """Order one test on this sample, copying the patient's gender
         and age into the order. This also orders a later test, such as ferritin
         beside a suggestion."""
         order = self._order(test=test, indication=indication, now=now)
@@ -320,12 +320,12 @@ class Sample(models.Model):
         indication: ClinicalIndication | None,
         now: datetime,
     ) -> "Order":
-        """Build an unsaved order with the patient's registered sex and age."""
+        """Build an unsaved order with the patient's gender and age."""
         return Order(
             sample=self,
             test=test,
             indication=indication,
-            registered_sex=self.patient.registered_sex,
+            gender=self.patient.gender,
             age=self.patient.age,
             ordered_at=now,
         )
@@ -347,7 +347,7 @@ class Order(models.Model):
     )
     # Copied from the patient when ordering; this is all the laboratory learns
     # about the patient.
-    registered_sex = models.CharField(max_length=6, choices=RegisteredSex.choices)
+    gender = models.CharField(max_length=6, choices=Gender.choices)
     age = models.PositiveSmallIntegerField()
     ordered_at = models.DateTimeField()
     # None until the hospital confirms it received the lab order; after that it

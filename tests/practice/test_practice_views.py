@@ -22,7 +22,7 @@ from tests.practice.conftest import (
 from web.practice.ordering.models import Order, Patient
 from web.shared.accounts.models import User
 from web.shared.views import ServerErrorView
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 pytestmark = pytest.mark.django_db
@@ -42,7 +42,7 @@ def general_practitioner() -> User:
 
 @pytest.fixture
 def patient(general_practitioner: User) -> Patient:
-    return make_patient("Test Patient 1", RegisteredSex.FEMALE, 32)
+    return make_patient("Test Patient 1", Gender.FEMALE, 32)
 
 
 def logged_in(client: Client, general_practitioner: User) -> Client:
@@ -108,7 +108,7 @@ def test_patients_lists_the_practices_patients(
     patient: Patient,
     django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
-    make_patient("Test Patient 3", RegisteredSex.MALE, 60)
+    make_patient("Test Patient 3", Gender.MALE, 60)
     logged_in(client, general_practitioner)
     # Session, user with general practitioner, patients with their mark.
     with django_assert_num_queries(3):
@@ -133,7 +133,7 @@ def test_patient_page_offers_collecting_a_sample(
     assert response.context["actions"] == []
 
 
-def test_patient_page_says_sex_and_age_under_the_name(
+def test_patient_page_says_gender_and_age_under_the_name(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
     response = logged_in(client, general_practitioner).get(patient_url(patient))
@@ -369,7 +369,7 @@ def test_orders_queries(
     django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
     logged_in(client, general_practitioner)
-    other = make_patient("Test Patient 3", RegisteredSex.MALE, 60)
+    other = make_patient("Test Patient 3", Gender.MALE, 60)
     for each in (patient, other):
         client.post(order_url(client, each, OrderedTest.CBC), {"indication": "other"})
         client.post(order_url(client, each, OrderedTest.FERRITIN))
@@ -484,7 +484,7 @@ def test_a_stale_form_for_a_test_the_sample_has_returns_to_the_patient(
 def test_another_patients_sample_is_not_found(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    other_patient = make_patient("Test Patient 3", RegisteredSex.MALE, 60)
+    other_patient = make_patient("Test Patient 3", Gender.MALE, 60)
     logged_in(client, general_practitioner)
     client.post(order_url(client, patient, OrderedTest.CBC), {"indication": "other"})
     url = reverse(
@@ -599,7 +599,7 @@ def test_patients_can_be_searched_by_name(
     patient: Patient,
     django_assert_num_queries: DjangoAssertNumQueries,
 ) -> None:
-    make_patient("Maria Peeters", RegisteredSex.FEMALE, 30)
+    make_patient("Maria Peeters", Gender.FEMALE, 30)
     logged_in(client, general_practitioner)
     with django_assert_num_queries(3):
         response = client.get(reverse("practice:patients"), {"q": "peet"})
@@ -741,10 +741,10 @@ def test_a_page_headers_post_action_is_a_plain_button(
 
 
 def test_a_patients_page_marks_patients_current(client: Client) -> None:
-    from web.shared.vocabulary import RegisteredSex
+    from web.shared.vocabulary import Gender
 
     client.force_login(make_general_practitioner("Doctor One"))
-    patient = make_patient("Test Patient 1", RegisteredSex.FEMALE, 30)
+    patient = make_patient("Test Patient 1", Gender.FEMALE, 30)
     response = client.get(patient_url(patient))
     assertContains(
         response,

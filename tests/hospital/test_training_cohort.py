@@ -18,7 +18,7 @@ from tests.hospital.conftest import (
     make_laboratory_director,
     make_laboratory_staff_member,
 )
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 
 NOW = datetime(2026, 11, 6, 9, 0, tzinfo=UTC)
 pytestmark = pytest.mark.django_db
@@ -49,7 +49,7 @@ def eligible_records(count: int, deficient: int) -> None:
 @given(parsers.parse("lab records of {count:d} patients who are not eligible"))
 def ineligible_records(count: int) -> None:
     # Men, and women outside the eligible ages, each with a ferritin result.
-    make_lab_records(count // 3, iron_deficient=1, sex=RegisteredSex.MALE)
+    make_lab_records(count // 3, iron_deficient=1, gender=Gender.MALE)
     make_lab_records(count // 3, iron_deficient=1, age=17)
     make_lab_records(count - 2 * (count // 3), iron_deficient=1, age=50)
 

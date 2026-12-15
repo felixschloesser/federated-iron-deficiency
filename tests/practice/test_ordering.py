@@ -12,7 +12,7 @@ from pytest_bdd import given, parsers, scenario, scenarios, then, when
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory
 from web.practice.ordering.models import ClinicalIndication, Order, Sample, SampleId
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 29, 9, 0, tzinfo=UTC)
@@ -109,9 +109,9 @@ def order_has_test(world: World, test: str, indication: str | None) -> None:
     assert order.indication == expected
 
 
-@then(parsers.parse("the order has registered sex {sex} and age {age:d}"))
-def order_copies_patient(world: World, sex: str, age: int) -> None:
-    assert world["order"].registered_sex == RegisteredSex(sex)
+@then(parsers.parse("the order has gender {gender} and age {age:d}"))
+def order_copies_patient(world: World, gender: str, age: int) -> None:
+    assert world["order"].gender == Gender(gender)
     assert world["order"].age == age
 
 
@@ -204,7 +204,7 @@ def write_straight(world: World) -> None:
                 sample=sample,
                 test=OrderedTest.CBC,
                 indication=None,
-                registered_sex=sample.patient.registered_sex,
+                gender=sample.patient.gender,
                 age=sample.patient.age,
                 ordered_at=NOW,
             )
@@ -403,7 +403,7 @@ def write_rejected_without_reason(world: World) -> None:
                 sample=sample,
                 test=OrderedTest.CBC,
                 indication=ClinicalIndication.UNEXPLAINED_FATIGUE,
-                registered_sex=sample.patient.registered_sex,
+                gender=sample.patient.gender,
                 age=sample.patient.age,
                 ordered_at=NOW,
                 rejected_at=NOW,

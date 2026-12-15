@@ -6,13 +6,13 @@ from typing import assert_never
 from django.db import models
 
 
-class RegisteredSex(models.TextChoices):
+class Gender(models.TextChoices):
     FEMALE = "female", "Female"
     MALE = "male", "Male"
 
     @classmethod
-    def of_nhanes(cls, label: str) -> "RegisteredSex":
-        """Return the registered sex for NHANES's label ("Female" or "Male")."""
+    def of_nhanes(cls, label: str) -> "Gender":
+        """Return the gender for NHANES's gender label, RIAGENDR ("Female" or "Male")."""
         return cls(label.lower())
 
 

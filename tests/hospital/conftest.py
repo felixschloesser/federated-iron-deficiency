@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from ml.shared.cohort import FEATURES
 from tests.conftest import make_user
 from tests.django_settings import use_test_settings
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -59,7 +59,7 @@ def receive_lab_order(
     sample_id: str,
     test: "Test",
     now: "datetime",
-    sex: "RegisteredSex" = RegisteredSex.FEMALE,
+    gender: "Gender" = Gender.FEMALE,
     age: int = 32,
     screened: bool = True,
 ) -> "TestRequest":
@@ -72,7 +72,7 @@ def receive_lab_order(
         sample_id=sample_id,
         test=test,
         screened=screened if test.takes_indication() else None,
-        registered_sex=sex,
+        gender=gender,
         age=age,
         sample_age_hours=2,
         now=now,
@@ -112,7 +112,7 @@ def write_screening_model(
 def make_lab_records(
     count: int,
     iron_deficient: int = 0,
-    sex: "RegisteredSex" = RegisteredSex.FEMALE,
+    gender: "Gender" = Gender.FEMALE,
     age: int = 30,
     with_ferritin: bool = True,
     screened: bool = True,
@@ -138,7 +138,7 @@ def make_lab_records(
     LabRecord.objects.bulk_create(
         LabRecord(
             sample=sample,
-            registered_sex=sex,
+            gender=gender,
             age=age,
             cbc=dict.fromkeys(CBC_VARS, float(start + number)),
             ferritin=(

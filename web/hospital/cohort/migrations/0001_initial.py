@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
-                    "registered_sex",
+                    "gender",
                     models.CharField(
                         choices=[("female", "Female"), ("male", "Male")], max_length=6
                     ),

@@ -22,7 +22,7 @@ from web.hospital.lab.models import (
     TestRequest,
 )
 from web.shared.grpc import messages_pb2, messages_pb2_grpc
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 30, 10, 0, tzinfo=UTC)
@@ -50,7 +50,7 @@ def lab_order(**fields: Any) -> messages_pb2.LabOrder:
         "sample_id": "1",
         "test": messages_pb2.TEST_CBC,
         "screened": True,
-        "registered_sex": messages_pb2.REGISTERED_SEX_FEMALE,
+        "gender": messages_pb2.GENDER_FEMALE,
         "age": 32,
         "sample_age_hours": 2,
     } | fields
@@ -94,7 +94,7 @@ def test_a_lab_order_is_recorded_as_sent(
     test_request = TestRequest.objects.select_related("sample__practice").get()
     assert test_request.sample.sample_id == "1"
     assert (test_request.test, test_request.screened) == (OrderedTest.CBC, True)
-    assert (test_request.registered_sex, test_request.age) == (RegisteredSex.FEMALE, 32)
+    assert (test_request.gender, test_request.age) == (Gender.FEMALE, 32)
     assert test_request.sample_age_hours == 2
     # The practice its call named, by its name's slug; no general practitioner.
     assert test_request.sample.practice.name == "De Ceder"
@@ -210,7 +210,7 @@ def test_a_released_lab_report_is_fetched_until_acknowledged(
         sample_id="1",
         test=OrderedTest.CBC,
         screened=True,
-        registered_sex=RegisteredSex.FEMALE,
+        gender=Gender.FEMALE,
         age=32,
         sample_age_hours=2,
         now=NOW,

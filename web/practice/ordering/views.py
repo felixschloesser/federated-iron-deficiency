@@ -92,7 +92,7 @@ class PatientDetailView(GeneralPractitionerRequiredMixin, DetailView[Patient]):
         # and whether a lab report suggests ferritin.
         return {
             **super().get_context_data(**kwargs),
-            "subtitle": f"{patient.get_registered_sex_display()}, aged {patient.age}",
+            "subtitle": f"{patient.get_gender_display()}, aged {patient.age}",
             "actions": [collect_action] if laboratories > 1 else [],
             "post_actions": post_actions,
             "opt_out": None

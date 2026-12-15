@@ -16,7 +16,7 @@ from tests.conftest import PEOPLE, nhanes_rows, write_extracts
 from web.practice.ordering.models import Laboratory, Patient, Sample, SampleId
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role, role_of
-from web.shared.vocabulary import RegisteredSex
+from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
 
 pytestmark = pytest.mark.django_db
@@ -53,9 +53,9 @@ def test_seeds_its_one_general_practitioner(seeded: None) -> None:
 def test_seeds_three_patients_of_each_group_from_nhanes(seeded: None) -> None:
     rows = nhanes_rows()
     assert Patient.objects.count() == 3 * len(PEOPLE)
-    seeded_people = {(row["sex"].lower(), row["age"]) for _, row in rows.iterrows()}
+    seeded_people = {(row["gender"].lower(), row["age"]) for _, row in rows.iterrows()}
     for patient in Patient.objects.all():
-        assert (patient.registered_sex, patient.age) in seeded_people
+        assert (patient.gender, patient.age) in seeded_people
 
 
 def test_seeds_three_sample_ids_for_each_patient_from_the_hospitals_pool(
@@ -86,17 +86,19 @@ def test_eligible_women_without_ferritin_are_never_seeded(seeded: None) -> None:
     assert not Patient.objects.filter(age=40).exists()
 
 
-def test_patients_get_fictional_flemish_names_matching_their_sex(seeded: None) -> None:
+def test_patients_get_fictional_flemish_names_matching_their_gender(
+    seeded: None,
+) -> None:
     for patient in Patient.objects.all():
         first, last = patient.name.split(" ", 1)
-        sex = RegisteredSex(patient.registered_sex)
-        assert first in names.first_names(sex), patient.name
+        gender = Gender(patient.gender)
+        assert first in names.first_names(gender), patient.name
         assert last in names.SURNAMES, patient.name
     assert Patient.objects.values("name").distinct().count() > 1
 
 
 def test_a_patients_name_is_the_same_on_every_seed() -> None:
-    female = RegisteredSex.FEMALE
+    female = Gender.FEMALE
     assert names.patient_name(135318, female) == names.patient_name(135318, female)
     assert names.patient_name(135318, female) != names.patient_name(135319, female)
 

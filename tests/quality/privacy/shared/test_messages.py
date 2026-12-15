@@ -34,7 +34,7 @@ def test_a_lab_order_carries_only_screened_and_the_sample_age() -> None:
                 "sample_id",
                 "test",
                 "screened",
-                "registered_sex",
+                "gender",
                 "age",
                 "sample_age_hours",
             },

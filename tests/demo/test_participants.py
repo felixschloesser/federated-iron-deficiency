@@ -17,7 +17,7 @@ def test_an_inflamed_woman_with_ferritin_40_is_seeded_as_iron_deficient() -> Non
     """WHO's rule (ml.shared.cohort.iron_deficient): below 70 ng/mL with CRP above 5."""
     rows = pd.DataFrame(
         {
-            "sex": ["Female"] * 3,
+            "gender": ["Female"] * 3,
             "age": [30] * 3,
             "LBXFER": [40.0] * 3,
             "CRP": [12.0, 1.0, None],

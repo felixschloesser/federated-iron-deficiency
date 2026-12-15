@@ -44,7 +44,7 @@ def with_ferritin_and_crp(cycle: str, cohort: pd.DataFrame) -> pd.DataFrame:
     which the training cohort leaves out."""
     rows = participants(cycle).rename(columns={"age": "RIDAGEYR"})
     rows = rows[
-        eligible(rows["sex"], rows["RIDAGEYR"])
+        eligible(rows["gender"], rows["RIDAGEYR"])
         & ~rows["pregnant"]
         & rows[["LBXFER", "CRP"]].notna().all(axis=1)
     ].reset_index(drop=True)

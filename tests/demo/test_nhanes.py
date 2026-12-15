@@ -26,13 +26,13 @@ def participants_2021_2023() -> pd.DataFrame:
         [
             {
                 "sample_id": 1000 + 100 * group + copy,
-                "sex": sex,
+                "gender": gender,
                 "age": age,
                 **dict.fromkeys(CBC_VARS, float(group)),
                 "LBXFER": ferritin,
                 "CRP": None if ferritin is None else 1.0,
             }
-            for group, (sex, age, ferritin) in enumerate(PEOPLE)
+            for group, (gender, age, ferritin) in enumerate(PEOPLE)
             for copy in range(70)
         ]
     )
@@ -51,7 +51,7 @@ def held(**override: object) -> dict[str, object]:
     """A lab record a training cohort holds: a woman aged 30 with a complete CBC,
     ferritin and CRP, not pregnant; `override` changes columns."""
     return {
-        "sex": "Female",
+        "gender": "Female",
         "age": 30,
         **dict.fromkeys(CBC_VARS, 1.0),
         "LBXFER": 20.0,
@@ -97,7 +97,7 @@ def test_each_party_gets_only_its_own_extracts() -> None:
         assert len(stock) == SAMPLE_IDS_PER_PATIENT * pair.patients
         assert list(files[Path(practice, "patients.csv")].columns) == [
             "seqn",
-            "sex",
+            "gender",
             "age",
         ]
         assert len(files[Path(practice, "patients.csv")]) == pair.patients
@@ -143,7 +143,7 @@ def test_a_practices_past_samples_are_records_its_hospitals_cohort_holds() -> No
     hospital leaves out: a man, a woman outside 18-49, a missing CRP or CBC
     value, a pregnancy."""
     left_out = [
-        held(sex="Male"),
+        held(gender="Male"),
         held(age=60),
         held(CRP=None),
         held(**{CBC_VARS[0]: None}),

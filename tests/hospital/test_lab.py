@@ -16,7 +16,7 @@ from tests.conftest import World
 from tests.hospital.conftest import make_practice, make_tube, receive_lab_order
 from web.hospital.analyser.models import Participant
 from web.hospital.lab.models import Sample, ScreeningResult, TestRequest
-from web.shared.vocabulary import RegisteredSex, ResultName
+from web.shared.vocabulary import Gender, ResultName
 from web.shared.vocabulary import Test as OrderedTest
 
 NOW = datetime(2026, 10, 29, 10, 0, tzinfo=UTC)
@@ -43,7 +43,7 @@ def place(world: World, test: str, patient: str) -> None:
         str(record["seqn"]),
         TESTS[test],
         NOW,
-        sex=record["sex"],
+        gender=record["gender"],
         age=record["age"],
     )
 
@@ -51,16 +51,16 @@ def place(world: World, test: str, patient: str) -> None:
 @given(
     parsers.parse(
         'practice "{practice}" sends samples of patient "{patient}",'
-        " registered sex {sex}, aged {age:d}"
+        " gender {gender}, aged {age:d}"
     )
 )
 def practice_sends_samples(
-    world: World, practice: str, patient: str, sex: str, age: int
+    world: World, practice: str, patient: str, gender: str, age: int
 ) -> None:
     make_practice()
     world["patients"][patient] = {
         "seqn": make_tube().seqn,
-        "sex": RegisteredSex(sex),
+        "gender": Gender(gender),
         "age": age,
         "samples": 0,
     }
@@ -88,7 +88,7 @@ def ferritin_on_that_sample(world: World) -> None:
         analysed.sample.sample_id,
         OrderedTest.FERRITIN,
         NOW,
-        sex=RegisteredSex(analysed.registered_sex),
+        gender=Gender(analysed.gender),
         age=analysed.age,
     )
 
@@ -189,7 +189,7 @@ def sample_has_ferritin(world: World, ferritin: float) -> None:
 
 
 @then(
-    "the lab's samples hold sample ID, test, whether to screen, registered sex,"
+    "the lab's samples hold sample ID, test, whether to screen, gender,"
     " age, the sample's age and results, and no general practitioner or clinical"
     " indication"
 )
@@ -202,7 +202,7 @@ def lab_rows_hold(world: World) -> None:
         not {"general_practitioner", "name", "patient", "clinical_indication"} & fields
     )
     assert "sample_age_hours" in fields
-    assert test_request.get_registered_sex_display() == "Female"
+    assert test_request.get_gender_display() == "Female"
     assert test_request.get_test_display() == "CBC"
     assert test_request.screened is True
 

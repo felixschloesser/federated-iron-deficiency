@@ -14,7 +14,7 @@ from typing import assert_never
 
 import pandas as pd
 
-from ml.shared.cohort import CBC_VARS, ELIGIBLE_SEX, eligible, iron_deficient
+from ml.shared.cohort import CBC_VARS, ELIGIBLE_GENDER, eligible, iron_deficient
 
 # Patients per practice unless nhanes-download's --pair gives another number;
 # the groups share them.
@@ -35,8 +35,8 @@ class Group(enum.Enum):
     OUTSIDE_AGES = "women outside the eligible ages"
 
     def selects(self, rows: pd.DataFrame) -> "pd.Series[bool]":
-        women = rows["sex"] == ELIGIBLE_SEX
-        screened = eligible(rows["sex"], rows["age"])
+        women = rows["gender"] == ELIGIBLE_GENDER
+        screened = eligible(rows["gender"], rows["age"])
         # The training label needs both ferritin and CRP; without both, whether
         # she is iron deficient is unknown.
         known = rows["LBXFER"].notna() & rows["CRP"].notna()
@@ -72,7 +72,7 @@ def choose(rows: pd.DataFrame, seed: int, patients: int = PATIENTS) -> pd.DataFr
 
 def pool(rows: pd.DataFrame) -> pd.DataFrame:
     """The participants every hospital's analyser stand-in holds."""
-    return rows[eligible(rows["sex"], rows["age"]) & rows["LBXFER"].notna()]
+    return rows[eligible(rows["gender"], rows["age"]) & rows["LBXFER"].notna()]
 
 
 def stock(rows: pd.DataFrame, seed: int, patients: int = PATIENTS) -> pd.DataFrame:
@@ -83,10 +83,10 @@ def stock(rows: pd.DataFrame, seed: int, patients: int = PATIENTS) -> pd.DataFra
 
 
 def patients(rows: pd.DataFrame, seed: int, count: int = PATIENTS) -> pd.DataFrame:
-    """A practice's patients: their NHANES number (used to make up a name), sex
+    """A practice's patients: their NHANES number (used to make up a name), gender
     and age."""
     chosen = choose(rows, seed, count)
-    return chosen.rename(columns={"sample_id": "seqn"})[["seqn", "sex", "age"]]
+    return chosen.rename(columns={"sample_id": "seqn"})[["seqn", "gender", "age"]]
 
 
 def in_cohort(records: pd.DataFrame) -> "pd.Series[bool]":
@@ -94,7 +94,7 @@ def in_cohort(records: pd.DataFrame) -> "pd.Series[bool]":
     (web/hospital/cohort/models.py's eligible): a woman aged 18-49 with a
     complete CBC, a ferritin and a CRP result, not at the start of pregnancy."""
     return (
-        eligible(records["sex"], records["age"])
+        eligible(records["gender"], records["age"])
         & records[CBC_VARS].notna().all(axis=1)
         & records["LBXFER"].notna()
         & records["CRP"].notna()
