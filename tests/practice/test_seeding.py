@@ -13,7 +13,7 @@ from demo.seeding import participants as seeding
 from demo.seeding.participants import PAST_SAMPLES
 from demo.seeding.parties import COLLECTED
 from tests.conftest import PEOPLE, nhanes_rows, write_extracts
-from web.practice.models import Laboratory, Patient, Sample, SampleId
+from web.practice.ordering.models import Laboratory, Patient, Sample, SampleId
 from web.shared.accounts.models import User
 from web.shared.accounts.roles import Role, role_of
 from web.shared.vocabulary import RegisteredSex
@@ -155,7 +155,7 @@ def test_seeds_some_patients_with_a_past_sample_at_the_primary_laboratory(
     for sample in past:
         assert sample.laboratory == laboratory
         order = sample.orders.get()
-        assert (order.test, order.sent_at) == (OrderedTest.CBC, COLLECTED)
+        assert (order.test, order.confirmed_at) == (OrderedTest.CBC, COLLECTED)
         # Reported back then, without values: those stay at the hospital.
         assert order.lab_report.results == {}
     assert Patient.objects.filter(samples__in=past).distinct().count() == PAST_SAMPLES

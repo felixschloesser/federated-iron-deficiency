@@ -14,7 +14,7 @@ SESSION_COOKIE_NAME, CSRF_COOKIE_NAME = cookie_names(DATA_DIR)
 # This party's own apps; no other party installs them.
 INSTALLED_APPS: list[str] = [
     *SHARED_APPS,
-    "web.practice",
+    "web.practice.ordering",
 ]
 NAVIGATION = {
     Role.GENERAL_PRACTITIONER: [

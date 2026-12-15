@@ -1,7 +1,7 @@
 from django.urls import path, register_converter
 
-from web.practice import views
-from web.practice.converters import TestConverter
+from web.practice.ordering import views
+from web.practice.ordering.converters import TestConverter
 
 register_converter(TestConverter, "test")
 

@@ -10,7 +10,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from ml.cohort import CBC_VARS
 from tests.conftest import World
 from tests.practice.conftest import a_laboratory, collect_and_order
-from web.practice.models import (
+from web.practice.ordering.models import (
     ClinicalIndication,
     Laboratory,
     LabReport,
@@ -252,6 +252,6 @@ def test_every_cbc_value_and_ferritin_has_a_name_in_cbc_order() -> None:
     ("value", "shown"), [(7.0, "7"), (4.16, "4.16"), (10.7, "10.7"), (363.0, "363")]
 )
 def test_a_value_shows_as_measured(value: float, shown: str) -> None:
-    from web.practice.models import ResultValue
+    from web.practice.ordering.models import ResultValue
 
     assert ResultValue("LBXHGB", "Hemoglobin", "g/dL", value).shown == shown
