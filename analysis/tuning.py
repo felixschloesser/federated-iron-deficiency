@@ -32,10 +32,9 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from analysis.simulation import CONFIG, averaged, train_plain
-from ml.cohort import FEATURES
 from ml.dataset import cohorts
 from ml.final_model import Net
-from ml.validation import SEED, TabularDataset, _split_frames, standardization
+from ml.validation import SEED, TabularDataset, split_frames, standardized_dataset
 
 REPEATS, FOLDS, GAP_LIMIT = 3, 5, 0.10
 NAMES = ("learning rate", "local epochs", "rounds", "weight decay")
@@ -60,7 +59,7 @@ def development_rows() -> list[pd.DataFrame]:
     """Each hospital's training and validation rows; its test split stays out."""
     rows = []
     for cohort in cohorts():
-        frames = _split_frames(cohort, SEED)
+        frames = split_frames(cohort, SEED)
         rows.append(pd.concat([frames.train, frames.validation]).reset_index(drop=True))
     return rows
 
@@ -75,17 +74,12 @@ def folds(repeat: int, fold: int) -> list[tuple[TabularDataset, TabularDataset]]
             fold
         ]
         training = rows.iloc[training_at]
-        mean, std = standardization()
-
-        def dataset(
-            part: pd.DataFrame, mean: pd.Series = mean, std: pd.Series = std
-        ) -> TabularDataset:
-            return TabularDataset(
-                ((part[FEATURES] - mean) / std).to_numpy(dtype=np.float32, copy=True),
-                part["iron_deficient"].to_numpy(dtype=np.float32, copy=True),
+        datasets.append(
+            (
+                standardized_dataset(training),
+                standardized_dataset(rows.iloc[held_out_at]),
             )
-
-        datasets.append((dataset(training), dataset(rows.iloc[held_out_at])))
+        )
     return datasets
 
 

@@ -33,7 +33,7 @@ from analysis.simulation import CONFIG, federated, train_plain
 from ml.cohort import FEATURES
 from ml.dataset import cohorts
 from ml.final_model import Net
-from ml.validation import TabularDataset, _split_frames, evaluate, load_data
+from ml.validation import TabularDataset, evaluate, load_data, split_frames
 
 # Each seed draws its own split of every cohort and seeds its models.
 SPLITS = range(10)
@@ -51,7 +51,7 @@ def results(split: int) -> dict[str, list[float]]:
     """Every model's AUROCs on one split: pooled validation, pooled test, and
     each hospital's test split."""
     all_cohorts = cohorts()
-    frames = [_split_frames(cohort, split) for cohort in all_cohorts]
+    frames = [split_frames(cohort, split) for cohort in all_cohorts]
     pool = pd.concat([frame.train for frame in frames])
     validation = pd.concat([frame.validation for frame in frames])
     tests = [frame.test for frame in frames]

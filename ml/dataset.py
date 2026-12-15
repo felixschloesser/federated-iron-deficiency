@@ -133,7 +133,7 @@ def cohorts() -> list[pd.DataFrame]:
     return [cohort[cohort["cycle"] == cycle].reset_index(drop=True) for cycle in CYCLES]
 
 
-def _load_cycles(*years: int) -> pd.DataFrame:
+def load_cycles(*years: int) -> pd.DataFrame:
     """Every participant of the NHANES cycles that start in `years`."""
     merged = _merged()
     return merged[merged["YEAR"].isin(years)]
@@ -144,7 +144,7 @@ def participants(cycle: str) -> pd.DataFrame:
     cycles) who have every feature, which the demo seeds as the hospital's past
     lab records. Each row has ferritin and CRP (mg/L) where NHANES measured
     them, and whether the participant was pregnant; rows are in SEQN order."""
-    measured = _load_cycles(*CYCLES[cycle]).dropna(subset=FEATURES)
+    measured = load_cycles(*CYCLES[cycle]).dropna(subset=FEATURES)
     cohort = in_cohort(measured)
     sampled = pd.concat(
         [
@@ -172,7 +172,7 @@ def public_evaluation_rows() -> pd.DataFrame:
 def new_cycle_participants() -> pd.DataFrame:
     """The 2021–2023 participants with a complete CBC and an age, which the demo
     seeds as new blood counts."""
-    samples = _load_cycles(NEW_CYCLE_YEAR).dropna(subset=CBC_VARS + ["RIDAGEYR"])
+    samples = load_cycles(NEW_CYCLE_YEAR).dropna(subset=CBC_VARS + ["RIDAGEYR"])
     # The NHANES respondent number stands in for the laboratory's sample ID.
     return pd.DataFrame(
         {
@@ -188,7 +188,7 @@ def new_cycle_ferritin_and_crp() -> pd.DataFrame:
     """The 2021–2023 participants' ferritin and CRP (mg/L), keyed by sample ID.
     Kept apart from new_cycle_participants because the screening must never see
     them."""
-    iron = _load_cycles(NEW_CYCLE_YEAR)[["SEQN", "LBXFER", "CRP"]]
+    iron = load_cycles(NEW_CYCLE_YEAR)[["SEQN", "LBXFER", "CRP"]]
     return iron.rename(columns={"SEQN": "sample_id"})
 
 

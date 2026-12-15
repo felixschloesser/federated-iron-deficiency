@@ -48,11 +48,10 @@ def startup(settings: Settings, tmp_path: Path) -> Iterator[str]:
 def kept(
     world: World, startup: str, settings: Settings, run_id: str, auroc: float
 ) -> None:
-    from ml.final_model import Net
-    from ml.training import keep_final_model
+    from ml.final_model import Net, write_final_model
 
     world["startup"] = startup
-    keep_final_model(
+    write_final_model(
         settings.FINAL_MODELS_DIR,
         run_id=int(run_id),
         state_dict=Net().state_dict(),

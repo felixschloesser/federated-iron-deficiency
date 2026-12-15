@@ -17,10 +17,9 @@ scenarios("startup/training.feature")
 
 
 def keep(directory: Path, run_id: str, auroc: float, at: datetime) -> None:
-    from ml.final_model import Net
-    from ml.training import keep_final_model
+    from ml.final_model import Net, write_final_model
 
-    keep_final_model(
+    write_final_model(
         directory,
         run_id=int(run_id),
         state_dict=Net().state_dict(),
@@ -251,7 +250,7 @@ def receives_configuration(superlink: World, datatable: list[list[str]]) -> None
 
 @then("the run configuration sets nothing but the training parameters")
 def sets_nothing_else(superlink: World) -> None:
-    from ml.training import TRAINING_PARAMETERS
+    from ml.final_model import TRAINING_PARAMETERS
 
     sent = run_configuration_sent(superlink)
     assert set(sent) <= set(TRAINING_PARAMETERS), sent
@@ -280,12 +279,11 @@ def final_models_folder(world: World, tmp_path: Path, problem: str) -> None:
 
 @then("the ServerApp keeps the run's final model in that folder")
 def keeps_in_folder(world: World) -> None:
-    from ml.final_model import Net
-    from ml.training import keep_final_model, startup_final_models
+    from ml.final_model import Net, startup_final_models, write_final_model
 
     folder = startup_final_models(world["environ"])
     assert folder is not None
-    path = keep_final_model(
+    path = write_final_model(
         folder,
         run_id=7,
         state_dict=Net().state_dict(),
@@ -298,7 +296,7 @@ def keeps_in_folder(world: World) -> None:
 
 @then("the ServerApp refuses to start the run")
 def refuses_to_start(world: World) -> None:
-    from ml.training import FinalModelsFolderUnavailable, startup_final_models
+    from ml.final_model import FinalModelsFolderUnavailable, startup_final_models
 
     with pytest.raises(FinalModelsFolderUnavailable, match="FINAL_MODELS_DIR"):
         startup_final_models(world["environ"])
@@ -306,7 +304,7 @@ def refuses_to_start(world: World) -> None:
 
 @then("the ServerApp keeps no final model")
 def keeps_none(world: World) -> None:
-    from ml.training import startup_final_models
+    from ml.final_model import startup_final_models
 
     assert startup_final_models(world["environ"]) is None
 
@@ -337,13 +335,12 @@ def server_app_keeps_configured(
 ) -> None:
     import tomllib
 
-    from ml.final_model import Net
-    from ml.training import keep_final_model, training_parameters
+    from ml.final_model import Net, training_parameters, write_final_model
 
     run_config = {
         key: tomllib.loads(f"v = {value}")["v"] for key, value in datatable[1:]
     }
-    keep_final_model(
+    write_final_model(
         world["final_models_dir"],
         run_id=int(run_id),
         state_dict=Net().state_dict(),
