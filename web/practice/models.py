@@ -152,8 +152,15 @@ class Patient(models.Model):
         """For how many of her samples a laboratory confirmed her opt-out, so
         the practice can tell her whether it went through. A sample whose lab
         order is not confirmed counts as not confirmed: the laboratory does not
-        know it yet."""
-        counts = self.samples.aggregate(
+        know it yet. A sample whose lab orders the laboratory all rejected is
+        left out: the laboratory never learns it, so its opt-out can never be
+        confirmed."""
+        rejected_only = models.Exists(
+            Order.objects.filter(sample=models.OuterRef("pk"))
+        ) & ~models.Exists(
+            Order.objects.filter(sample=models.OuterRef("pk"), rejected_at__isnull=True)
+        )
+        counts = self.samples.exclude(rejected_only).aggregate(
             confirmed=models.Count(
                 "pk", filter=models.Q(opt_out_sent_at__isnull=False)
             ),

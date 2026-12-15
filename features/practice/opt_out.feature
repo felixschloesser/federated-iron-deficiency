@@ -43,6 +43,20 @@ Feature: Opting out of training
     And "Dr. Demo A" collected a sample from "Test Patient 1"
     Then a laboratory confirmed the opt-out of "Test Patient 1" for 1 of 2 samples
 
+  Scenario: A sample whose lab orders the laboratory rejected is left out
+    The laboratory never learns such a sample, so its opt-out can never be
+    confirmed. A sample whose lab order merely waits still counts.
+    Given "Dr. Demo A" ordered a CBC for "Test Patient 1" with indication unexplained fatigue
+    And the laboratory confirmed the lab order
+    And "Test Patient 1" opted out of training
+    And the laboratory confirmed the sample's opt-out
+    And "Dr. Demo A" collected a sample from "Test Patient 1"
+    And "Dr. Demo A" ordered a CBC for "Test Patient 1" with indication unexplained fatigue
+    And the laboratory rejected the lab order
+    And "Dr. Demo A" collected a sample from "Test Patient 1"
+    And "Dr. Demo A" ordered a CBC for "Test Patient 1" with indication unexplained fatigue
+    Then a laboratory confirmed the opt-out of "Test Patient 1" for 1 of 2 samples
+
   Scenario: The opt-out goes to each laboratory she has samples at, once
     Given "Dr. Demo A" collected a sample from "Test Patient 1" for laboratory "UZ Leuven"
     And "Dr. Demo A" collected a sample from "Test Patient 1"
