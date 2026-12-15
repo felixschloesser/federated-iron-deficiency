@@ -16,11 +16,13 @@ from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg
 
 from ml.dataset import public_evaluation_rows
-from ml.final_model import NO_HOSPITAL_TRAINED, Net, no_model_marker_path
-from ml.training import (
-    keep_final_model,
+from ml.final_model import (
+    NO_HOSPITAL_TRAINED,
+    Net,
+    no_model_marker_path,
     startup_final_models,
     training_parameters,
+    write_final_model,
 )
 from ml.validation import evaluate_on
 
@@ -88,7 +90,7 @@ def training_run(
     if directory is None:
         log(INFO, "FINAL_MODELS_DIR is not set: no final model kept.")
     else:
-        keep_final_model(
+        write_final_model(
             directory,
             run_id=context.run_id,
             state_dict=result.arrays.to_torch_state_dict(),
