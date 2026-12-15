@@ -197,6 +197,19 @@ def scores(world: World, side: str) -> None:
     )
 
 
+@given(
+    parsers.re(r"the analyser (?P<how>reports no value for|leaves out) one CBC value")
+)
+def value_missing(world: World, how: str) -> None:
+    seqn = int(world["test_request"].sample.sample_id)
+    cbc: dict[str, float | None] = {var: 0.0 for var in CBC_VARS}
+    if how == "leaves out":
+        del cbc[DECIDING]
+    else:
+        cbc[DECIDING] = None
+    Participant.objects.filter(seqn=seqn).update(cbc=cbc)
+
+
 def result_label(test_request: TestRequest) -> str:
     assert test_request.screening_result is not None
     return ScreeningResult(test_request.screening_result).label.lower()
