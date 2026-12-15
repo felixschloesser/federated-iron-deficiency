@@ -16,6 +16,7 @@ alone."""
 
 import hashlib
 import math
+import os
 import shutil
 from pathlib import Path
 
@@ -121,11 +122,16 @@ def budget_directory(cohort_directory: Path) -> Path:
 def runs_charged(directory: Path) -> dict[str, set[int]]:
     """The training runs charged at this hospital, by the SHA-256 of the
     training cohort each read, from the ledger in `directory`; none if no run
-    has trained yet."""
+    has trained yet. A last line without its newline is a charge cut off by a
+    crash: it was written before training started, so that run never trained,
+    and it is left out. A malformed line elsewhere is corruption and raises."""
     ledger = directory / LEDGER_FILE
     charged: dict[str, set[int]] = {}
     if ledger.exists():
-        for line in ledger.read_text().splitlines():
+        # Every charge is one write ending in a newline, so what follows the
+        # last newline is torn.
+        complete = ledger.read_text().rpartition("\n")[0]
+        for line in complete.splitlines():
             run_id, _, cohort = line.split()
             charged.setdefault(cohort, set()).add(int(run_id))
     return charged
@@ -135,8 +141,16 @@ def record_spent(directory: Path, run_id: int, epsilon: float, cohort: str) -> N
     """Add a run's epsilon on the training cohort of SHA-256 `cohort` to the
     ledger in `directory`. The folder must exist: the hospital brings it, so a
     ledger missing its folder fails the round rather than be kept where the
-    next run does not look."""
-    with (directory / LEDGER_FILE).open("a") as ledger:
+    next run does not look. A torn last line (see runs_charged) is cut off
+    first, so the new charge neither merges into it nor leaves it in the middle
+    of the ledger as corruption. The caller holds ledger_locked."""
+    path = directory / LEDGER_FILE
+    if path.exists():
+        earlier = path.read_text()
+        if not earlier.endswith("\n") and earlier:
+            # The ledger is ASCII, so characters are bytes.
+            os.truncate(path, earlier.rfind("\n") + 1)
+    with path.open("a") as ledger:
         ledger.write(f"{run_id} {epsilon!r} {cohort}\n")
 
 
