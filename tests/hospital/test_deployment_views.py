@@ -114,8 +114,12 @@ def test_a_screening_model_at_the_target_sensitivity(
     # 90% resolves to 0.4: 0.5 finds only 7 of 10.
     assertContains(
         response,
-        "At 90%, it suggests ferritin for 12 of 42 past patients without iron"
-        " deficiency (threshold 0.40).",
+        "The threshold for 90% is 0.40, the highest at which it suggests ferritin"
+        " for at least 90% of the iron-deficient past patients of the validation"
+        " split (9 of 10). On the test split, which the threshold was not picked"
+        " on, it suggests ferritin for 12 of 42 past patients without iron"
+        " deficiency, and finds the shares below, which can fall short of 90% or"
+        " exceed it.",
     )
     for term, measure in (
         ("Sensitivity", '9 of 10 (90%; <span class="no-wrap">95% CI 60–98%</span>)'),
@@ -149,8 +153,11 @@ def test_previewing_a_target_sensitivity_changes_nothing(
     # 100% resolves to the lowest threshold, 0.2, which finds all 10.
     assertContains(
         response,
-        "At 100%, it suggests ferritin for 20 of 42 past patients without iron"
-        " deficiency (threshold 0.20).",
+        "The threshold for 100% is 0.20, the highest at which it suggests ferritin"
+        " for at least 100% of the iron-deficient past patients of the validation"
+        " split (10 of 10). On the test split, which the threshold was not picked"
+        " on, it suggests ferritin for 20 of 42 past patients without iron"
+        " deficiency, and finds the shares below",
     )
     # One set of radios: they show a target's cost, and one button sets it.
     assertContains(response, 'name="percent" value="100"', count=2)
