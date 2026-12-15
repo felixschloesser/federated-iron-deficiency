@@ -2,13 +2,13 @@
 query counts."""
 
 import re
+from datetime import UTC, datetime
 
 import pytest
 from django.http import HttpResponseServerError
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
-from django.utils import timezone
 from pytest_django import DjangoAssertNumQueries
 from pytest_django.asserts import assertContains, assertNotContains
 from pytest_django.fixtures import Settings
@@ -24,6 +24,8 @@ from web.shared.accounts.models import User
 from web.shared.views import ServerErrorView
 from web.shared.vocabulary import Gender
 from web.shared.vocabulary import Test as OrderedTest
+
+NOW = datetime(2026, 10, 29, 9, 0, tzinfo=UTC)
 
 pytestmark = pytest.mark.django_db
 
@@ -70,7 +72,7 @@ def order_url(client: Client, patient: Patient, test: OrderedTest) -> str:
 
 def suggest_ferritin(patient: Patient) -> None:
     """The patient's latest sample with a CBC lab report suggesting ferritin."""
-    suggest_ferritin_on(patient.samples.latest("pk"), timezone.now())
+    suggest_ferritin_on(patient.samples.latest("pk"), NOW)
 
 
 def test_anonymous_is_sent_to_login(client: Client) -> None:
@@ -144,7 +146,7 @@ def test_patient_page_says_gender_and_age_under_the_name(
 def test_patient_page_shows_the_standing_opt_out(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    patient.opt_out_of_training(now=timezone.now())
+    patient.opt_out_of_training(now=NOW)
     response = logged_in(client, general_practitioner).get(patient_url(patient))
     assertContains(response, "Opted out of training since")
     assertNotContains(response, "<button>Opt out of training</button>")
@@ -153,7 +155,7 @@ def test_patient_page_shows_the_standing_opt_out(
 def test_patient_page_says_for_how_many_samples_the_opt_out_is_confirmed(
     client: Client, general_practitioner: User, patient: Patient
 ) -> None:
-    now = timezone.now()
+    now = NOW
     patient.collect_sample(laboratory=a_laboratory(), now=now)
     patient.collect_sample(laboratory=a_laboratory(), now=now)
     patient.opt_out_of_training(now=now)
