@@ -98,7 +98,7 @@ from ml.cohort import FEATURES
 from ml.dataset import cohorts as cycle_cohorts
 from ml.final_model import Net
 from ml.training import DELTA, MAX_GRADIENT_NORM
-from ml.validation import SEED, load_data, standardization, trained_on
+from ml.validation import SEED, load_data, split_frames, standardization
 
 STATISTICS = ("loss drop", "loss", "gradient", "learned")
 # How many times as far from the cohort's mean the far-out canaries lie.
@@ -171,7 +171,7 @@ def standardized(values: pd.Series) -> torch.Tensor:
 def own_statistics(cohort: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     """The mean and std of a cohort's training split: what each hospital
     standardized with before the fixed reference values."""
-    rows = validation._split_frames(cohort, validation.SEED).train[FEATURES]
+    rows = validation.split_frames(cohort, validation.SEED).train[FEATURES]
     return rows.mean(), rows.std().replace(0, 1.0)
 
 
@@ -184,6 +184,16 @@ def read_by[Values: (pd.DataFrame, pd.Series)](
     rescaled = values.copy()
     rescaled[FEATURES] = (values[FEATURES] - own[0]) / own[1] * std + mean
     return rescaled
+
+
+def trained_on(values: pd.Series, iron_deficient: int, seed: int = SEED) -> bool:
+    """Whether a record with these FEATURES values and label falls in the
+    training split: the split's own rule, applied to the record alone, because the
+    audit plants its canary by it."""
+    record = pd.DataFrame(
+        [{**values[FEATURES].to_dict(), "iron_deficient": iron_deficient}]
+    )
+    return not split_frames(record, seed).train.empty
 
 
 def in_training(canary: Canary) -> Canary:

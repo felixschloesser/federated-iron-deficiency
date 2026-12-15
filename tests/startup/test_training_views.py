@@ -13,8 +13,7 @@ from pytest_django import DjangoAssertNumQueries
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 from pytest_django.fixtures import Settings
 
-from ml.final_model import Net, no_model_marker_path
-from ml.training import keep_final_model
+from ml.final_model import Net, no_model_marker_path, write_final_model
 from tests.startup.conftest import make_data_scientist
 from web.startup.training.forms import SubmitRunForm
 
@@ -26,7 +25,7 @@ def final_models_dir(tmp_path: Path, settings: Settings) -> Path:
     directory = tmp_path / "final-models"
     directory.mkdir()
     settings.FINAL_MODELS_DIR = directory
-    keep_final_model(
+    write_final_model(
         directory,
         run_id=7,
         state_dict=Net().state_dict(),
@@ -59,10 +58,9 @@ def test_final_models_page(
 def test_a_final_models_run_configuration_is_listed(
     client: Client, final_models_dir: Path
 ) -> None:
-    from ml.final_model import Net
-    from ml.training import keep_final_model
+    from ml.final_model import Net, write_final_model
 
-    keep_final_model(
+    write_final_model(
         final_models_dir,
         run_id=8,
         state_dict=Net().state_dict(),
@@ -233,7 +231,7 @@ def test_a_run_without_an_answer_shows_no_server_paths(
 
 
 def test_every_offered_parameter_is_kept_with_the_final_model() -> None:
-    from ml.training import TRAINING_PARAMETERS
+    from ml.final_model import TRAINING_PARAMETERS
 
     for name in SubmitRunForm.base_fields:
         assert name.replace("_", "-") in TRAINING_PARAMETERS
