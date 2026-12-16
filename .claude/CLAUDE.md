@@ -47,7 +47,7 @@ for party in hospital practice startup; do uv run --frozen pytest -W error --ds=
 
 - Each party's tests live in a folder named after it (`tests/<party>/`, `tests/quality/privacy/hospital/`) and import no other party's code (`tests/quality/security/test_boundaries.py`).
 - `tests/e2e/` runs through the demo's containers; `tests/quality/security/` and `tests/quality/privacy/` hold one plain pytest per threat, its docstring stating the pass/fail measure. A test that needs Docker is marked `containers`, one that starts a process `subprocess`; the quick loop is `pytest -m "not containers and not subprocess"`.
-- Code that reads shared state and then writes it across processes (a ledger file, the files in a folder two processes use) has a test that runs it against a concurrent writer, like the charge and provide tests for the budget ledger (`tests/quality/privacy/shared/test_budget.py`, `features/training_cohort_in_runs.feature`).
+- Code that reads shared state and then writes it across processes (a ledger file, the files in a folder two processes use) has a test that runs it against a concurrent writer, like the charge test for the budget ledger (`tests/quality/privacy/shared/test_budget.py`, `features/training_cohort_in_runs.feature`).
 - In tests, `string_if_invalid` fails the test. No whole-page HTML snapshots.
 - A branch that changes templates or CSS gets a look in a browser before merging; say what was checked in the merge commit.
 

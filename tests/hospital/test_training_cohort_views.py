@@ -27,6 +27,8 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def cohort_dir(tmp_path: Path, settings: Settings) -> Path:
     directory = tmp_path / "cohort"
+    # The hospital brings the ledger's folder (web/hospital/settings.py).
+    (tmp_path / "budget").mkdir()
     settings.TRAINING_COHORT_DIR = directory
     return directory
 
@@ -186,9 +188,9 @@ def test_the_page_shows_the_lab_records_that_have_spent_their_privacy_budget(
     response = client.get(reverse("cohort:training_cohort"))
     assertContains(response, "at most tenfold")
     assertNotContains(response, "have trained in 2 runs")
-    digest, _, runs = read_training_cohort(cohort_dir, None)
+    _, rows = read_training_cohort(cohort_dir, None)
     for run_id in (1, 2):
-        charge(budget_directory(cohort_dir), run_id, digest, runs)
+        charge(budget_directory(cohort_dir), run_id, rows, rounds=1)
     response = client.get(reverse("cohort:training_cohort"))
     assertContains(
         response,

@@ -66,6 +66,19 @@ def _draw(row: npt.NDArray[np.float64], seed: int) -> float:
     return int.from_bytes(digest[:8], "big") / 2**64
 
 
+def row_keys(rows: pd.DataFrame) -> list[str]:
+    """Each record's key in the privacy budget's ledger: the SHA-256 of its own
+    values, the float64 features and the label, as `_draw` hashes them for the
+    split. The ClientApp holds no identifiers, so it keys the rows it trains on,
+    and the hospital's web app keys its lab records the same way. Records with
+    identical values share a key, and so a budget: more cautious than counting
+    them apart, which nothing could do. It lives here, not in ml.shared.cohort,
+    because that module must import without numpy: the practice's image has
+    none."""
+    values = rows[[*FEATURES, "iron_deficient"]].to_numpy(dtype=np.float64)
+    return [hashlib.sha256(row.tobytes()).hexdigest() for row in values]
+
+
 def split_frames(dataframe: pd.DataFrame, seed: int) -> Splits[pd.DataFrame]:
     """Split a cohort into training, validation and test rows, keeping the
     index. Each record goes to a split by its own values, 64/16/20 on average: the

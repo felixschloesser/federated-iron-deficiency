@@ -3,7 +3,7 @@ provides from them (features/hospital/training_cohort.feature)."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -17,7 +17,6 @@ from django.db.models import Count, Q
 from ml.hospital.training_cohort import (
     RUNS_PER_PATIENT,
     budget_directory,
-    ledger_locked,
     remove_training_cohort,
     runs_charged,
     sha256,
@@ -32,7 +31,7 @@ from ml.shared.cohort import (
     INFLAMMATION_CRP,
     iron_deficient,
 )
-from ml.shared.validation import splits_hold_both_classes
+from ml.shared.validation import row_keys, splits_hold_both_classes
 from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
 from web.shared.vocabulary import Gender
@@ -132,7 +131,11 @@ class LabRecord(models.Model):
     """A past patient's CBC and ferritin result, as the laboratory holds them:
     what it measured on one sample. The sample is the laboratory's own handle
     on the record, by the practice that sent it and the sample ID; it names no
-    one, and it never enters a training cohort."""
+    one, and it never enters a training cohort.
+
+    Past patients' records come from the hospital's laboratory information
+    system, which the demo simulates by seeding; the samples the analyser reads
+    live do not become lab records."""
 
     sample = models.OneToOneField(
         Sample, on_delete=models.PROTECT, related_name="lab_record"
@@ -158,43 +161,35 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         """The training cohort the startup's code may read, if one is provided."""
         return self.filter(withdrawn_at__isnull=True).first()
 
-    def runs_by_record(self, charged: Mapping[str, set[int]]) -> dict[int, set[int]]:
-        """By lab record: the training runs in `charged`, the ledger's runs by
-        training cohort, charged to a training cohort that held it."""
-        runs: dict[int, set[int]] = {}
-        for digest, record in self.filter(sha256__in=charged).values_list(
-            "sha256", "lab_records"
-        ):
-            if record is not None:
-                runs.setdefault(record, set()).update(charged[digest])
-        return runs
-
     def exhausted(self, directory: Path) -> set[int]:
         """The lab records that have trained in RUNS_PER_PATIENT runs, from the
-        ledger beside the training cohort's folder `directory`: no training
-        cohort holds them again."""
-        return _exhausted(
-            self.runs_by_record(runs_charged(budget_directory(directory)))
-        )
+        ledger beside the training cohort's folder `directory`, which counts
+        them by the key of their values: no training cohort holds them again.
+        The ClientApp's charge decides whether a run may train; this only spares
+        the director a cohort that charge would refuse."""
+        charged = runs_charged(budget_directory(directory))
+        if not charged:
+            return set()
+        records = LabRecord.objects.eligible()
+        return {
+            pk
+            for pk, key in zip(
+                records.values_list("pk", flat=True),
+                row_keys(records.training_cohort()),
+                strict=True,
+            )
+            if len(charged.get(key, ())) >= RUNS_PER_PATIENT
+        }
 
     @transaction.atomic
     def provide(self, *, directory: Path, by: User, now: datetime) -> TrainingCohort:
         """Extract the training cohort from the lab records and make it the one
         the startup's code at this hospital reads, replacing any provided before.
         It leaves out the lab records that have trained in RUNS_PER_PATIENT
-        runs, and allows as many runs as its most charged record has left. The
-        ledger is held from its read to the write of the cohort, so a charge
-        cannot land between them and go uncounted."""
-        # The hospital brings the folder; a fresh data folder has none yet.
-        budget_directory(directory).mkdir(parents=True, exist_ok=True)
-        with ledger_locked(budget_directory(directory)):
-            return self._provide(directory=directory, by=by, now=now)
-
-    def _provide(self, *, directory: Path, by: User, now: datetime) -> TrainingCohort:
-        charged = runs_charged(budget_directory(directory))
-        runs = self.runs_by_record(charged)
-        exhausted = _exhausted(runs)
-        records = LabRecord.objects.exclude(pk__in=exhausted).eligible()
+        runs, so the director is not offered a cohort the ClientApp's charge
+        would refuse; a charge that lands meanwhile is that charge's to enforce,
+        for it reads the ledger itself."""
+        records = LabRecord.objects.exclude(pk__in=self.exhausted(directory)).eligible()
         rows = records.training_cohort()
         if rows.empty and LabRecord.objects.eligible().exists():
             # Too few of each class, but because every lab record has spent its
@@ -223,15 +218,6 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
             )
         if earlier is not None:
             earlier.withdraw(by=by, now=now)
-        # Runs charged to this SHA-256 before count against it again in the
-        # ledger, so only the records' runs on other training cohorts are taken.
-        allowed = RUNS_PER_PATIENT - max(
-            (
-                len(runs.get(record, set()) - charged.get(digest, set()))
-                for record in records.values_list("pk", flat=True)
-            ),
-            default=0,
-        )
         cohort = self.create(
             sha256=digest,
             past_patients=len(rows),
@@ -242,7 +228,7 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         cohort.lab_records.set(records)
         # Written last, so that if writing fails the transaction rolls back and
         # nothing above is recorded.
-        write_training_cohort(rows, directory, allowed)
+        write_training_cohort(rows, directory)
         return cohort
 
     @transaction.atomic
@@ -259,12 +245,6 @@ class TrainingCohortManager(models.Manager["TrainingCohort"]):
         return provided
 
 
-def _exhausted(runs: Mapping[int, set[int]]) -> set[int]:
-    return {
-        record for record, run_ids in runs.items() if len(run_ids) >= RUNS_PER_PATIENT
-    }
-
-
 class TrainingCohort(models.Model):
     """A training cohort the laboratory director provided. It records the counts,
     the SHA-256 and which lab records it holds, never the rows. It is withdrawn
@@ -273,8 +253,8 @@ class TrainingCohort(models.Model):
     sha256 = models.CharField(max_length=64)
     past_patients = models.PositiveIntegerField()
     iron_deficient = models.PositiveIntegerField()
-    # Which lab records it holds, so that the runs charged to it count against
-    # each of them however often the director provides again.
+    # Which lab records it holds, so that the page can count those a practice
+    # opted out of training since.
     lab_records = models.ManyToManyField(LabRecord, related_name="+")
     provided_at = models.DateTimeField()
     provided_by = models.ForeignKey(

@@ -67,3 +67,17 @@ def test_the_default_runs_last_round_is_its_last() -> None:
             rounds=rounds,
             trained=rounds,
         )
+
+
+def test_the_noise_depends_on_the_split_size_epochs_and_rounds_only() -> None:
+    """The accounting takes the training split's size as public (each update
+    states it). Pass: two cohorts of one size with different values and labels
+    get the same noise, and a cohort of another size another."""
+
+    def noise_of(rows: pd.DataFrame) -> float:
+        batches = len(load_data(rows, CONFIG["batch-size"]).train)
+        return run_noise(batches=batches, epochs=1, rounds=3, trained=0)
+
+    other = cohort_of(855) * 3
+    assert noise_of(cohort_of(855)) == noise_of(other)
+    assert noise_of(cohort_of(855)) != noise_of(cohort_of(4283))

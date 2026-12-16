@@ -173,9 +173,9 @@ def test_a_hospital_seeding_again_after_its_records_spent_their_budget_starts(
     settings.TRAINING_COHORT_DIR = tmp_path / "cohort"
     path = lab_records_file(tmp_path, deficient=20, sound=500)
     main([*seeding(extract, path), "--provide"])
-    digest, _, runs = read_training_cohort(settings.TRAINING_COHORT_DIR, None)
+    _, rows = read_training_cohort(settings.TRAINING_COHORT_DIR, None)
     ledger = budget_directory(settings.TRAINING_COHORT_DIR)
     ledger.mkdir(parents=True, exist_ok=True)
     for run_id in (1, 2):
-        charge(ledger, run_id, digest, runs)
+        charge(ledger, run_id, rows, rounds=1)
     main([*seeding(extract, path), "--provide"])

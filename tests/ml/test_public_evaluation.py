@@ -36,7 +36,7 @@ from ml.startup import server_app
 from ml.shared.cohort import FEATURES
 from ml.shared.final_model import Net, model_file_path, read_final_model
 from ml.startup.final_models import no_final_model_reason
-from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+from ml.hospital.training_cohort import write_training_cohort
 from ml.shared.validation import evaluate_on
 
 CONFIG = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["flwr"]["app"]["config"]
@@ -57,7 +57,7 @@ for node_id in (1, 2):
     cohort = folder / str(node_id) / "cohort"
     (cohort.parent / "budget").mkdir(parents=True)
     if not untrained:
-        write_training_cohort(rows(500, node_id), cohort, RUNS_PER_PATIENT)
+        write_training_cohort(rows(500, node_id), cohort)
     hospitals[node_id] = Context(run_id=1, node_id=node_id,
                                  node_config={"data-path": str(cohort)},
                                  state=RecordDict(), run_config=dict(CONFIG))

@@ -307,8 +307,8 @@ def synthetic_cohort(hospital: str) -> str:
         " from ml.shared.cohort import FEATURES; rng = np.random.default_rng(0);"
         " frame = pd.DataFrame(rng.normal(size=(520, len(FEATURES))), columns=FEATURES);"
         " frame['iron_deficient'] = rng.integers(0, 2, size=520);"
-        " from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort;"
-        " write_training_cohort(frame, hospital / 'cohort', RUNS_PER_PATIENT)"
+        " from ml.hospital.training_cohort import write_training_cohort;"
+        " write_training_cohort(frame, hospital / 'cohort')"
     )
 
 

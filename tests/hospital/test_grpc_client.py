@@ -55,13 +55,13 @@ def training_cohort(
 ) -> None:
     """The training cohort the hospital's web app validates on, as its laboratory
     director provided it."""
-    from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+    from ml.hospital.training_cohort import write_training_cohort
 
     rng = np.random.default_rng(0)
     frame = pd.DataFrame(rng.normal(size=(200, len(FEATURES))), columns=FEATURES)
     frame = frame.assign(iron_deficient=rng.integers(0, 2, size=200))
     settings.TRAINING_COHORT_DIR = tmp_path / "cohort"
-    write_training_cohort(frame, settings.TRAINING_COHORT_DIR, RUNS_PER_PATIENT)
+    write_training_cohort(frame, settings.TRAINING_COHORT_DIR)
     settings.SCREENING_MODELS_DIR = tmp_path / "screening-models"
     settings.SCREENING_MODELS_DIR.mkdir()
     world["startup"] = startup
