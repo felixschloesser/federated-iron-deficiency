@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 from flwr.app import ArrayRecord, ConfigRecord, Context, Message, Metadata, RecordDict
 from ml.hospital import client_app
-from ml.hospital.training_cohort import RUNS_PER_PATIENT, write_training_cohort
+from ml.hospital.training_cohort import write_training_cohort
 from ml.shared.cohort import FEATURES
 from ml.shared.final_model import Net
 
@@ -30,7 +30,7 @@ rows = pd.DataFrame(
     | {"iron_deficient": [row % 2 for row in range(500)]}
 )
 folder = Path(sys.argv[1]) / "cohort"
-write_training_cohort(rows, folder, RUNS_PER_PATIENT)
+write_training_cohort(rows, folder)
 (folder.parent / "budget").mkdir()
 context = Context(run_id=1, node_id=1, node_config={"data-path": str(folder)},
                   state=RecordDict(), run_config=dict(config))
