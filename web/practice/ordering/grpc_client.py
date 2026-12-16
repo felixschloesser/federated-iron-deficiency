@@ -1,6 +1,7 @@
 """The practice's gRPC client for each laboratory it works with: it sends lab
 orders and fetches lab reports (tests/practice/test_grpc_client.py)."""
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ from web.shared.grpc.convert import from_proto, moment, to_proto
 from web.shared.grpc.identity import calling_as
 from web.shared.grpc.rejection import reason_for_rejection
 from web.shared.vocabulary import Gender, ResultName, Test
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 10
 # Shorter timeout for sending during the order's own web request, because the
@@ -175,11 +178,21 @@ def send_now(laboratory: Laboratory, *, unsent: str, now: datetime) -> str | Non
     return None
 
 
-def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
+@dataclass(frozen=True)
+class Fetch:
+    """What fetching one laboratory's new lab reports came to: how many were
+    stored, and the sample ID of each that could not be stored."""
+
+    stored: int
+    unstorable: list[str]
+
+
+def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> Fetch:
     """Send the laboratory its pending lab orders and opt-outs, then fetch its
-    new lab reports and store those that belong to this practice's orders;
-    return how many were stored. Every report received is acknowledged, stored
-    or not, so the laboratory does not send it again."""
+    new lab reports and store those that belong to this practice's orders.
+    Every report received is acknowledged, stored or not, so the laboratory does
+    not send it again; one that cannot be stored is logged and reported to the
+    caller, so the general practitioner hears that a result existed."""
     with open_laboratory(laboratory) as endpoint:
         _send_pending(endpoint, laboratory, now=now)
         metadata = calling_as(settings.PARTY_NAME)
@@ -188,7 +201,20 @@ def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
             timeout=TIMEOUT_SECONDS,
             metadata=metadata,
         ).lab_reports
-        stored = sum(_store(report, laboratory, now=now) for report in reports)
+        unstorable = []
+        for report in reports:
+            if (error := _store(report, laboratory, now=now)) is not None:
+                logger.warning(
+                    "%s sent a lab report on sample %s that was not stored: %s",
+                    laboratory,
+                    report.sample_id,
+                    ", ".join(
+                        violation.code or ""
+                        for violations in error.error_dict.values()
+                        for violation in violations
+                    ),
+                )
+                unstorable.append(report.sample_id)
         if reports:
             endpoint.AcknowledgeLabReports(
                 messages_pb2.AcknowledgeLabReportsRequest(
@@ -202,14 +228,14 @@ def check_for_lab_reports(laboratory: Laboratory, *, now: datetime) -> int:
                 timeout=TIMEOUT_SECONDS,
                 metadata=metadata,
             )
-    return stored
+    return Fetch(stored=len(reports) - len(unstorable), unstorable=unstorable)
 
 
 def _store(
     report: messages_pb2.LabReport, laboratory: Laboratory, *, now: datetime
-) -> bool:
-    """Store a lab report (LabReport.objects.receive); return False if it is
-    refused. A report that cannot be stored is still acknowledged, so it is
+) -> ValidationError | None:
+    """Store a lab report (LabReport.objects.receive); return why if it is
+    refused, else None. A report that cannot be stored is still acknowledged, so it is
     sent only once and does not hold back the others."""
     try:
         LabReport.objects.receive(
@@ -231,9 +257,9 @@ def _store(
             else None,
             now=now,
         )
-    except ValidationError:
-        return False
-    return True
+    except ValidationError as error:
+        return error
+    return None
 
 
 @dataclass(frozen=True)
@@ -243,16 +269,21 @@ class Check:
 
     asked: int
     fetched: int
+    unstorable: list[tuple[Laboratory, list[str]]]
     failures: list[tuple[Laboratory, grpc.RpcError]]
 
 
 def check_every_laboratory(*, now: datetime) -> Check:
     """Check each laboratory in turn; a failure at one does not stop the others."""
-    asked, fetched, failures = 0, 0, []
+    asked, fetched, unstorable, failures = 0, 0, [], []
     for laboratory in Laboratory.objects.order_by("name"):
         asked += 1
         try:
-            fetched += check_for_lab_reports(laboratory, now=now)
+            fetch = check_for_lab_reports(laboratory, now=now)
         except grpc.RpcError as error:
             failures.append((laboratory, error))
-    return Check(asked=asked, fetched=fetched, failures=failures)
+            continue
+        fetched += fetch.stored
+        if fetch.unstorable:
+            unstorable.append((laboratory, fetch.unstorable))
+    return Check(asked=asked, fetched=fetched, unstorable=unstorable, failures=failures)

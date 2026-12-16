@@ -77,13 +77,24 @@ class Ratio:
 
 @dataclass(frozen=True)
 class LocalValidationAt:
-    """A screening model's local validation at one threshold: its confusion matrix."""
+    """A screening model's local validation at one threshold: its confusion
+    matrix on the validation split, which picks the threshold, and on the test
+    split, which the measures below report: rows the threshold was not picked
+    on, so they show how it does on past patients it was not tuned to."""
 
     threshold: float
+    validation_counts: dict[str, int]
     counts: dict[str, int]
 
     def count(self, cell: str) -> int:
         return self.counts[cell]
+
+    @property
+    def validation_sensitivity(self) -> "Ratio":
+        """The share of the validation split's iron-deficient past patients it
+        suggests ferritin for: what a target sensitivity is compared with."""
+        found = self.validation_counts["true_positives"]
+        return Ratio(found, found + self.validation_counts["false_negatives"])
 
     # The laboratory's measures of how well a method detects disease (WHO LQMS
     # 3-3, p. 40), each kept as the counts it comes from.
@@ -175,7 +186,7 @@ class ScreeningModel:
     # The AUROC on public data the startup sent; no hospital's own metrics.
     public_auroc: float
     local_auroc: float
-    # One row per distinct score of the test split, lowest first.
+    # One row per distinct score of the validation split, lowest first.
     local_validation: list[LocalValidationAt]
 
     @property
@@ -183,12 +194,19 @@ class ScreeningModel:
         return model_name(self.stored_at)
 
     def at_target(self, percent: int) -> LocalValidationAt:
-        """The local validation at the highest threshold whose sensitivity reaches
-        `percent`: the fewest ferritin suggestions that still find that share of
-        the iron-deficient past patients. The lowest threshold finds them all
-        (read_screening_model checks), so one always does."""
+        """The local validation at the highest threshold whose sensitivity on the
+        validation split reaches `percent`: the fewest ferritin suggestions that
+        still find that share of the iron-deficient past patients there. The
+        thresholds are the validation split's own scores, so the highest one
+        reaching the target is unique, and the lowest finds them all
+        (read_screening_model checks), so one always reaches it. Its measures are
+        the test split's, so the sensitivity there can fall short of `percent`."""
         return max(
-            (row for row in self.local_validation if row.sensitivity.reaches(percent)),
+            (
+                row
+                for row in self.local_validation
+                if row.validation_sensitivity.reaches(percent)
+            ),
             key=lambda row: row.threshold,
         )
 
@@ -215,16 +233,26 @@ def read_screening_model(data: bytes) -> ScreeningModel | None:
     try:
         local_validation = [
             LocalValidationAt(
-                float(threshold), {cell: int(counts[cell]) for cell in CELLS}
+                float(threshold),
+                {cell: int(counts["validation"][cell]) for cell in CELLS},
+                {cell: int(counts["test"][cell]) for cell in CELLS},
             )
             for threshold, counts in sorted(contents["confusion_matrices"].items())
         ]
-        # The lowest threshold is the test split's lowest score, so it suggests
-        # ferritin for every iron-deficient past patient, of whom there are some.
         if not local_validation:
             return None
-        lowest = local_validation[0].sensitivity
-        if not lowest.part == lowest.whole > 0:
+        # The lowest threshold is the validation split's lowest score, so it
+        # suggests ferritin for every iron-deficient past patient there, of
+        # whom there are some; the test split has both groups too, which its
+        # AUROC's interval divides by.
+        lowest = local_validation[0]
+        if (
+            not lowest.validation_sensitivity.part
+            == lowest.validation_sensitivity.whole
+            > 0
+        ):
+            return None
+        if not (lowest.sensitivity.whole > 0 and lowest.specificity.whole > 0):
             return None
         return ScreeningModel(
             state_dict=fitting_weights(contents["state_dict"]),

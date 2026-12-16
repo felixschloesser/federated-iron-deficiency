@@ -86,14 +86,16 @@ def receive_lab_order(
 def write_screening_model(
     directory: "Path",
     run_id: str,
-    validation: dict[float, dict[str, int]],
+    test: dict[float, dict[str, int]],
     stored_at: "datetime",
     local_auroc: float = 0.84,
     leave_out: tuple[str, ...] = (),
     n_features: int = len(FEATURES),
+    validation: dict[float, dict[str, int]] | None = None,
 ) -> "Path":
-    """A screening model as the hospital stores it (model_files.py),
-    with `validation`, its confusion matrix at each threshold."""
+    """A screening model as the hospital stores it (model_files.py), with its
+    confusion matrix at each threshold on the `test` split and on the
+    `validation` split (the same counts when none are given)."""
     import torch
 
     from ml.shared.final_model import Net
@@ -103,7 +105,10 @@ def write_screening_model(
         "run_id": run_id,
         "stored_at": stored_at.isoformat(),
         "public_auroc": 0.87,
-        "confusion_matrices": validation,
+        "confusion_matrices": {
+            threshold: {"validation": (validation or test)[threshold], "test": counts}
+            for threshold, counts in test.items()
+        },
         "local_auroc": local_auroc,
     }
     for key in leave_out:
