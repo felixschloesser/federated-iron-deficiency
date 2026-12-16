@@ -15,7 +15,8 @@ import pytest
 from django.core.exceptions import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from ml.shared.cohort import FEATURES, row_keys
+from ml.shared.cohort import FEATURES
+from ml.shared.validation import row_keys
 from tests.conftest import World
 from tests.hospital.conftest import (
     found_cohort,

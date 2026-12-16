@@ -30,7 +30,7 @@ import pandas as pd
 COHORT_FILE = "cohort.parquet"
 # The privacy budget's ledger: a line per training run and lab record it
 # trained, its run ID, the epsilon it spent and the record's key
-# (ml.shared.cohort.row_keys).
+# (ml.shared.validation.row_keys).
 LEDGER_FILE = "spent"
 # The rounds each run trained at this hospital: a line, the run ID, per round.
 # Flower's state, where the ClientApp could count them, is lost when a

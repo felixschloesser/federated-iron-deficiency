@@ -5,7 +5,8 @@ import hashlib
 import numpy as np
 import pandas as pd
 
-from ml.shared.cohort import FEATURES, row_keys
+from ml.shared.cohort import FEATURES
+from ml.shared.validation import row_keys
 
 
 def frame(value: float, label: int) -> pd.DataFrame:

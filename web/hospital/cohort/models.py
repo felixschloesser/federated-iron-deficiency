@@ -30,9 +30,8 @@ from ml.shared.cohort import (
     INFLAMED_FERRITIN_CUTOFF,
     INFLAMMATION_CRP,
     iron_deficient,
-    row_keys,
 )
-from ml.shared.validation import splits_hold_both_classes
+from ml.shared.validation import row_keys, splits_hold_both_classes
 from web.hospital.lab.models import Sample
 from web.shared.accounts.models import User
 from web.shared.vocabulary import Gender

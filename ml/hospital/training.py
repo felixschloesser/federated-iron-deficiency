@@ -22,8 +22,7 @@ from ml.hospital.training_cohort import (
     rounds_trained,
     runs_charged,
 )
-from ml.shared.cohort import row_keys
-from ml.shared.validation import Loader
+from ml.shared.validation import Loader, row_keys
 
 # Differential privacy per record (DP-SGD): each record's gradient is clipped to
 # this norm, and each batch's sum gets Gaussian noise of a multiple of it. The

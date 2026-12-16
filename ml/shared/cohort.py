@@ -3,10 +3,7 @@
 Both the training code and the hospital's web app import this, so a change here
 changes both."""
 
-import hashlib
 from typing import TYPE_CHECKING
-
-import numpy as np
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -74,14 +71,3 @@ def iron_deficient(ferritin: "pd.Series", crp: "pd.Series") -> "pd.Series[bool]"
     return (ferritin < FERRITIN_CUTOFF) | (
         (crp > INFLAMMATION_CRP) & (ferritin < INFLAMED_FERRITIN_CUTOFF)
     )
-
-
-def row_keys(rows: "pd.DataFrame") -> list[str]:
-    """Each record's key in the privacy budget's ledger: the SHA-256 of its own
-    values, the float64 features and the label, as ml.shared.validation draws a
-    record's split from them. The ClientApp holds no identifiers, so it keys the
-    rows it trains on, and the hospital's web app keys its lab records the same
-    way. Records with identical values share a key, and so a budget: more
-    cautious than counting them apart, which nothing could do."""
-    values = rows[[*FEATURES, "iron_deficient"]].to_numpy(dtype=np.float64)
-    return [hashlib.sha256(row.tobytes()).hexdigest() for row in values]
