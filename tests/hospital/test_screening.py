@@ -92,7 +92,10 @@ def write_model(directory: Path, run_id: str, local_auroc: float) -> None:
             "run_id": int(run_id),
             "stored_at": NOW.isoformat(),
             "public_auroc": 0.87,
-            "confusion_matrices": CONFUSION_MATRICES,
+            "confusion_matrices": {
+                threshold: {"validation": counts, "test": counts}
+                for threshold, counts in CONFUSION_MATRICES.items()
+            },
             "local_auroc": local_auroc,
         },
     )

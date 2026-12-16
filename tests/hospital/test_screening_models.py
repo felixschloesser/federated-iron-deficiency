@@ -114,28 +114,35 @@ def fails(world: World) -> None:
 
 
 @then(
-    "its local validation holds the four counts of its test split at each"
-    " distinct score of that split"
+    "its local validation holds the four counts of its validation and test splits"
+    " at each distinct score of the validation split"
 )
 def local_validation(world: World) -> None:
     matrices = torch.load(world["path"])["confusion_matrices"]
-    test_rows = dataset_size(load_data(world["cohort"]).test)
+    splits = load_data(world["cohort"])
+    rows = {
+        "validation": dataset_size(splits.validation),
+        "test": dataset_size(splits.test),
+    }
     for matrix in matrices.values():
-        assert set(matrix) == {
-            "true_positives",
-            "false_negatives",
-            "false_positives",
-            "true_negatives",
-        }
-        assert sum(matrix.values()) == test_rows
+        assert set(matrix) == set(rows)
+        for name, size in rows.items():
+            assert set(matrix[name]) == {
+                "true_positives",
+                "false_negatives",
+                "false_positives",
+                "true_negatives",
+            }
+            assert sum(matrix[name].values()) == size
     suggested = [
-        matrices[threshold]["true_positives"] + matrices[threshold]["false_positives"]
+        matrices[threshold]["validation"]["true_positives"]
+        + matrices[threshold]["validation"]["false_positives"]
         for threshold in sorted(matrices)
     ]
-    # The lowest score is a threshold, so it suggests ferritin for every row; each
-    # higher score is a threshold where at least one row drops out, so no two
-    # thresholds give the same counts.
-    assert suggested[0] == test_rows
+    # The lowest score is a threshold, so it suggests ferritin for every
+    # validation row; each higher score is a threshold where at least one row
+    # drops out, so no two thresholds give the same counts.
+    assert suggested[0] == rows["validation"]
     assert suggested == sorted(set(suggested), reverse=True)
     assert all(0.0 <= threshold <= 1.0 for threshold in matrices)
 

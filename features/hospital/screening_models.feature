@@ -2,9 +2,10 @@ Feature: Screening models at each hospital
   When the laboratory director fetches a screening model (features/hospital/fetch.feature),
   the hospital's web app stores it in the screening-models folder: a new file named
   after its training run's ID, never overwriting one, with the AUROC on public data the startup sent,
-  and its local validation on this hospital's test split, which no training run
-  trained or was chosen on: a confusion
-  matrix at each distinct score of that split, where the counts change, and AUROC. The
+  and its local validation on this hospital's validation and test splits, which no
+  training run trained on: at each distinct score of the validation split, where its
+  counts change, a confusion matrix on the validation split (which picks the
+  threshold) and on the test split (which reports it), and AUROC on the test split. The
   training run sets no threshold. Its metadata holds only this hospital's local validation and the
   AUROC on public data, never another hospital's metrics. A file is read whole:
   one that lacks a part reads as no screening model.
@@ -18,9 +19,9 @@ Feature: Screening models at each hospital
     And it holds the weights, run ID, when it was stored, the AUROC on public data and the local validation
     And it holds no threshold
 
-  Scenario: Local validation is a confusion matrix at each score of the test split, and AUROC
+  Scenario: Local validation is a confusion matrix on each split at each score of the validation split, and AUROC
     When the hospital stores the screening model of run 11
-    Then its local validation holds the four counts of its test split at each distinct score of that split
+    Then its local validation holds the four counts of its validation and test splits at each distinct score of the validation split
     And an AUROC
 
   Scenario: A hospital learns no other hospital's metrics

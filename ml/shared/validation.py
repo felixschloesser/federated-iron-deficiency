@@ -167,42 +167,55 @@ def evaluate_on(net: nn.Module, rows: pd.DataFrame) -> Evaluation:
     return evaluate(net, DataLoader(standardized_dataset(rows), batch_size=256))
 
 
-def _held_out(state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame) -> Evaluation:
-    """Evaluate the weights on the cohort's test split. No run trains on it, and
-    the analyses choose their settings on the validation split (analysis/), so
-    the test split is the part nothing was fitted or chosen on. The product
-    itself reads the validation split nowhere."""
+def _held_out(
+    state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame
+) -> tuple[Evaluation, Evaluation]:
+    """Evaluate the weights on the cohort's validation and test splits. No run
+    trains on either, and the analyses choose their settings on the validation
+    split (analysis/): the hospital picks a threshold on the validation split and
+    reports on the test split, which nothing was fitted or chosen on."""
     if not splits_hold_both_classes(cohort):
         raise ValueError(
-            "The cohort's test split holds only one class, so no AUROC can be"
+            "A split of the cohort holds only one class, so no AUROC can be"
             " computed on it."
         )
     net = Net()
     net.load_state_dict(state_dict)
-    return evaluate(net, load_data(cohort).test)
+    loaders = load_data(cohort)
+    return evaluate(net, loaders.validation), evaluate(net, loaders.test)
+
+
+def _matrix(evaluation: Evaluation, threshold: float) -> dict[str, int]:
+    """The confusion matrix of an evaluation at a threshold: a row counts as
+    positive when its probability is at or above it."""
+    actual = evaluation.labels == 1
+    predicted = evaluation.probabilities >= threshold
+    return {
+        "true_positives": int((predicted & actual).sum()),
+        "false_negatives": int((~predicted & actual).sum()),
+        "false_positives": int((predicted & ~actual).sum()),
+        "true_negatives": int((~predicted & ~actual).sum()),
+    }
 
 
 def confusion_matrices(
     state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame
-) -> dict[float, dict[str, int]]:
-    """The weights' confusion matrix on the cohort's test split at each distinct
-    probability of that split: the points of its ROC curve, the only thresholds
-    at which the counts change. A row counts as positive when its probability is
-    at or above the threshold."""
-    evaluation = _held_out(state_dict, cohort)
-    actual = evaluation.labels == 1
-    matrices = {}
-    for threshold in map(float, np.unique(evaluation.probabilities)):
-        predicted = evaluation.probabilities >= threshold
-        matrices[threshold] = {
-            "true_positives": int((predicted & actual).sum()),
-            "false_negatives": int((~predicted & actual).sum()),
-            "false_positives": int((predicted & ~actual).sum()),
-            "true_negatives": int((~predicted & ~actual).sum()),
+) -> dict[float, dict[str, dict[str, int]]]:
+    """At each distinct probability of the cohort's validation split (the points
+    of its ROC curve, the only thresholds at which its counts change), the
+    weights' confusion matrix on the validation split and on the test split. The
+    validation split's matrix picks a threshold; the test split's reports how it
+    does on rows it was not picked on."""
+    validation, test = _held_out(state_dict, cohort)
+    return {
+        threshold: {
+            "validation": _matrix(validation, threshold),
+            "test": _matrix(test, threshold),
         }
-    return matrices
+        for threshold in map(float, np.unique(validation.probabilities))
+    }
 
 
 def auroc(state_dict: dict[str, torch.Tensor], cohort: pd.DataFrame) -> float:
     """The weights' AUROC on the cohort's test split."""
-    return _held_out(state_dict, cohort).auroc
+    return _held_out(state_dict, cohort)[1].auroc

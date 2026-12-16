@@ -8,7 +8,7 @@
 {% endif %}
 
 <h2>Target sensitivity</h2>
-<p>The share of iron-deficient women the screening suggests ferritin for. Each screening model is deployed at the highest threshold that reaches it on this hospital's own past patients; a higher target finds more who are iron deficient and tests more who are not.</p>
+<p>The share of iron-deficient women the screening suggests ferritin for. Each screening model is deployed at the highest threshold that reaches it on the validation split of this hospital's own past patients, and is then checked on the test split; a higher target finds more who are iron deficient and tests more who are not.</p>
 {% if target %}<p>Now <strong>{{ target }}</strong>, set by {{ target.set_by.username }} on {{ target.set_at|date:"j M Y, H:i" }}.</p>{% else %}<p>No target sensitivity is set: no screening model can be deployed.</p>{% endif %}
 {# GET: showing a target's cost changes nothing, and carries no CSRF token. #}
 <form method="get">
@@ -35,7 +35,7 @@
   </header>
   <p><strong>{{ model.verification.label }}</strong>: AUROC {{ model.local_auroc|floatformat:2 }} here <span class="no-wrap">(95% CI {{ model.local_auroc_interval }})</span>, {{ model.public_auroc|floatformat:2 }} on public data.</p>
   {% if at_target %}
-  <p>At {{ shown }}%, it suggests ferritin for {{ at_target.suggested_without }} past patients without iron deficiency (threshold {{ at_target.threshold|floatformat:2 }}).</p>
+  <p>The threshold for {{ shown }}% is {{ at_target.threshold|floatformat:2 }}, the highest at which it suggests ferritin for at least {{ shown }}% of the iron-deficient past patients of the validation split ({{ at_target.validation_sensitivity }}). On the test split, which the threshold was not picked on, it suggests ferritin for {{ at_target.suggested_without }} past patients without iron deficiency, and finds the shares below, which can fall short of {{ shown }}% or exceed it. Few past patients make the threshold itself uncertain.</p>
   <dl>
     {% include "deployment/measure.html" with term="Sensitivity" ratio=at_target.sensitivity meaning="Iron-deficient past patients it suggests ferritin for." %}
     {% include "deployment/measure.html" with term="Specificity" ratio=at_target.specificity meaning="Past patients without iron deficiency it suggests no ferritin for." %}

@@ -68,16 +68,22 @@ def database_refuses_director(world: World) -> None:
     assert "integrity_error" in world
 
 
-def local_validation(datatable: list[list[str]]) -> dict[float, dict[str, int]]:
-    """The confusion matrix at each threshold, one table row per threshold."""
+def matrix(cells: list[str]) -> dict[str, int]:
     return {
-        float(row[0]): {
-            "true_positives": int(row[1]),
-            "false_negatives": int(row[2]),
-            "false_positives": int(row[3]),
-            "true_negatives": int(row[4]),
-        }
-        for row in datatable[1:]
+        "true_positives": int(cells[0]),
+        "false_negatives": int(cells[1]),
+        "false_positives": int(cells[2]),
+        "true_negatives": int(cells[3]),
+    }
+
+
+def local_validation(
+    datatable: list[list[str]],
+) -> dict[float, tuple[dict[str, int], dict[str, int]]]:
+    """The validation and test confusion matrices at each threshold, one table
+    row per threshold."""
+    return {
+        float(row[0]): (matrix(row[1:5]), matrix(row[5:9])) for row in datatable[1:]
     }
 
 
@@ -85,11 +91,13 @@ def write(world: World, run_id: str) -> None:
     """(Re)write a screening model's file from what the scenario gave of it."""
     path = world["screening_models_dir"] / f"{run_id}.pt"
     path.unlink(missing_ok=True)
+    rows = world["validation"][run_id]
     write_screening_model(
         path.parent,
         run_id,
-        world["validation"][run_id],
+        {threshold: test for threshold, (_, test) in rows.items()},
         world["stored_at"][run_id],
+        validation={threshold: chosen for threshold, (chosen, _) in rows.items()},
         local_auroc=world["auroc"][run_id],
     )
 
@@ -174,7 +182,7 @@ def deploys(world: World, run_id: str) -> None:
 NOT_WHOLE: dict[str, tuple[tuple[str, ...], int]] = {
     "was trained on other features": ((), 5),
     "lacks its weights": (("state_dict",), len(FEATURES)),
-    "misses an iron-deficient past patient at its lowest threshold": (
+    "misses an iron-deficient past patient of the validation split at its lowest threshold": (
         (),
         len(FEATURES),
     ),
@@ -190,15 +198,16 @@ def broken_screening_model(world: World, run_id: str, problem: str) -> None:
         path.write_bytes(b"not a model")
         return
     leave_out, n_features = NOT_WHOLE[problem]
-    validation = world["validation"]["1"]
+    rows = world["validation"]["1"]
     if problem.startswith("misses"):
         # Without its lowest threshold, the file's lowest misses one.
-        validation = {key: counts for key, counts in validation.items() if key > 0.2}
+        rows = {key: counts for key, counts in rows.items() if key > 0.2}
     write_screening_model(
         path.parent,
         run_id,
-        validation,
+        {threshold: test for threshold, (_, test) in rows.items()},
         NOW + timedelta(hours=1),
+        validation={threshold: chosen for threshold, (chosen, _) in rows.items()},
         leave_out=leave_out,
         n_features=n_features,
     )
@@ -463,14 +472,14 @@ def reads_with_interval(measure: object, percent: str, interval: str) -> None:
 def local_validation_counts(auroc: float, deficient: int, other: int) -> str:
     from web.hospital.deployment.model_files import LocalValidationAt, auroc_interval
 
-    # Any threshold's counts hold every past patient of the validation.
+    # Any threshold's counts hold every past patient of the test split.
     counts = {
         "true_positives": deficient,
         "false_negatives": 0,
         "false_positives": other,
         "true_negatives": 0,
     }
-    return auroc_interval(auroc, LocalValidationAt(0.05, counts))
+    return auroc_interval(auroc, LocalValidationAt(0.05, counts, counts))
 
 
 @then(parsers.parse("its AUROC has a 95% confidence interval of {interval}"))
@@ -496,7 +505,7 @@ def local_validation_and_claim(
         "false_positives": other,
         "true_negatives": 0,
     }
-    return verification(auroc, public, LocalValidationAt(0.05, counts))
+    return verification(auroc, public, LocalValidationAt(0.05, counts, counts))
 
 
 @then(parsers.parse('it says the screening model "{verdict}"'))
