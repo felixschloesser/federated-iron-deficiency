@@ -35,7 +35,9 @@
   </header>
   <p><strong>{{ model.verification.label }}</strong>: AUROC {{ model.local_auroc|floatformat:2 }} here <span class="no-wrap">(95% CI {{ model.local_auroc_interval }})</span>, {{ model.public_auroc|floatformat:2 }} on public data.</p>
   {% if at_target %}
-  <p>The threshold for {{ shown }}% is {{ at_target.threshold|floatformat:2 }}, the highest at which it suggests ferritin for at least {{ shown }}% of the iron-deficient past patients of the validation split ({{ at_target.validation_sensitivity }}). On the test split, which the threshold was not picked on, it suggests ferritin for {{ at_target.suggested_without }} past patients without iron deficiency, and finds the shares below, which can fall short of {{ shown }}% or exceed it. Few past patients make the threshold itself uncertain.</p>
+  <p>The threshold for {{ shown }}% is {{ at_target.threshold|floatformat:2 }}. It is the highest at which the model suggests ferritin for at least {{ shown }}% of the iron-deficient past patients of the validation split ({{ at_target.validation_sensitivity }}).</p>
+  <p><strong>Its cost: at this threshold it suggests ferritin for {{ at_target.suggested_without }} past patients without iron deficiency on the test split.</strong></p>
+  <p>The shares below are measured on the test split, which did not pick the threshold, so they can fall short of {{ shown }}% or exceed it. With few past patients the threshold itself is uncertain.</p>
   <dl>
     {% include "deployment/measure.html" with term="Sensitivity" ratio=at_target.sensitivity meaning="Iron-deficient past patients it suggests ferritin for." %}
     {% include "deployment/measure.html" with term="Specificity" ratio=at_target.specificity meaning="Past patients without iron deficiency it suggests no ferritin for." %}

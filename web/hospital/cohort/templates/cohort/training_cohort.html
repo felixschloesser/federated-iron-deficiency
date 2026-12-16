@@ -9,7 +9,7 @@
 
 <h2>Now</h2>
 {% if provided %}
-<p><strong>Provided</strong> on {{ provided.provided_at|date:"j M Y, H:i" }}: {{ provided.past_patients }} past patients, {{ provided.iron_deficient }} of them iron deficient.</p>
+<p><strong>Provided</strong> on {{ provided.provided_at|date:"j M Y, H:i" }}: {{ provided.past_patients }} past patient{{ provided.past_patients|pluralize }}, {{ provided.iron_deficient }} of them iron deficient.</p>
 <p><small>SHA-256 {{ provided.sha256 }}</small></p>
 {% if opted_out_since %}<p><mark>Since it was provided, practices opted {{ opted_out_since }} of its past patients out of training. They stay in it until you replace it.</mark></p>{% endif %}
 <p>Withdrawing ends this hospital's part in a training run from its next round.</p>
@@ -20,7 +20,7 @@
 
 <h2>From the lab records</h2>
 <p><small>The promise to each past patient: whatever someone suspects about whether their lab record was used, the weights this hospital sends can raise those odds at most tenfold (not the number of records, which each update states). Each training run spends an equal share of that on every lab record in its training cohort, so a lab record trains in {{ runs_per_patient }} runs at most and then stays out; newer lab records come with the whole promise.</small></p>
-<p>Providing now would hold {{ summary.past_patients }} past patients, {{ summary.iron_deficient }} of them iron deficient.{% if summary.exhausted %} It leaves out {{ summary.exhausted }} past patients whose lab records have trained in {{ runs_per_patient }} runs.{% endif %}{% if summary.without_crp %} It leaves out {{ summary.without_crp }} eligible past patients without a CRP result.{% endif %}{% if summary.opted_out %} It leaves out {{ summary.opted_out }} past patients opted out of training.{% endif %}</p>
+<p>Providing now would hold {{ summary.past_patients }} past patient{{ summary.past_patients|pluralize }}, {{ summary.iron_deficient }} of them iron deficient.{% if summary.exhausted %} It leaves out {{ summary.exhausted }} past patient{{ summary.exhausted|pluralize }} with lab records that have trained in {{ runs_per_patient }} run{{ runs_per_patient|pluralize }}.{% endif %}{% if summary.without_crp %} It leaves out {{ summary.without_crp }} eligible past patient{{ summary.without_crp|pluralize }} without a CRP result.{% endif %}{% if summary.opted_out %} It leaves out {{ summary.opted_out }} past patient{{ summary.opted_out|pluralize }} opted out of training.{% endif %}</p>
 {% if provided %}
 {% include "includes/action_button.html" with url=provide_url label="Replace it with this training cohort" %}
 {% else %}
