@@ -195,5 +195,43 @@ def test_the_page_shows_the_lab_records_that_have_spent_their_privacy_budget(
     assertContains(
         response,
         "Providing now would hold 0 past patients, 0 of them iron deficient. It"
-        " leaves out 520 past patients whose lab records have trained in 2 runs.",
+        " leaves out 520 past patients with lab records that have trained in 2 runs.",
+    )
+
+
+@pytest.mark.parametrize(("count", "noun"), [(1, "past patient"), (2, "past patients")])
+def test_a_count_of_past_patients_agrees_with_its_noun(
+    client: Client, director: User, cohort_dir: Path, count: int, noun: str
+) -> None:
+    from ml.hospital.training import charge
+    from ml.hospital.training_cohort import budget_directory, read_training_cohort
+
+    make_lab_records(520, iron_deficient=20)
+    TrainingCohort.objects.provide(
+        directory=cohort_dir, by=director, now=datetime(2026, 11, 6, tzinfo=UTC)
+    )
+    for record in LabRecord.objects.order_by("-pk")[:count]:
+        Sample.objects.opt_out(
+            practice=record.sample.practice, sample_id=record.sample.sample_id
+        )
+    _, rows = read_training_cohort(cohort_dir, None)
+    # Two runs spend a lab record's whole budget.
+    for run_id in (1, 2):
+        charge(budget_directory(cohort_dir), run_id, rows[:count], rounds=1)
+    make_lab_records(count, crp=None)
+    response = client.get(reverse("cohort:training_cohort"))
+    assertContains(response, f"It leaves out {count} {noun} opted out of training.")
+    assertContains(response, f"It leaves out {count} eligible {noun} without a CRP")
+    assertContains(response, f"It leaves out {count} {noun} with lab records")
+
+
+@pytest.mark.parametrize(("count", "noun"), [(1, "past patient"), (2, "past patients")])
+def test_the_summary_count_agrees_with_its_noun(
+    client: Client, director: User, cohort_dir: Path, count: int, noun: str
+) -> None:
+    make_lab_records(count, iron_deficient=count)
+    response = client.get(reverse("cohort:training_cohort"))
+    assertContains(
+        response,
+        f"Providing now would hold {count} {noun}, {count} of them iron deficient.",
     )

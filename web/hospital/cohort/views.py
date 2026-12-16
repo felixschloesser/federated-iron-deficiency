@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
+from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
 from django.views import View
@@ -53,7 +54,8 @@ class ProvideView(LaboratoryDirectorRequiredMixin, View):
         else:
             messages.success(
                 request,
-                f"Training cohort provided: {cohort.past_patients} past patients.",
+                f"Training cohort provided: {cohort.past_patients} past"
+                f" patient{pluralize(cohort.past_patients)}.",
             )
         return redirect("cohort:training_cohort")
 
